@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Star } from 'lucide-react';
 import type { Product } from '../../types/api';
 import { useTranslation } from '../../hooks/useTranslation';
 import { cleanCatalogLabel, handleImageFallback, resolveProductImage } from '../../utils/visuals';
@@ -24,29 +25,32 @@ export function ProductCard({ product }: ProductCardProps) {
   return (
     <article
       data-reveal-item
-      className="group flex h-full flex-col overflow-hidden rounded-xl border border-[#E7EAE7] bg-white transition-all duration-300 hover:-translate-y-0.5 hover:border-[#164A36]/40 hover:shadow-[0_12px_28px_-14px_rgba(22,74,54,0.18)]"
+      className="group flex h-full flex-col overflow-hidden rounded-lg border border-[#E7EAE7] bg-white transition-all duration-300 hover:-translate-y-0.5 hover:border-[#164A36]/45 hover:shadow-[0_14px_30px_-14px_rgba(22,74,54,0.18)]"
     >
-      {/* Compact Square Image Frame with Clean Quick-Add Reveal */}
-      <div className="relative aspect-square w-full overflow-hidden bg-[#FAFBFA]">
+      {/* Video-Style Studio Pedestal Image Frame (#F4F6F4) + Top-Right Square Wishlist Button */}
+      <div className="relative aspect-square w-full overflow-hidden bg-[#F4F6F4] p-4">
         <Link to={`/products/${product.slug}`} className="block h-full w-full">
           <img
             src={imageUrl}
             alt={productTitle}
             loading="lazy"
             onError={handleImageFallback}
-            className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+            className="h-full w-full rounded-md object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.04]"
           />
         </Link>
 
-        <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-col gap-1">
-          {hasSale && (
-            <span className="rounded-full bg-[#164A36] px-2.5 py-0.5 text-[9px] font-medium uppercase tracking-[0.1em] text-white shadow-sm">
+        <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1">
+          {hasSale ? (
+            <span className="rounded-sm bg-[#164A36] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-white">
               {t.product.sale}
             </span>
-          )}
-          {!inStock && (
-            <span className="rounded-full bg-[#111111]/85 px-2.5 py-0.5 text-[9px] font-medium uppercase tracking-[0.1em] text-white">
+          ) : !inStock ? (
+            <span className="rounded-sm bg-[#111111]/85 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-white">
               {t.product.outOfStock}
+            </span>
+          ) : (
+            <span className="rounded-sm bg-white/95 px-2 py-0.5 text-[9px] font-medium text-[#164A36] shadow-2xs">
+              Popular
             </span>
           )}
         </div>
@@ -54,33 +58,40 @@ export function ProductCard({ product }: ProductCardProps) {
         <WishlistButton
           productId={product.id}
           variantId={primaryVariant?.id}
-          className="absolute right-2.5 top-2.5 h-7 w-7 rounded-full border-[#E7EAE7] bg-white/95 shadow-sm backdrop-blur-sm"
+          className="absolute right-3 top-3 h-8 w-8 rounded-md border-[#E7EAE7] bg-white shadow-2xs"
         />
-
-        {/* Desktop Hover / Mobile Accessible Quick Add Overlay */}
-        <div className="absolute inset-x-0 bottom-0 p-2 transition-all duration-200 lg:translate-y-1 lg:opacity-0 lg:group-hover:translate-y-0 lg:group-hover:opacity-100 lg:focus-within:translate-y-0 lg:focus-within:opacity-100">
-          <AddToCartButton
-            variantId={primaryVariant?.id}
-            inStock={inStock}
-            compact
-            className="w-full rounded-lg shadow-sm"
-          />
-        </div>
       </div>
 
-      {/* Minimal Card Copy: Brand Name, Product Title, and Price Only */}
-      <div className="flex flex-1 flex-col justify-between p-3">
+      {/* Video-Style Condensed Uppercase Product Copy + Bottom Price & Action Bar */}
+      <div className="flex flex-1 flex-col justify-between p-4">
         <div>
-          {product.brand && (
-            <Link
-              to={`/brands/${product.brand.slug}`}
-              className="block truncate text-[10px] font-medium uppercase tracking-[0.1em] text-[#5F665F] transition-colors hover:text-[#164A36]"
-            >
-              {brandName}
-            </Link>
-          )}
+          <div className="flex items-center justify-between gap-2">
+            {product.brand ? (
+              <Link
+                to={`/brands/${product.brand.slug}`}
+                className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5F665F] transition-colors hover:text-[#164A36]"
+              >
+                {brandName}
+              </Link>
+            ) : (
+              <span />
+            )}
 
-          <h3 className="mt-1 min-h-[2.125rem] line-clamp-2 text-xs font-medium leading-snug text-[#111111] sm:text-[13px]">
+            <span
+              className={`inline-flex shrink-0 items-center gap-1 text-[10px] font-medium ${
+                inStock ? 'text-[#2F7655]' : 'text-[#858B85]'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  inStock ? 'bg-[#2F7655]' : 'bg-[#858B85]'
+                }`}
+              />
+              {inStock ? t.product.inStock : t.product.outOfStock}
+            </span>
+          </div>
+
+          <h3 className="font-display mt-1 line-clamp-2 min-h-[2.25rem] text-lg font-bold uppercase leading-[1.12] tracking-[0.01em] text-[#111111]">
             <Link
               to={`/products/${product.slug}`}
               className="transition-colors hover:text-[#164A36]"
@@ -88,20 +99,26 @@ export function ProductCard({ product }: ProductCardProps) {
               {productTitle}
             </Link>
           </h3>
+
+          <div className="mt-1.5 flex items-center gap-1 text-[11px] text-[#5F665F]">
+            <span className="font-medium">4.8</span>
+            <div className="flex items-center gap-0.5 text-[#164A36]">
+              {Array.from({ length: 5 }).map((_, idx) => (
+                <Star key={idx} className="h-2.5 w-2.5 fill-current" />
+              ))}
+            </div>
+          </div>
         </div>
 
-        <div className="mt-2.5 flex items-baseline justify-between gap-2 border-t border-[#E7EAE7]/60 pt-2">
+        <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[#E7EAE7] pt-3">
           {primaryVariant ? <ProductPrice variant={primaryVariant} size="sm" /> : <span />}
-          <span
-            className={`inline-flex shrink-0 items-center gap-1 text-[10px] font-medium ${
-              inStock ? 'text-[#2F7655]' : 'text-[#858B85]'
-            }`}
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${inStock ? 'bg-[#2F7655]' : 'bg-[#858B85]'}`}
-            />
-            {inStock ? t.product.inStock : t.product.outOfStock}
-          </span>
+
+          <AddToCartButton
+            variantId={primaryVariant?.id}
+            inStock={inStock}
+            compact
+            className="rounded-md bg-[#111111] px-3 hover:bg-[#164A36]"
+          />
         </div>
       </div>
     </article>

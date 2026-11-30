@@ -63,13 +63,14 @@ export function useScrollReveal(ref: RefObject<HTMLElement | null>, deps: unknow
       blocks.forEach((block) => {
         gsap.fromTo(
           block,
-          { y: 20, opacity: 0 },
+          { y: 24, opacity: 0, filter: 'blur(6px)' },
           {
             y: 0,
             opacity: 1,
-            duration: 0.65,
-            ease: 'power2.out',
-            clearProps: 'transform,opacity',
+            filter: 'blur(0px)',
+            duration: 0.72,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity,filter',
             scrollTrigger: {
               trigger: block,
               start: 'top 88%',

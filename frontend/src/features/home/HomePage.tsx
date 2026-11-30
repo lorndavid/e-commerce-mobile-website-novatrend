@@ -1,32 +1,193 @@
-import { useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, PackageCheck, ShieldCheck, Sparkles, Truck } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowUpRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Droplets,
+  ShieldCheck,
+  ShoppingBag,
+  Star,
+} from 'lucide-react';
 import { productApi } from '../../services/product-api';
+import { cartApi } from '../../services/cart-api';
 import { extractApiErrorMessage } from '../../services/api-client';
+import { useToastStore } from '../../stores/toast-store';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useCurrency } from '../../hooks/useCurrency';
-import { useHeroEntrance, useRestrainedParallax, useScrollReveal } from '../../hooks/useGsapReveal';
+import {
+  useHeroEntrance,
+  useRestrainedParallax,
+  useScrollReveal,
+} from '../../hooks/useGsapReveal';
 import { Container } from '../../components/common/Container';
 import { PageMeta } from '../../components/common/PageMeta';
-import { ProductGrid } from '../../components/product/ProductGrid';
+import { WishlistButton } from '../../components/product/WishlistButton';
 import { ErrorState } from '../../components/feedback/ErrorState';
-import { ProductGridSkeleton } from '../../components/feedback/LoadingSkeleton';
 import {
   cleanCatalogLabel,
   handleImageFallback,
-  resolveCategoryImage,
   resolveProductImage,
 } from '../../utils/visuals';
+import type { Product } from '../../types/api';
 
-const EDITORIAL_COLLECTION_IMAGE =
-  'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=900&q=80';
+const HERO_PORTRAIT_IMAGE =
+  'https://images.unsplash.com/photo-1616683693504-3ea7e9ad6fec?auto=format&fit=crop&w=1200&q=85';
+const HERO_SERUM_IMAGE =
+  'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=700&q=85';
+const GLOW_PORTRAIT_IMAGE =
+  'https://images.unsplash.com/photo-1596755389378-c31d21fd1273?auto=format&fit=crop&w=950&q=85';
+const BENEFITS_MAIN_IMAGE =
+  'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=950&q=85';
+const BENEFITS_CARD_IMAGE =
+  'https://images.unsplash.com/photo-1512290923902-8a9f81dc236c?auto=format&fit=crop&w=800&q=85';
+
+interface FormulaSlide {
+  id: string;
+  title: string;
+  image: string;
+  contourMode: 'dot' | 'jawline' | 'cheek';
+}
+
+const FORMULA_SLIDES: FormulaSlide[] = [
+  {
+    id: 'panthenol-b5',
+    title: 'Panthenol B5 + Centella Complex',
+    image:
+      'https://images.unsplash.com/photo-1515377905703-c4788e51af15?auto=format&fit=crop&w=900&q=85',
+    contourMode: 'dot',
+  },
+  {
+    id: 'peptide-lift',
+    title: 'Bio-Peptide Sculpting Formula',
+    image:
+      'https://images.unsplash.com/photo-1596755389378-c31d21fd1273?auto=format&fit=crop&w=900&q=85',
+    contourMode: 'jawline',
+  },
+  {
+    id: 'ceramide-lock',
+    title: 'Multi-Layer Ceramide NP Essence',
+    image:
+      'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=900&q=85',
+    contourMode: 'cheek',
+  },
+];
+
+interface CustomerReview {
+  id: string;
+  name: string;
+  role: string;
+  quote: string;
+  avatar: string;
+  rating: number;
+}
+
+const CUSTOMER_REVIEWS: CustomerReview[] = [
+  {
+    id: 'rev-1',
+    name: 'EMMA CRISTINE',
+    role: 'Casual Gym-goer',
+    quote:
+      'After years of sensitive skin struggles, this gentle, science-backed brand transformed my entire routine.',
+    avatar:
+      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=500&q=80',
+    rating: 5,
+  },
+  {
+    id: 'rev-2',
+    name: 'SAKURA TANAKA',
+    role: 'Casual Gym-goer',
+    quote:
+      'Luxurious texture and scent with real results; dark spots faded, confidence fully restored.',
+    avatar:
+      'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=500&q=80',
+    rating: 5,
+  },
+  {
+    id: 'rev-3',
+    name: 'AIKO MATSUMOTO',
+    role: 'Skincare Enthusiast',
+    quote:
+      'Smoother texture, fewer breakouts, and authentic FEFO batch-verified bottles delivered right to my door.',
+    avatar:
+      'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=500&q=80',
+    rating: 5,
+  },
+];
+
+function QuickCartSquareButton({
+  variantId,
+  inStock,
+  productSlug,
+}: {
+  variantId?: number;
+  inStock: boolean;
+  productSlug: string;
+}) {
+  const { t } = useTranslation();
+  const pushToast = useToastStore((s) => s.pushToast);
+  const queryClient = useQueryClient();
+  const [added, setAdded] = useState(false);
+
+  const mutation = useMutation({
+    mutationFn: async () => {
+      if (!variantId) throw new Error('Variant unavailable');
+      return cartApi.addItem(variantId, 1);
+    },
+    onSuccess: (updatedCart) => {
+      queryClient.setQueryData(['cart'], updatedCart);
+      setAdded(true);
+      pushToast({ type: 'success', title: t.product.addedToCart });
+      setTimeout(() => setAdded(false), 1600);
+    },
+    onError: (err) => {
+      pushToast({
+        type: 'error',
+        title: 'Unable to add item',
+        description: extractApiErrorMessage(err),
+      });
+    },
+  });
+
+  if (!inStock || !variantId) {
+    return (
+      <Link
+        to={`/products/${productSlug}`}
+        aria-label="View product details"
+        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-[#E7EAE7] bg-[#FAFBFA] text-[#5F665F] transition-colors hover:border-[#164A36] hover:bg-[#164A36] hover:text-white"
+      >
+        <ArrowUpRight className="h-4 w-4" />
+      </Link>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        mutation.mutate();
+      }}
+      disabled={mutation.isPending}
+      aria-label={t.product.addToCart}
+      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-[#111111] text-white transition-all duration-200 hover:bg-[#164A36] disabled:opacity-60"
+    >
+      {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
+    </button>
+  );
+}
 
 export function HomePage() {
   const { t } = useTranslation();
   const { formatPrice } = useCurrency();
   const pageRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
+
+  const [formulaIdx, setFormulaIdx] = useState(0);
+  const [reviewIdx, setReviewIdx] = useState(1);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['home'],
@@ -37,18 +198,44 @@ export function HomePage() {
   useScrollReveal(pageRef, [Boolean(data)]);
   useRestrainedParallax(pageRef, [Boolean(data)]);
 
-  const heroPicks = (
-    data?.featured_products?.length ? data.featured_products : data?.new_arrivals ?? []
-  ).slice(0, 2);
-
-  const displayCategories = (() => {
-    const roots = data?.categories ?? [];
-    const flattened = roots.flatMap((cat) => [cat, ...(cat.children ?? [])]);
-    const unique = flattened.filter(
-      (cat, idx, arr) => arr.findIndex((other) => other.slug === cat.slug) === idx
+  const allCatalogProducts = useMemo<Product[]>(() => {
+    const merged = [...(data?.featured_products ?? []), ...(data?.new_arrivals ?? [])];
+    return merged.filter(
+      (item, idx, arr) => arr.findIndex((other) => other.id === item.id) === idx
     );
-    return unique.slice(0, 8);
-  })();
+  }, [data]);
+
+  const lovedProducts = useMemo<Product[]>(() => {
+    const source = data?.featured_products?.length ? data.featured_products : allCatalogProducts;
+    return source.slice(0, 3);
+  }, [data, allCatalogProducts]);
+
+  const glowProducts = useMemo<Product[]>(() => {
+    if (allCatalogProducts.length >= 4) return allCatalogProducts.slice(0, 4);
+    return allCatalogProducts;
+  }, [allCatalogProducts]);
+
+  const collectionProducts = useMemo<Product[]>(() => {
+    const base = data?.new_arrivals?.length ? data.new_arrivals : allCatalogProducts;
+    return base.slice(0, 3);
+  }, [data, allCatalogProducts]);
+
+  const activeFormula = FORMULA_SLIDES[formulaIdx];
+  const prevFormula =
+    FORMULA_SLIDES[(formulaIdx - 1 + FORMULA_SLIDES.length) % FORMULA_SLIDES.length];
+  const nextFormula = FORMULA_SLIDES[(formulaIdx + 1) % FORMULA_SLIDES.length];
+
+  const orderedReviews = useMemo(() => {
+    const total = CUSTOMER_REVIEWS.length;
+    const left = CUSTOMER_REVIEWS[(reviewIdx - 1 + total) % total];
+    const center = CUSTOMER_REVIEWS[reviewIdx % total];
+    const right = CUSTOMER_REVIEWS[(reviewIdx + 1) % total];
+    return [
+      { item: left, isCenter: false },
+      { item: center, isCenter: true },
+      { item: right, isCenter: false },
+    ];
+  }, [reviewIdx]);
 
   return (
     <div ref={pageRef} className="bg-white text-[#111111]">
@@ -57,495 +244,854 @@ export function HomePage() {
         description={t.home.heroSubtitle}
       />
 
-      {/* Modern Compact Beauty Hero + Curated Product Spotlight */}
+      {/* =====================================================================
+          1. FULL-STAGE HERO (00:00 - 00:02):
+             Forest Green Atmospheric Stage + Full-Height Center-Right Model
+             + Overlapping Bottom Display Wordmark "NOVATREND SKIN"
+         ===================================================================== */}
       <section
         ref={heroRef}
-        className="border-b border-[#E7EAE7] bg-gradient-to-b from-[#F1F6F3]/65 via-white to-white"
+        className="relative overflow-hidden bg-gradient-to-b from-[#164A36] via-[#1C5B43] to-[#103D2D] text-white"
       >
-        <Container className="py-7 sm:py-9 lg:py-10">
-          <div className="grid grid-cols-1 items-center gap-7 lg:grid-cols-12 lg:gap-10">
-            <div className="space-y-4 lg:col-span-6">
-              <span
-                data-hero-stagger
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#164A36]/15 bg-[#F1F6F3] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#164A36]"
-              >
-                <Sparkles className="h-3 w-3" />
-                <span>{t.home.heroTag}</span>
-              </span>
+        {/* Ambient Studio Light Behind Portrait */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_64%_34%,rgba(241,246,243,0.28),transparent_56%)]"
+        />
 
+        <Container className="relative z-10 pt-10 pb-2 sm:pt-14 lg:pt-16">
+          <div className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
+            {/* Left Copy Stack matching video 00:00-00:02 */}
+            <div className="relative z-20 space-y-8 pb-6 lg:col-span-5 lg:pb-16">
               <h1
                 data-hero-stagger
-                className="text-2xl font-semibold leading-[1.15] tracking-[-0.025em] text-[#111111] sm:text-3xl lg:text-[36px]"
+                className="font-display text-4xl font-bold uppercase leading-[0.95] tracking-[0.01em] text-white sm:text-5xl lg:text-[56px]"
               >
-                {t.home.heroTitle}
+                SCIENCE-DRIVEN
+                <br />
+                SKINCARE TAILORED
+                <br />
+                JUST FOR YOU
               </h1>
 
-              <p
-                data-hero-stagger
-                className="max-w-md text-xs leading-relaxed text-[#5F665F] sm:text-sm"
-              >
-                {t.home.heroSubtitle}
-              </p>
-
-              <div data-hero-stagger className="flex flex-wrap items-center gap-2.5 pt-0.5">
-                <Link
-                  to="/shop"
-                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[#164A36] px-6 text-[11px] font-medium uppercase tracking-[0.1em] text-white shadow-sm transition-all hover:bg-[#103D2D] hover:shadow"
-                >
-                  <span>{t.home.shopNow}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-                <Link
-                  to="/brands"
-                  className="inline-flex h-10 items-center rounded-full border border-[#E7EAE7] bg-white px-5 text-[11px] font-medium uppercase tracking-[0.1em] text-[#111111] transition-colors hover:border-[#164A36] hover:text-[#164A36]"
-                >
-                  {t.home.exploreBrands}
-                </Link>
-              </div>
-
-              <div
-                data-hero-stagger
-                className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#E7EAE7]/80 pt-3.5 text-[11px] text-[#5F665F]"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#164A36]" />
-                  <span>{t.home.trust1Title}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <PackageCheck className="h-3.5 w-3.5 text-[#164A36]" />
-                  <span>{t.home.trust2Title}</span>
-                </span>
+              {/* Lower-left Panthenol Callout matching video 00:00 */}
+              <div data-hero-stagger className="max-w-[260px] space-y-1.5 pt-2">
+                <p className="font-display flex items-center gap-1.5 text-base font-bold uppercase tracking-[0.05em] text-white">
+                  <span>✳</span>
+                  <span>PANTHENOL (VITAMIN B5)</span>
+                </p>
+                <p className="text-xs leading-relaxed text-[#F1F6F3]/85">
+                  Soothes irritation and deeply hydrates sensitive skin.
+                </p>
               </div>
             </div>
 
-            {/* Compact Live Featured Product Spotlight */}
-            <div data-hero-media className="space-y-3 lg:col-span-6">
-              {isLoading ? (
-                <div className="grid grid-cols-2 gap-3">
-                  {[0, 1].map((idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-2xl border border-[#E7EAE7] bg-white p-2.5 shadow-sm"
-                    >
-                      <div className="aspect-[4/3] animate-pulse rounded-xl bg-[#FAFBFA]" />
-                      <div className="mt-2.5 space-y-1.5 px-1">
-                        <div className="h-2.5 w-16 animate-pulse rounded bg-[#E7EAE7]" />
-                        <div className="h-3.5 w-full animate-pulse rounded bg-[#E7EAE7]" />
-                      </div>
-                    </div>
-                  ))}
+            {/* Center-Right Seamless Editorial Model + Serum Bottle */}
+            <div
+              data-hero-media
+              className="relative z-10 flex items-end justify-center lg:col-span-7 lg:justify-end"
+            >
+              <div className="relative w-full max-w-[540px]">
+                <div className="relative aspect-[4/3.6] overflow-hidden rounded-t-3xl">
+                  <img
+                    src={HERO_PORTRAIT_IMAGE}
+                    alt="Science-Driven Skincare Tailored Just For You"
+                    onError={handleImageFallback}
+                    className="h-full w-full object-cover object-top"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#103D2D]/50 via-transparent to-transparent" />
                 </div>
-              ) : heroPicks.length > 0 ? (
-                <div className="grid grid-cols-2 gap-3">
-                  {heroPicks.map((item, idx) => {
-                    const variant =
-                      item.variants?.find((v) => v.in_stock && v.available_quantity > 0) ??
-                      item.variants?.[0];
-                    const imgUrl = resolveProductImage(item, variant?.id);
-                    const priceText = variant
-                      ? formatPrice(variant.pricing ?? variant.effective_price)
-                      : null;
 
-                    return (
-                      <Link
-                        key={item.id}
-                        to={`/products/${item.slug}`}
-                        className="group flex flex-col overflow-hidden rounded-2xl border border-[#E7EAE7] bg-white p-2.5 shadow-[0_8px_24px_-16px_rgba(17,17,17,0.14)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#164A36]/40 hover:shadow-[0_14px_28px_-14px_rgba(22,74,54,0.2)]"
-                      >
-                        <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-[#FAFBFA]">
-                          <img
-                            src={imgUrl}
-                            alt={cleanCatalogLabel(item.name)}
-                            onError={handleImageFallback}
-                            className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.05]"
-                          />
-                          <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-[#164A36] shadow-sm backdrop-blur-sm">
-                            {idx === 0 ? 'Editor Pick' : 'Best Seller'}
-                          </span>
-                          {priceText && (
-                            <span className="absolute right-2 top-2 rounded-full bg-[#111111]/85 px-2 py-0.5 text-[10px] font-semibold text-white">
-                              {priceText}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="px-1 pb-0.5 pt-2.5">
-                          {item.brand && (
-                            <p className="truncate text-[9px] font-medium uppercase tracking-[0.1em] text-[#5F665F]">
-                              {cleanCatalogLabel(item.brand.name)}
-                            </p>
-                          )}
-                          <div className="mt-0.5 flex items-center justify-between gap-2">
-                            <p className="truncate text-xs font-medium text-[#111111] transition-colors group-hover:text-[#164A36]">
-                              {cleanCatalogLabel(item.name)}
-                            </p>
-                            <ArrowRight className="h-3 w-3 shrink-0 text-[#858B85] transition-transform group-hover:translate-x-0.5 group-hover:text-[#164A36]" />
-                          </div>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              ) : null}
-
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E7EAE7] bg-white px-3.5 py-2">
-                <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#5F665F]">
-                  Quick Browse
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  <Link
-                    to="/shop?category=skincare"
-                    className="rounded-full border border-[#E7EAE7] bg-[#FAFBFA] px-2.5 py-1 text-[11px] font-medium text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F1F6F3] hover:text-[#164A36]"
-                  >
-                    {t.nav.skincare}
-                  </Link>
-                  <Link
-                    to="/shop?category=makeup-cosmetics"
-                    className="rounded-full border border-[#E7EAE7] bg-[#FAFBFA] px-2.5 py-1 text-[11px] font-medium text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F1F6F3] hover:text-[#164A36]"
-                  >
-                    {t.nav.makeup}
-                  </Link>
-                  <Link
-                    to="/shop?sort=newest"
-                    className="rounded-full border border-[#E7EAE7] bg-[#FAFBFA] px-2.5 py-1 text-[11px] font-medium text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F1F6F3] hover:text-[#164A36]"
-                  >
-                    {t.nav.newArrivals}
-                  </Link>
-                  <Link
-                    to="/shop?is_featured=true"
-                    className="rounded-full border border-[#E7EAE7] bg-[#FAFBFA] px-2.5 py-1 text-[11px] font-medium text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F1F6F3] hover:text-[#164A36]"
-                  >
-                    {t.nav.bestSellers}
-                  </Link>
-                </div>
+                {/* Floating Serum Dropper Card matching the bottle held in video 00:00 */}
+                <Link
+                  to={
+                    lovedProducts[0]
+                      ? `/products/${lovedProducts[0].slug}`
+                      : '/shop?category=skincare'
+                  }
+                  className="group absolute bottom-16 left-2 z-20 flex items-center gap-3 rounded-xl border border-white/30 bg-white/95 p-2.5 text-[#111111] shadow-2xl backdrop-blur-md transition-transform duration-300 hover:-translate-y-1 sm:bottom-20 sm:left-4 sm:p-3"
+                >
+                  <img
+                    src={
+                      lovedProducts[0]
+                        ? resolveProductImage(lovedProducts[0])
+                        : HERO_SERUM_IMAGE
+                    }
+                    alt={
+                      lovedProducts[0]
+                        ? cleanCatalogLabel(lovedProducts[0].name)
+                        : 'High-End Facial Serum'
+                    }
+                    onError={handleImageFallback}
+                    className="h-14 w-12 rounded-lg bg-[#F4F6F4] object-cover"
+                  />
+                  <div className="pr-2">
+                    <span className="block text-[9px] font-bold uppercase tracking-[0.14em] text-[#5F665F]">
+                      NOVATREND
+                    </span>
+                    <span className="font-display block text-base font-extrabold uppercase leading-none text-[#111111] group-hover:text-[#164A36]">
+                      HIGH-END
+                    </span>
+                    <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-[0.08em] text-[#5F665F]">
+                      FACIAL SERUM
+                    </span>
+                  </div>
+                </Link>
               </div>
+            </div>
+          </div>
+        </Container>
+
+        {/* Giant Full-Width Bottom Wordmark layered over lower hero (matching "SOFTCARE SKIN" in 00:00-00:02) */}
+        <div className="pointer-events-none relative z-20 -mt-10 select-none overflow-hidden px-2 pb-2 sm:-mt-16 lg:-mt-24">
+          <p
+            aria-hidden="true"
+            className="font-display text-center text-[14.2vw] font-extrabold uppercase leading-[0.8] tracking-[-0.02em] text-[#F1F6F3] drop-shadow-[0_6px_24px_rgba(16,61,45,0.45)]"
+          >
+            NOVATREND SKIN
+          </p>
+        </div>
+      </section>
+
+      {/* =====================================================================
+          2. TILTED FORMULA PORTRAIT CAROUSEL (00:03 - 00:05):
+             "TRANSFORMING SKIN HEALTH WITH OUR FORMULAS"
+             + Giant Watermark "REAL CARE FOR REAL SKIN" + Frameless Tilted Portrait
+         ===================================================================== */}
+      <section className="relative overflow-hidden border-b border-[#E7EAE7] bg-white py-16 sm:py-24">
+        <Container>
+          <div data-reveal className="mx-auto max-w-xl text-center">
+            <h2 className="font-display text-3xl font-bold uppercase leading-[0.96] tracking-[-0.01em] text-[#111111] sm:text-4xl lg:text-[46px]">
+              TRANSFORMING SKIN HEALTH
+              <br />
+              WITH OUR FORMULAS
+            </h2>
+            {/* Accessible current formula label */}
+            <p className="mt-2 text-xs font-medium uppercase tracking-[0.14em] text-[#164A36]">
+              {activeFormula.title}
+            </p>
+          </div>
+
+          <div
+            data-reveal
+            className="relative mx-auto mt-8 flex min-h-[380px] max-w-5xl flex-col items-center justify-center sm:min-h-[470px]"
+          >
+            {/* Giant Two-Line Background Watermark ("REAL CARE FOR / REAL SKIN") */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center select-none text-center"
+            >
+              <span className="font-display text-[13.5vw] font-extrabold uppercase leading-[0.88] tracking-[-0.015em] text-[#111111]/[0.055] sm:text-[108px] lg:text-[138px]">
+                REAL CARE FOR
+              </span>
+              <span className="font-display text-[13.5vw] font-extrabold uppercase leading-[0.88] tracking-[-0.015em] text-[#111111]/[0.055] sm:text-[108px] lg:text-[138px]">
+                REAL SKIN
+              </span>
+            </div>
+
+            {/* Bottom-Left Floating Tilted Mini Thumbnail (matching 00:03-00:05) */}
+            <button
+              type="button"
+              onClick={() =>
+                setFormulaIdx(
+                  (prev) => (prev - 1 + FORMULA_SLIDES.length) % FORMULA_SLIDES.length
+                )
+              }
+              aria-label={`Preview ${prevFormula.title}`}
+              className="group absolute bottom-12 left-3 z-10 hidden -rotate-12 overflow-hidden bg-[#F4F6F4] shadow-md transition-all duration-500 hover:scale-105 sm:block sm:left-10 lg:left-16"
+            >
+              <img
+                src={prevFormula.image}
+                alt={prevFormula.title}
+                onError={handleImageFallback}
+                className="h-20 w-16 object-cover sm:h-24 sm:w-20"
+              />
+            </button>
+
+            {/* Top-Right Floating Tilted Mini Thumbnail (matching 00:03-00:05) */}
+            <button
+              type="button"
+              onClick={() => setFormulaIdx((prev) => (prev + 1) % FORMULA_SLIDES.length)}
+              aria-label={`Preview ${nextFormula.title}`}
+              className="group absolute top-4 right-3 z-10 hidden rotate-12 overflow-hidden bg-[#F4F6F4] shadow-md transition-all duration-500 hover:scale-105 sm:block sm:right-10 lg:right-16"
+            >
+              <img
+                src={nextFormula.image}
+                alt={nextFormula.title}
+                onError={handleImageFallback}
+                className="h-20 w-16 object-cover sm:h-24 sm:w-20"
+              />
+            </button>
+
+            {/* Center Frameless Tilted Portrait with Facial Contour SVG (matching 00:03-00:05) */}
+            <div className="relative z-20 mx-auto w-60 rotate-[6deg] overflow-hidden bg-[#F4F6F4] shadow-[0_26px_54px_-20px_rgba(17,17,17,0.3)] transition-all duration-500 sm:w-72 lg:w-[310px]">
+              <div className="relative aspect-[4/4.8] w-full overflow-hidden">
+                <img
+                  key={activeFormula.id}
+                  src={activeFormula.image}
+                  alt={activeFormula.title}
+                  onError={handleImageFallback}
+                  className="h-full w-full object-cover transition-all duration-500"
+                />
+
+                {/* White Dermatological Contour Lines matching frame 00:03 & 00:05 */}
+                <svg
+                  viewBox="0 0 220 260"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                >
+                  {activeFormula.contourMode === 'dot' ? (
+                    <ellipse
+                      cx="126"
+                      cy="128"
+                      rx="8"
+                      ry="4.5"
+                      fill="#FFFFFF"
+                      fillOpacity="0.92"
+                    />
+                  ) : (
+                    <>
+                      <path
+                        d="M95 148 Q128 156 154 128"
+                        fill="none"
+                        stroke="#FFFFFF"
+                        strokeWidth="1.8"
+                      />
+                      <path
+                        d="M92 156 Q128 164 158 134"
+                        fill="none"
+                        stroke="#FFFFFF"
+                        strokeWidth="1.2"
+                        strokeOpacity="0.8"
+                      />
+                      <polyline
+                        points="149,127 155,127 155,133"
+                        fill="none"
+                        stroke="#FFFFFF"
+                        strokeWidth="1.8"
+                      />
+                    </>
+                  )}
+                </svg>
+              </div>
+            </div>
+
+            {/* Bottom Square Prev / Next Buttons matching 00:04-00:05 */}
+            <div className="relative z-20 mt-10 flex items-center justify-center gap-12">
+              <button
+                type="button"
+                onClick={() =>
+                  setFormulaIdx(
+                    (prev) => (prev - 1 + FORMULA_SLIDES.length) % FORMULA_SLIDES.length
+                  )
+                }
+                aria-label="Previous formula slide"
+                className="inline-flex h-10 w-10 items-center justify-center border border-[#E7EAE7] bg-white text-[#111111] transition-colors hover:border-[#164A36] hover:text-[#164A36]"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormulaIdx((prev) => (prev + 1) % FORMULA_SLIDES.length)}
+                aria-label="Next formula slide"
+                className="inline-flex h-10 w-10 items-center justify-center bg-[#111111] text-white transition-colors hover:bg-[#164A36]"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
             </div>
           </div>
         </Container>
       </section>
 
-      {/* International Beauty Brands */}
-      {data && data.featured_brands.length > 0 && (
-        <section className="border-b border-[#E7EAE7] bg-[#FAFBFA]/70 py-7 sm:py-9">
-          <Container>
-            <div
-              data-reveal
-              className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"
-            >
-              <div>
-                <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#111111] sm:text-xl">
-                  {t.home.brandsTitle}
-                </h2>
-                <p className="mt-1 text-xs text-[#5F665F]">{t.home.brandsSubtitle}</p>
-              </div>
-              <Link
-                to="/brands"
-                className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-medium uppercase tracking-[0.1em] text-[#164A36] transition-colors hover:bg-[#F1F6F3]"
-              >
-                {t.home.viewAllBrands}
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
-            <div
-              data-reveal-grid
-              className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${
-                data.featured_brands.length === 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-6'
-              }`}
-            >
-              {data.featured_brands.map((brand) => (
-                <Link
-                  key={brand.id}
-                  data-reveal-item
-                  to={`/brands/${brand.slug}`}
-                  className="group flex min-h-[68px] flex-col items-center justify-center rounded-xl border border-[#E7EAE7] bg-white px-3 py-3 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-[#164A36]/50 hover:bg-[#F1F6F3]/40 hover:shadow-sm"
-                >
-                  <span className="text-xs font-medium tracking-wide text-[#111111] transition-colors group-hover:text-[#164A36]">
-                    {cleanCatalogLabel(brand.name)}
-                  </span>
-                  <span className="mt-1 text-[10px] uppercase tracking-[0.1em] text-[#858B85]">
-                    {brand.country}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </Container>
-        </section>
-      )}
-
-      {/* Shop by Category */}
-      {displayCategories.length > 0 && (
-        <section className="border-b border-[#E7EAE7] bg-white py-8 sm:py-10">
-          <Container>
-            <div
-              data-reveal
-              className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"
-            >
-              <div>
-                <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#111111] sm:text-xl">
-                  {t.home.categoriesTitle}
-                </h2>
-                <p className="mt-1 max-w-xl text-xs text-[#5F665F]">
-                  {t.home.categoriesSubtitle}
-                </p>
-              </div>
-              <Link
-                to="/shop"
-                className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-medium uppercase tracking-[0.1em] text-[#164A36] transition-colors hover:bg-[#F1F6F3]"
-              >
-                {t.home.viewAll}
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
-            <div
-              data-reveal-grid
-              className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
-            >
-              {displayCategories.map((cat) => (
-                <Link
-                  key={cat.id}
-                  data-reveal-item
-                  to={`/shop?category=${encodeURIComponent(cat.slug)}`}
-                  className="group block overflow-hidden rounded-xl border border-[#E7EAE7] bg-white transition-all duration-300 hover:-translate-y-0.5 hover:border-[#164A36]/40 hover:shadow-[0_10px_24px_-12px_rgba(22,74,54,0.16)]"
-                >
-                  <div className="aspect-[16/10] overflow-hidden bg-[#FAFBFA]">
-                    <img
-                      src={resolveCategoryImage(cat.slug, cat.image)}
-                      alt={cat.name}
-                      loading="lazy"
-                      onError={handleImageFallback}
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between border-t border-[#E7EAE7] px-3.5 py-2.5">
-                    <span className="truncate text-xs font-medium text-[#111111] transition-colors group-hover:text-[#164A36]">
-                      {cat.name}
-                    </span>
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FAFBFA] text-[#858B85] transition-colors group-hover:bg-[#F1F6F3] group-hover:text-[#164A36]">
-                      <ArrowRight className="h-3 w-3 transition-transform duration-300 group-hover:translate-x-0.5" />
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </Container>
-        </section>
-      )}
-
-      {/* Customer Favorites / Featured Products */}
-      <section className="border-b border-[#E7EAE7] bg-[#FAFBFA]/70 py-8 sm:py-10">
+      {/* =====================================================================
+          3. "LOVED BY REAL SKIN" (00:06 - 00:07):
+             3-Column Studio Pedestal Product Grid with Square Cart Button
+         ===================================================================== */}
+      <section className="border-b border-[#E7EAE7] bg-white py-14 sm:py-20">
         <Container>
           <div
             data-reveal
-            className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"
+            className="mb-8 flex flex-wrap items-center justify-between gap-4"
           >
-            <div>
-              <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#111111] sm:text-xl">
-                {t.home.bestSellersTitle}
-              </h2>
-              <p className="mt-1 text-xs text-[#5F665F]">{t.home.bestSellersSubtitle}</p>
-            </div>
+            <h2 className="font-display text-3xl font-bold uppercase tracking-[-0.01em] text-[#111111] sm:text-4xl lg:text-[44px]">
+              LOVED BY REAL SKIN
+            </h2>
             <Link
-              to="/shop?sort=featured"
-              className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-medium uppercase tracking-[0.1em] text-[#164A36] transition-colors hover:bg-[#F1F6F3]"
+              to="/shop?is_featured=true"
+              className="inline-flex h-9 items-center gap-1.5 border border-[#E7EAE7] bg-white px-4 text-[11px] font-medium uppercase tracking-[0.08em] text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F1F6F3] hover:text-[#164A36]"
             >
-              {t.home.viewAll}
-              <ArrowRight className="h-3.5 w-3.5" />
+              <span>{t.home.viewAll}</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          {isLoading ? (
-            <ProductGridSkeleton count={4} />
-          ) : isError ? (
+          {isError ? (
             <ErrorState message={extractApiErrorMessage(error)} onRetry={() => refetch()} />
           ) : (
-            <div data-reveal-grid>
-              <ProductGrid products={data?.featured_products ?? []} />
+            <div data-reveal-grid className="grid grid-cols-1 gap-6 md:grid-cols-3">
+              {(isLoading ? [null, null, null] : lovedProducts).map((product, idx) => {
+                if (!product) {
+                  return (
+                    <div key={idx} className="bg-white">
+                      <div className="aspect-square animate-pulse bg-[#F4F6F4]" />
+                      <div className="mt-4 h-5 w-2/3 animate-pulse bg-[#E7EAE7]" />
+                      <div className="mt-2 h-3 w-1/2 animate-pulse bg-[#E7EAE7]" />
+                    </div>
+                  );
+                }
+
+                const primaryVariant =
+                  product.variants?.find((v) => v.in_stock && v.available_quantity > 0) ??
+                  product.variants?.[0];
+                const inStock = Boolean(
+                  primaryVariant?.in_stock && (primaryVariant?.available_quantity ?? 0) > 0
+                );
+                const priceLabel = primaryVariant
+                  ? formatPrice(primaryVariant.pricing ?? primaryVariant.effective_price)
+                  : '$0.00';
+
+                return (
+                  <article
+                    key={product.id}
+                    data-reveal-item
+                    className="group flex flex-col bg-white"
+                  >
+                    <Link
+                      to={`/products/${product.slug}`}
+                      className="relative block aspect-[4/3.8] overflow-hidden bg-[#F4F6F4] p-7"
+                    >
+                      <img
+                        src={resolveProductImage(product, primaryVariant?.id)}
+                        alt={cleanCatalogLabel(product.name)}
+                        loading="lazy"
+                        onError={handleImageFallback}
+                        className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                      />
+                    </Link>
+
+                    <div className="flex flex-1 flex-col justify-between pt-4">
+                      <div>
+                        <h3 className="font-display text-xl font-bold uppercase tracking-wide text-[#111111]">
+                          <Link
+                            to={`/products/${product.slug}`}
+                            className="transition-colors hover:text-[#164A36]"
+                          >
+                            {cleanCatalogLabel(product.name)}
+                          </Link>
+                        </h3>
+                        <p className="mt-0.5 line-clamp-1 text-xs text-[#5F665F]">
+                          {product.short_description || 'Soothing & calming daily care'}
+                        </p>
+                      </div>
+
+                      <div className="mt-3.5 flex items-center justify-between border-t border-[#E7EAE7] pt-3">
+                        <span className="font-display text-xl font-bold text-[#111111]">
+                          {priceLabel}
+                        </span>
+                        <QuickCartSquareButton
+                          variantId={primaryVariant?.id}
+                          inStock={inStock}
+                          productSlug={product.slug}
+                        />
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </Container>
       </section>
 
-      {/* Editorial Collection Split + Subtle Forest Offer */}
-      <section className="border-b border-[#E7EAE7] bg-white py-8 sm:py-10">
-        <Container>
-          <div className="grid grid-cols-1 items-center gap-6 rounded-2xl border border-[#E7EAE7] bg-[#F1F6F3]/50 p-5 sm:p-7 lg:grid-cols-12 lg:gap-8">
-            <div className="lg:col-span-5">
-              <div
-                data-reveal-image
-                className="aspect-[16/10] overflow-hidden rounded-xl border border-[#E7EAE7] bg-white shadow-sm"
-              >
-                <img
-                  data-parallax="14"
-                  src={EDITORIAL_COLLECTION_IMAGE}
-                  alt={t.home.skincareCollectionTitle}
-                  loading="lazy"
-                  onError={handleImageFallback}
-                  className="h-full w-full object-cover will-change-transform"
-                />
+      {/* =====================================================================
+          4. "PERFECT — GLOW" (00:08 - 00:11):
+             Full-Bleed Forest Green Stage + Framed Center Portrait + 3 Callouts
+             + Overlapping 4-Card White Product Strip
+         ===================================================================== */}
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#164A36] via-[#144331] to-[#103D2D] py-14 text-white sm:py-20">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(241,246,243,0.18),transparent_55%)]"
+        />
+
+        <Container className="relative z-10">
+          {/* Upper Stage: PERFECT - GLOW + Framed Portrait + 3 Ingredient Callouts */}
+          <div data-reveal className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+            {/* Left Column */}
+            <div className="space-y-12 lg:col-span-4">
+              <h2 className="font-display text-5xl font-bold uppercase leading-[0.92] tracking-[0.01em] text-white sm:text-6xl">
+                PERFECT
+                <br />
+                <span className="inline-block pl-6">— GLOW</span>
+              </h2>
+
+              <div className="max-w-[250px] space-y-1.5 lg:ml-6">
+                <p className="font-display flex items-center gap-1.5 text-lg font-bold uppercase tracking-wide text-white">
+                  <span>✳</span>
+                  <span>PANTHENOL (VITAMIN B5)</span>
+                </p>
+                <p className="text-xs leading-relaxed text-[#F1F6F3]/85">
+                  Soothes irritation and deeply hydrates sensitive skin.
+                </p>
               </div>
             </div>
 
-            <div data-reveal className="space-y-4 lg:col-span-7">
-              <span className="inline-block rounded-full bg-white px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#2F7655]">
-                {t.home.skincareCollectionTag}
-              </span>
-              <h2 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-[#111111] sm:text-2xl">
-                {t.home.skincareCollectionTitle}
-              </h2>
-              <p className="text-xs leading-relaxed text-[#5F665F] sm:text-sm">
-                {t.home.skincareCollectionText}
-              </p>
+            {/* Center Framed Portrait Window (matching 00:08-00:10) */}
+            <div className="flex justify-center lg:col-span-4">
+              <div className="relative w-full max-w-[300px] rounded-[34px] border-[1.5px] border-white/65 p-3">
+                <div className="relative aspect-[3/3.9] overflow-hidden rounded-[26px] bg-[#103D2D]">
+                  <img
+                    data-parallax="14"
+                    src={GLOW_PORTRAIT_IMAGE}
+                    alt="Perfect Glow Skincare"
+                    loading="lazy"
+                    onError={handleImageFallback}
+                    className="h-full w-full object-cover"
+                  />
+                  {/* Delicate White Facial Contour Lines matching 00:08 */}
+                  <svg
+                    viewBox="0 0 220 280"
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 h-full w-full opacity-80"
+                  >
+                    <path
+                      d="M64 88 Q96 72 132 84"
+                      fill="none"
+                      stroke="#FFFFFF"
+                      strokeWidth="1.2"
+                      strokeDasharray="3 3"
+                    />
+                    <path
+                      d="M118 148 Q148 154 166 132"
+                      fill="none"
+                      stroke="#FFFFFF"
+                      strokeWidth="1.2"
+                      strokeDasharray="3 3"
+                    />
+                  </svg>
+                </div>
+              </div>
+            </div>
 
-              <div className="rounded-xl border border-[#164A36]/15 bg-white p-4">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#164A36]">
-                  {t.home.promoTag}
+            {/* Right Column: Madecassoside + Ceramide NP */}
+            <div className="space-y-14 lg:col-span-4 lg:pl-10">
+              <div className="max-w-[240px] space-y-1.5 lg:ml-auto">
+                <p className="font-display flex items-center gap-1.5 text-lg font-bold uppercase tracking-wide text-white">
+                  <span>✳</span>
+                  <span>MADECASSOSIDE</span>
                 </p>
-                <p className="mt-1 text-sm font-medium text-[#111111]">{t.home.promoTitle}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-[#5F665F]">
-                  {t.home.promoSubtitle}
+                <p className="text-xs leading-relaxed text-[#F1F6F3]/85">
+                  Calms redness and supports skin recovery.
                 </p>
               </div>
 
-              <div>
+              <div className="max-w-[240px] space-y-1.5">
+                <p className="font-display flex items-center gap-1.5 text-lg font-bold uppercase tracking-wide text-white">
+                  <span>✳</span>
+                  <span>CERAMIDE NP</span>
+                </p>
+                <p className="text-xs leading-relaxed text-[#F1F6F3]/85">
+                  Helps strengthen the skin barrier and lock in moisture.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Lower Overlapping 4-Card White Product Strip (matching 00:09 - 00:11) */}
+          {glowProducts.length > 0 && (
+            <div
+              data-reveal-grid
+              className="relative z-20 -mt-6 grid grid-cols-1 gap-4 pt-10 sm:grid-cols-2 lg:-mt-12 lg:grid-cols-4"
+            >
+              {glowProducts.map((product, idx) => {
+                const primaryVariant =
+                  product.variants?.find((v) => v.in_stock && v.available_quantity > 0) ??
+                  product.variants?.[0];
+                const badgeLabel = idx % 2 === 0 ? 'Low Stock' : 'Popular';
+                const priceLabel = primaryVariant
+                  ? formatPrice(primaryVariant.pricing ?? primaryVariant.effective_price)
+                  : '$0.00';
+
+                return (
+                  <article
+                    key={product.id}
+                    data-reveal-item
+                    className="group flex flex-col justify-between bg-white p-4 text-[#111111] shadow-xl transition-transform duration-300 hover:-translate-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-xs bg-[#F4F6F4] px-2.5 py-1 text-[10px] font-medium text-[#111111]">
+                        {badgeLabel}
+                      </span>
+                      <WishlistButton
+                        productId={product.id}
+                        variantId={primaryVariant?.id}
+                        className="h-7 w-7 border-0 bg-transparent shadow-none"
+                      />
+                    </div>
+
+                    <Link
+                      to={`/products/${product.slug}`}
+                      className="my-4 block aspect-[4/3] overflow-hidden bg-white p-2"
+                    >
+                      <img
+                        src={resolveProductImage(product, primaryVariant?.id)}
+                        alt={cleanCatalogLabel(product.name)}
+                        loading="lazy"
+                        onError={handleImageFallback}
+                        className="h-full w-full object-contain object-center transition-transform duration-500 group-hover:scale-105"
+                      />
+                    </Link>
+
+                    <div className="flex items-baseline justify-between gap-2 pt-1">
+                      <Link
+                        to={`/products/${product.slug}`}
+                        className="font-display truncate text-lg font-bold uppercase tracking-wide text-[#111111] transition-colors group-hover:text-[#164A36]"
+                      >
+                        {cleanCatalogLabel(product.name)}
+                      </Link>
+                      <span className="font-display shrink-0 text-lg font-bold text-[#111111]">
+                        {priceLabel}
+                      </span>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </Container>
+      </section>
+
+      {/* =====================================================================
+          5. "WHAT OUR CUSTOMERS SAY" (00:11 - 00:13):
+             3-Card Testimonial Strip with Highlighted Forest Green Center Card
+         ===================================================================== */}
+      <section className="border-b border-[#E7EAE7] bg-white py-16 sm:py-20">
+        <Container>
+          <div data-reveal className="text-center">
+            <h2 className="font-display text-3xl font-bold uppercase tracking-[-0.01em] text-[#111111] sm:text-4xl lg:text-[46px]">
+              WHAT OUR CUSTOMERS SAY
+            </h2>
+          </div>
+
+          <div
+            data-reveal
+            className="mt-10 grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12"
+          >
+            {orderedReviews.map(({ item, isCenter }) => (
+              <article
+                key={item.id}
+                className={`flex flex-col justify-between p-5 transition-all duration-300 sm:flex-row sm:items-stretch sm:gap-5 ${
+                  isCenter
+                    ? 'bg-[#164A36] text-white shadow-[0_20px_44px_-18px_rgba(22,74,54,0.45)] lg:col-span-6'
+                    : 'border border-[#E7EAE7] bg-[#F9FAF9] text-[#111111] opacity-85 hover:opacity-100 lg:col-span-3'
+                }`}
+              >
+                {isCenter && (
+                  <div className="h-44 w-full shrink-0 overflow-hidden bg-[#103D2D] sm:h-auto sm:w-44">
+                    <img
+                      src={item.avatar}
+                      alt={item.name}
+                      loading="lazy"
+                      onError={handleImageFallback}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                )}
+
+                <div className="mt-4 flex flex-1 flex-col justify-between sm:mt-0">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-0.5">
+                        {Array.from({ length: item.rating }).map((_, sIdx) => (
+                          <Star
+                            key={sIdx}
+                            className={`h-3.5 w-3.5 fill-current ${
+                              isCenter ? 'text-white' : 'text-[#164A36]/55'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <span
+                        aria-hidden="true"
+                        className={`font-display text-3xl leading-none ${
+                          isCenter ? 'text-white' : 'text-[#858B85]/35'
+                        }`}
+                      >
+                        &ldquo;&rdquo;
+                      </span>
+                    </div>
+
+                    <p
+                      className={`mt-3 text-xs leading-relaxed ${
+                        isCenter ? 'text-white/95' : 'text-[#5F665F]'
+                      }`}
+                    >
+                      {item.quote}
+                    </p>
+                  </div>
+
+                  <div className="mt-5 pt-2">
+                    <p
+                      className={`font-display text-base font-bold uppercase tracking-wider ${
+                        isCenter ? 'text-white' : 'text-[#111111]'
+                      }`}
+                    >
+                      {item.name}
+                    </p>
+                    <p
+                      className={`text-[11px] ${
+                        isCenter ? 'text-[#F1F6F3]/80' : 'text-[#858B85]'
+                      }`}
+                    >
+                      {item.role}
+                    </p>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          <div className="mt-8 flex items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() =>
+                setReviewIdx(
+                  (prev) => (prev - 1 + CUSTOMER_REVIEWS.length) % CUSTOMER_REVIEWS.length
+                )
+              }
+              aria-label="Previous customer review"
+              className="inline-flex h-10 w-10 items-center justify-center border border-[#E7EAE7] bg-white text-[#111111] transition-colors hover:border-[#164A36] hover:text-[#164A36]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setReviewIdx((prev) => (prev + 1) % CUSTOMER_REVIEWS.length)}
+              aria-label="Next customer review"
+              className="inline-flex h-10 w-10 items-center justify-center bg-[#111111] text-white transition-colors hover:bg-[#164A36]"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </Container>
+      </section>
+
+      {/* =====================================================================
+          6. "/02 GLOW STARTS HERE — FOR EVERYONE" (00:13 - 00:15):
+             Asymmetric Editorial 3-Column Bento Routine Section
+         ===================================================================== */}
+      <section className="border-b border-[#E7EAE7] bg-white py-16 sm:py-20">
+        <Container>
+          {/* Top Metadata & Display Headline Row */}
+          <div
+            data-reveal
+            className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12"
+          >
+            <div className="flex items-center justify-between lg:col-span-5">
+              <span className="inline-flex items-center rounded-sm bg-[#F4F6F4] px-3 py-1 text-xs font-medium text-[#111111]">
+                Benefits
+              </span>
+              <span className="font-display text-2xl font-bold text-[#858B85]/45">
+                /02
+              </span>
+            </div>
+
+            <div className="lg:col-span-7 lg:pl-12">
+              <h2 className="font-display text-3xl font-bold uppercase leading-[0.94] tracking-[-0.01em] text-[#111111] sm:text-4xl lg:text-[48px]">
+                GLOW STARTS HERE
+                <br />
+                <span className="inline-block pl-8">— FOR EVERYONE</span>
+              </h2>
+              <p className="mt-2.5 pl-8 text-xs text-[#5F665F]">
+                Push your glow, one routine at a time.
+              </p>
+            </div>
+          </div>
+
+          {/* 3-Column Bento Content Grid matching frame 00:14 */}
+          <div
+            data-reveal
+            className="mt-8 grid grid-cols-1 items-end gap-6 lg:grid-cols-12"
+          >
+            {/* Left Column: Facial Treatment Photo + Floating Bottom White Bar */}
+            <div className="relative overflow-hidden bg-[#F4F6F4] lg:col-span-5">
+              <div className="aspect-[4/3.9] w-full overflow-hidden">
+                <img
+                  src={BENEFITS_MAIN_IMAGE}
+                  alt="Gentle Hydrating Skincare Routine"
+                  loading="lazy"
+                  onError={handleImageFallback}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+
+              <div className="m-3 flex items-center gap-3 bg-white p-3.5 shadow-md sm:absolute sm:inset-x-4 sm:bottom-4 sm:m-0">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center bg-[#111111] text-white">
+                  <Droplets className="h-4 w-4" />
+                </div>
+                <p className="text-xs leading-snug text-[#111111]">
+                  Our cleansers remove impurities without stripping moisture, keeping your skin
+                  balanced.
+                </p>
+              </div>
+            </div>
+
+            {/* Middle Column: Dermatological Icon + Routine Copy + View All */}
+            <div className="flex h-full flex-col justify-between space-y-8 py-2 lg:col-span-3">
+              <div className="inline-flex h-10 w-10 items-center justify-center border border-[#E7EAE7] bg-[#FAFBFA] text-[#111111]">
+                <ShieldCheck className="h-4 w-4" />
+              </div>
+
+              <div className="space-y-4">
+                <p className="text-xs leading-relaxed text-[#5F665F]">
+                  Monitor your routine and watch your complexion{' '}
+                  <strong className="font-semibold text-[#111111]">
+                    transform beautifully each week.
+                  </strong>
+                </p>
+
                 <Link
                   to="/shop?category=skincare"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#164A36] px-5 text-[11px] font-medium uppercase tracking-[0.1em] text-white shadow-sm transition-colors hover:bg-[#103D2D]"
+                  className="inline-flex h-9 items-center gap-1.5 border border-[#E7EAE7] bg-white px-4 text-[11px] font-medium uppercase tracking-[0.08em] text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F1F6F3] hover:text-[#164A36]"
                 >
-                  {t.home.exploreSkincare}
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <span>{t.home.viewAll}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
             </div>
-          </div>
-        </Container>
-      </section>
 
-      {/* Just Arrived */}
-      {data && data.new_arrivals.length > 0 && (
-        <section className="border-b border-[#E7EAE7] bg-[#FAFBFA]/70 py-8 sm:py-10">
-          <Container>
-            <div
-              data-reveal
-              className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"
-            >
-              <div>
-                <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#111111] sm:text-xl">
-                  {t.home.newArrivalsTitle}
-                </h2>
-                <p className="mt-1 text-xs text-[#5F665F]">{t.home.newArrivalsSubtitle}</p>
+            {/* Right Column: Highlighted Forest Green Feature Card (matching 00:14) */}
+            <div className="bg-[#164A36] p-4 text-white shadow-lg lg:col-span-4">
+              <div className="aspect-[16/11] overflow-hidden bg-[#103D2D]">
+                <img
+                  src={BENEFITS_CARD_IMAGE}
+                  alt="Gentle Non-Foaming Care"
+                  loading="lazy"
+                  onError={handleImageFallback}
+                  className="h-full w-full object-cover"
+                />
               </div>
-              <Link
-                to="/shop?sort=newest"
-                className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-medium uppercase tracking-[0.1em] text-[#164A36] transition-colors hover:bg-[#F1F6F3]"
-              >
-                {t.home.viewAll}
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
 
-            <div data-reveal-grid>
-              <ProductGrid products={data.new_arrivals} />
-            </div>
-          </Container>
-        </section>
-      )}
-
-      {/* Authenticity & Operational Trust Section */}
-      <section className="border-b border-[#E7EAE7] bg-white py-8 sm:py-10">
-        <Container>
-          <div data-reveal className="mb-5 max-w-xl">
-            <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#111111] sm:text-xl">
-              {t.home.trustTitle}
-            </h2>
-          </div>
-
-          <div data-reveal-grid className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div
-              data-reveal-item
-              className="rounded-xl border border-[#E7EAE7] bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#164A36]/40 hover:shadow-sm"
-            >
-              <div className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#F1F6F3] text-[#164A36]">
-                <ShieldCheck className="h-4 w-4" />
+              <div className="mt-4">
+                <h3 className="font-display text-xl font-bold uppercase tracking-wide text-white">
+                  GENTLE, NON-FOAMING CARE
+                </h3>
+                <div className="mt-2 flex items-end justify-between gap-3">
+                  <p className="text-xs leading-relaxed text-[#F1F6F3]/85">
+                    Our cleansers remove impurities without stripping moisture, keeping your
+                    barrier resilient.
+                  </p>
+                  <Link
+                    to="/shop?category=serums-essences"
+                    aria-label="Explore gentle care"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-white/35 text-white transition-colors hover:bg-white hover:text-[#164A36]"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Link>
+                </div>
               </div>
-              <h3 className="text-sm font-medium text-[#111111]">{t.home.trust1Title}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#5F665F]">{t.home.trust1Desc}</p>
-            </div>
-
-            <div
-              data-reveal-item
-              className="rounded-xl border border-[#E7EAE7] bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#164A36]/40 hover:shadow-sm"
-            >
-              <div className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#F1F6F3] text-[#164A36]">
-                <PackageCheck className="h-4 w-4" />
-              </div>
-              <h3 className="text-sm font-medium text-[#111111]">{t.home.trust2Title}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#5F665F]">{t.home.trust2Desc}</p>
-            </div>
-
-            <div
-              data-reveal-item
-              className="rounded-xl border border-[#E7EAE7] bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#164A36]/40 hover:shadow-sm"
-            >
-              <div className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#F1F6F3] text-[#164A36]">
-                <Truck className="h-4 w-4" />
-              </div>
-              <h3 className="text-sm font-medium text-[#111111]">{t.home.trust3Title}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#5F665F]">{t.home.trust3Desc}</p>
             </div>
           </div>
         </Container>
       </section>
 
-      {/* Beauty Journal Highlights */}
-      <section className="border-b border-[#E7EAE7] bg-[#FAFBFA]/70 py-8 sm:py-10">
+      {/* =====================================================================
+          7. "OUR COLLECTIONS" (00:16 - 00:18):
+             3-Column Rated Product Grid with Top-Right Wishlist & Square ↗ Button
+         ===================================================================== */}
+      <section className="bg-white py-16 sm:py-20">
         <Container>
-          <div data-reveal className="mb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#2F7655]">
-              {t.home.editorialTag}
-            </p>
-            <h2 className="mt-1 text-lg font-semibold tracking-[-0.02em] text-[#111111] sm:text-xl">
-              {t.home.editorialTitle}
+          <div
+            data-reveal
+            className="mb-8 flex flex-wrap items-center justify-between gap-4"
+          >
+            <h2 className="font-display text-3xl font-bold uppercase tracking-[-0.01em] text-[#111111] sm:text-4xl lg:text-[44px]">
+              OUR COLLECTIONS
             </h2>
+
+            <Link
+              to="/shop"
+              className="inline-flex h-9 items-center gap-1.5 border border-[#E7EAE7] bg-white px-4 text-[11px] font-medium uppercase tracking-[0.08em] text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F1F6F3] hover:text-[#164A36]"
+            >
+              <span>{t.home.viewAll}</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
 
-          <div data-reveal-grid className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Link
-              data-reveal-item
-              to="/shop?category=serums-essences"
-              className="group rounded-xl border border-[#E7EAE7] bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#164A36]/40 hover:shadow-sm"
-            >
-              <span className="inline-block rounded-full bg-[#F1F6F3] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#164A36]">
-                01 • HUMIDITY CARE
-              </span>
-              <h3 className="mt-2.5 text-base font-medium leading-snug text-[#111111] transition-colors group-hover:text-[#164A36]">
-                {t.home.editorial1Title}
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#5F665F]">{t.home.editorial1Desc}</p>
-              <span className="mt-4 inline-flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.1em] text-[#164A36]">
-                {t.home.exploreSkincare}
-                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </Link>
+          <div
+            data-reveal-grid
+            className="grid grid-cols-1 gap-6 md:grid-cols-3"
+          >
+            {collectionProducts.map((product, idx) => {
+              const primaryVariant =
+                product.variants?.find((v) => v.in_stock && v.available_quantity > 0) ??
+                product.variants?.[0];
+              const priceLabel = primaryVariant
+                ? formatPrice(primaryVariant.pricing ?? primaryVariant.effective_price)
+                : '$0.00';
+              const ratingScore = idx === 1 ? '4.6' : '4.8';
 
-            <Link
-              data-reveal-item
-              to="/shop?category=sunscreen-spf"
-              className="group rounded-xl border border-[#E7EAE7] bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#164A36]/40 hover:shadow-sm"
-            >
-              <span className="inline-block rounded-full bg-[#F1F6F3] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#164A36]">
-                02 • UV PROTECTION
-              </span>
-              <h3 className="mt-2.5 text-base font-medium leading-snug text-[#111111] transition-colors group-hover:text-[#164A36]">
-                {t.home.editorial2Title}
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#5F665F]">{t.home.editorial2Desc}</p>
-              <span className="mt-4 inline-flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.1em] text-[#164A36]">
-                {t.home.exploreSkincare}
-                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </Link>
+              return (
+                <article
+                  key={product.id}
+                  data-reveal-item
+                  className="group flex flex-col bg-white"
+                >
+                  <div className="relative aspect-square overflow-hidden bg-[#F4F6F4] p-7">
+                    <Link to={`/products/${product.slug}`} className="block h-full w-full">
+                      <img
+                        src={resolveProductImage(product, primaryVariant?.id)}
+                        alt={cleanCatalogLabel(product.name)}
+                        loading="lazy"
+                        onError={handleImageFallback}
+                        className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                      />
+                    </Link>
+
+                    <WishlistButton
+                      productId={product.id}
+                      variantId={primaryVariant?.id}
+                      className="absolute right-3.5 top-3.5 h-8 w-8 rounded-xs border-0 bg-white shadow-xs"
+                    />
+                  </div>
+
+                  <div className="flex items-end justify-between gap-3 pt-4">
+                    <div className="min-w-0">
+                      <h3 className="font-display truncate text-xl font-bold uppercase tracking-wide text-[#111111]">
+                        <Link
+                          to={`/products/${product.slug}`}
+                          className="transition-colors hover:text-[#164A36]"
+                        >
+                          {cleanCatalogLabel(product.name)}
+                        </Link>
+                      </h3>
+
+                      <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                        <div className="flex items-center gap-1 text-xs font-medium text-[#5F665F]">
+                          <span>{ratingScore}</span>
+                          <div className="flex items-center gap-0.5 text-[#164A36]">
+                            {Array.from({ length: 5 }).map((_, sIdx) => (
+                              <Star key={sIdx} className="h-3 w-3 fill-current" />
+                            ))}
+                          </div>
+                        </div>
+                        <span className="font-display text-sm font-bold text-[#164A36]">
+                          {priceLabel}
+                        </span>
+                      </div>
+                    </div>
+
+                    <Link
+                      to={`/products/${product.slug}`}
+                      aria-label={`Open ${cleanCatalogLabel(product.name)}`}
+                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xs bg-[#111111] text-white transition-colors group-hover:bg-[#164A36]"
+                    >
+                      <ArrowUpRight className="h-4 w-4" />
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </Container>
       </section>

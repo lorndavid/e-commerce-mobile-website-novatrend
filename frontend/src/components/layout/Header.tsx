@@ -1,6 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search, Heart, ShoppingBag, User, Menu, X } from 'lucide-react';
+import {
+  Search,
+  Heart,
+  ShoppingBag,
+  User,
+  X,
+  ChevronDown,
+  LayoutGrid,
+  ArrowUpRight,
+} from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Container } from '../common/Container';
 import { Drawer } from '../common/Drawer';
@@ -66,57 +75,100 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E7EAE7]/80 bg-white/95 backdrop-blur-md">
-      <Container className="flex h-14 items-center justify-between gap-3 lg:h-[60px]">
-        {/* Left: Brand Logo */}
-        <div className="flex items-center gap-2">
+    <header className="sticky top-0 z-40 border-b border-[#E7EAE7] bg-white/95 backdrop-blur-md">
+      <Container className="grid h-14 grid-cols-12 items-center gap-2 lg:h-[62px]">
+        {/* Left Navigation Group (matching video: ∷ Menu | Products ⌄ | About | Brands) */}
+        <div className="col-span-4 flex items-center gap-2 sm:gap-3.5 lg:col-span-5">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open navigation menu"
+            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium text-[#111111] transition-colors hover:bg-[#F1F6F3] hover:text-[#164A36]"
+          >
+            <LayoutGrid className="h-3.5 w-3.5 text-[#164A36]" />
+            <span className="font-medium">Menu</span>
+          </button>
+
+          <span aria-hidden="true" className="hidden h-3.5 w-px bg-[#E7EAE7] sm:inline-block" />
+
+          <nav aria-label="Main Navigation" className="hidden items-center gap-1 md:flex lg:gap-1.5">
+            <Link
+              to="/shop"
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                isNavItemActive('/shop')
+                  ? 'bg-[#F1F6F3] text-[#164A36]'
+                  : 'text-[#111111] hover:text-[#164A36]'
+              }`}
+            >
+              <span>{t.nav.shop}</span>
+              <ChevronDown className="h-3 w-3 opacity-70" />
+            </Link>
+
+            <Link
+              to="/brands"
+              className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                isNavItemActive('/brands')
+                  ? 'bg-[#F1F6F3] text-[#164A36]'
+                  : 'text-[#111111] hover:text-[#164A36]'
+              }`}
+            >
+              {t.nav.brands}
+            </Link>
+
+            <Link
+              to="/shop?category=skincare"
+              className={`hidden rounded-full px-2.5 py-1 text-xs font-medium transition-colors xl:inline-block ${
+                isNavItemActive('/shop?category=skincare')
+                  ? 'bg-[#F1F6F3] text-[#164A36]'
+                  : 'text-[#111111] hover:text-[#164A36]'
+              }`}
+            >
+              {t.nav.skincare}
+            </Link>
+
+            <Link
+              to="/about"
+              className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                location.pathname === '/about'
+                  ? 'bg-[#F1F6F3] text-[#164A36]'
+                  : 'text-[#111111] hover:text-[#164A36]'
+              }`}
+            >
+              About
+            </Link>
+          </nav>
+        </div>
+
+        {/* Center Brand Wordmark (matching video centered SOFTCARE logo) */}
+        <div className="col-span-4 flex justify-center lg:col-span-2">
           <Link
             to="/"
-            className="flex flex-col leading-none text-[#111111] transition-opacity hover:opacity-85"
+            className="font-display text-xl font-extrabold uppercase tracking-[0.04em] text-[#111111] transition-colors hover:text-[#164A36] sm:text-2xl"
           >
-            <span className="text-base font-semibold tracking-[0.16em] text-[#164A36] uppercase sm:text-lg">
-              NOVATREND
-            </span>
+            NOVATREND
           </Link>
         </div>
 
-        {/* Center: Desktop Navigation */}
-        <nav
-          aria-label="Main Navigation"
-          className="hidden items-center gap-1 lg:flex xl:gap-2"
-        >
-          {navItems.map((item) => {
-            const active = isNavItemActive(item.to);
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                aria-current={active ? 'page' : undefined}
-                className={`group relative rounded-full px-3 py-1.5 text-[11px] font-medium tracking-[0.05em] uppercase transition-colors duration-200 ${
-                  active
-                    ? 'bg-[#F1F6F3] text-[#164A36]'
-                    : 'text-[#111111] hover:bg-[#FAFBFA] hover:text-[#164A36]'
-                }`}
-              >
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+        {/* Right Actions + Solid Forest Green "Shop Now" Pill (matching video right bar) */}
+        <div className="col-span-4 flex items-center justify-end gap-1 sm:gap-2 lg:col-span-5">
+          <Link
+            to="/shop?is_featured=true"
+            className="hidden rounded-full px-2.5 py-1 text-xs font-medium text-[#111111] transition-colors hover:text-[#164A36] xl:inline-block"
+          >
+            {t.nav.bestSellers}
+          </Link>
 
-        {/* Right: Utilities */}
-        <div className="flex items-center gap-1 sm:gap-1.5">
           {/* Desktop Language Switch EN / KH */}
           <div
             role="group"
             aria-label="Language selector"
-            className="hidden items-center overflow-hidden rounded-full border border-[#E7EAE7] bg-[#FAFBFA] p-0.5 text-[11px] font-medium lg:flex"
+            className="hidden items-center overflow-hidden rounded-full border border-[#E7EAE7] bg-[#FAFBFA] p-0.5 text-[10px] font-medium lg:flex"
           >
             <button
               type="button"
               onClick={() => setLanguage('en')}
               aria-pressed={language === 'en'}
-              className={`rounded-full px-2.5 py-0.5 transition-colors ${
+              className={`rounded-full px-2 py-0.5 transition-colors ${
                 language === 'en'
                   ? 'bg-[#164A36] text-white'
                   : 'text-[#5F665F] hover:text-[#111111]'
@@ -128,7 +180,7 @@ export function Header() {
               type="button"
               onClick={() => setLanguage('km')}
               aria-pressed={language === 'km'}
-              className={`rounded-full px-2.5 py-0.5 transition-colors ${
+              className={`rounded-full px-2 py-0.5 transition-colors ${
                 language === 'km'
                   ? 'bg-[#164A36] text-white'
                   : 'text-[#5F665F] hover:text-[#111111]'
@@ -138,7 +190,7 @@ export function Header() {
             </button>
           </div>
 
-          {/* Search Toggle (Visible on Mobile & Desktop) */}
+          {/* Search Toggle */}
           <button
             type="button"
             onClick={() => setSearchOpen((prev) => !prev)}
@@ -152,7 +204,7 @@ export function Header() {
           <Link
             to={user ? '/my-account' : '/login'}
             aria-label={t.nav.account}
-            className="hidden h-8 w-8 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-[#F1F6F3] hover:text-[#164A36] lg:inline-flex"
+            className="hidden h-8 w-8 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-[#F1F6F3] hover:text-[#164A36] sm:inline-flex"
           >
             <User className="h-4 w-4" />
           </Link>
@@ -161,7 +213,7 @@ export function Header() {
           <Link
             to="/wishlist"
             aria-label={t.nav.wishlist}
-            className="relative hidden h-8 w-8 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-[#F1F6F3] hover:text-[#164A36] lg:inline-flex"
+            className="relative hidden h-8 w-8 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-[#F1F6F3] hover:text-[#164A36] sm:inline-flex"
           >
             <Heart className="h-4 w-4" />
             {wishlistCount > 0 && (
@@ -171,7 +223,7 @@ export function Header() {
             )}
           </Link>
 
-          {/* Cart Link (Visible on Mobile & Desktop) */}
+          {/* Cart Link */}
           <Link
             to="/cart"
             aria-label={`${t.nav.cart} (${cartCount})`}
@@ -186,15 +238,13 @@ export function Header() {
             </span>
           </Link>
 
-          {/* Mobile Menu Button */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label="Open navigation menu"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-[#F1F6F3] hover:text-[#164A36] lg:hidden"
+          {/* Video-style "Shop Now" Pill CTA on Far Right (Forest Green) */}
+          <Link
+            to="/shop"
+            className="hidden h-9 items-center gap-1 rounded-full bg-[#164A36] px-4 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#103D2D] md:inline-flex"
           >
-            <Menu className="h-4 w-4" />
-          </button>
+            <span>Shop Now</span>
+          </Link>
         </div>
       </Container>
 
@@ -225,12 +275,12 @@ export function Header() {
         </div>
       )}
 
-      {/* Mobile Navigation Drawer */}
+      {/* Full Navigation Drawer (triggered by ∷ Menu button) */}
       <Drawer
         isOpen={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
         title="NOVATREND"
-        side="right"
+        side="left"
       >
         <div className="flex flex-col gap-6">
           <form onSubmit={handleSearchSubmit} className="flex gap-2">
@@ -239,85 +289,91 @@ export function Header() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t.nav.searchPlaceholder}
-              className="h-10 flex-1 border border-[#E7EAE7] px-3 text-sm text-[#111111] focus:border-[#164A36] focus:outline-none"
+              className="h-10 flex-1 rounded-lg border border-[#E7EAE7] px-3 text-sm text-[#111111] focus:border-[#164A36] focus:outline-none"
             />
             <button
               type="submit"
-              className="bg-[#164A36] px-3.5 text-xs font-medium uppercase text-white"
+              className="rounded-lg bg-[#164A36] px-3.5 text-xs font-medium uppercase text-white"
             >
               Go
             </button>
           </form>
 
           <nav aria-label="Mobile Navigation" className="flex flex-col divide-y divide-[#E7EAE7]">
-            {navItems.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`py-3 text-sm font-medium transition-colors ${
-                  isNavItemActive(item.to) ? 'text-[#164A36]' : 'text-[#111111] hover:text-[#164A36]'
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
+            {navItems.map((item) => {
+              const active = isNavItemActive(item.to);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center justify-between py-3 text-xs font-semibold uppercase tracking-[0.12em] transition-colors ${
+                    active ? 'text-[#164A36]' : 'text-[#111111] hover:text-[#164A36]'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="space-y-3 border-t border-[#E7EAE7] pt-5 text-sm">
+            <Link
+              to={user ? '/my-account' : '/login'}
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-3 py-1.5 text-[#111111] hover:text-[#164A36]"
+            >
+              <User className="h-4 w-4" />
+              <span>{user ? user.name : t.nav.signIn}</span>
+            </Link>
             <Link
               to="/wishlist"
               onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center justify-between py-3 text-sm font-medium text-[#111111] hover:text-[#164A36]"
+              className="flex items-center gap-3 py-1.5 text-[#111111] hover:text-[#164A36]"
             >
-              <span>{t.nav.wishlist}</span>
-              {wishlistCount > 0 && (
-                <span className="bg-[#F1F6F3] px-2 py-0.5 text-xs font-medium text-[#164A36]">
-                  {wishlistCount}
-                </span>
-              )}
+              <Heart className="h-4 w-4" />
+              <span>
+                {t.nav.wishlist} ({wishlistCount})
+              </span>
             </Link>
             <Link
               to="/track-order"
               onClick={() => setMobileMenuOpen(false)}
-              className="py-3 text-sm font-medium text-[#111111] hover:text-[#164A36]"
+              className="flex items-center gap-3 py-1.5 text-[#5F665F] hover:text-[#164A36]"
             >
-              {t.announcement.trackOrder}
+              <span>{t.announcement.trackOrder}</span>
             </Link>
-          </nav>
-
-          {/* Mobile Language Control */}
-          <div className="space-y-3 border-t border-[#E7EAE7] pt-4">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[#5F665F]">Language</span>
-              <div className="flex border border-[#E7EAE7]">
-                <button
-                  type="button"
-                  onClick={() => setLanguage('en')}
-                  className={`px-3 py-1 font-medium ${
-                    language === 'en' ? 'bg-[#164A36] text-white' : 'bg-white text-[#111111]'
-                  }`}
-                >
-                  English
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLanguage('km')}
-                  className={`px-3 py-1 font-medium ${
-                    language === 'km' ? 'bg-[#164A36] text-white' : 'bg-white text-[#111111]'
-                  }`}
-                >
-                  ភាសាខ្មែរ
-                </button>
-              </div>
-            </div>
           </div>
 
-          <div className="border-t border-[#E7EAE7] pt-4">
-            <Link
-              to={user ? '/my-account' : '/login'}
-              onClick={() => setMobileMenuOpen(false)}
-              className="block w-full bg-[#164A36] py-3 text-center text-xs font-medium uppercase tracking-wider text-white transition-colors hover:bg-[#103D2D]"
-            >
-              {user ? t.nav.myAccount : t.nav.signIn}
-            </Link>
+          <div className="border-t border-[#E7EAE7] pt-5">
+            <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-[#858B85]">
+              Language
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setLanguage('en')}
+                className={`h-9 rounded-lg border text-xs font-medium ${
+                  language === 'en'
+                    ? 'border-[#164A36] bg-[#164A36] text-white'
+                    : 'border-[#E7EAE7] bg-white text-[#111111]'
+                }`}
+              >
+                English (EN)
+              </button>
+              <button
+                type="button"
+                onClick={() => setLanguage('km')}
+                className={`h-9 rounded-lg border text-xs font-medium ${
+                  language === 'km'
+                    ? 'border-[#164A36] bg-[#164A36] text-white'
+                    : 'border-[#E7EAE7] bg-white text-[#111111]'
+                }`}
+              >
+                ភាសាខ្មែរ (KH)
+              </button>
+            </div>
           </div>
         </div>
       </Drawer>

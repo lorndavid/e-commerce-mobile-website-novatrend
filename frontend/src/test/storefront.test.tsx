@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -9,6 +9,8 @@ import { VariantSelector } from '../components/product/VariantSelector';
 import { QuantitySelector } from '../components/product/QuantitySelector';
 import { EmptyState } from '../components/feedback/EmptyState';
 import { ErrorState } from '../components/feedback/ErrorState';
+import { HomePage } from '../features/home/HomePage';
+import { productApi } from '../services/product-api';
 import type { Product, ProductVariant } from '../types/api';
 
 const sampleVariants: ProductVariant[] = [
@@ -192,5 +194,58 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
     expect(screen.getByText('Network timeout')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(retried).toBe(true);
+  });
+
+  it('renders video-inspired HomePage editorial sections, interactive carousels, and USD pricing', async () => {
+    vi.spyOn(productApi, 'getHome').mockResolvedValue({
+      banners: [],
+      currency_info: {
+        default_currency: 'USD',
+        display_currencies: ['USD'],
+        usd_to_khr_rate: '4100.0000',
+      },
+      featured_products: [sampleProduct],
+      new_arrivals: [sampleProduct],
+      featured_brands: [
+        {
+          id: 1,
+          name: 'COSRX',
+          slug: 'cosrx',
+          logo: null,
+          country: 'South Korea',
+          description: 'Korean skincare',
+          official_website: 'https://www.cosrx.com',
+          status: 'active',
+        },
+      ],
+      categories: [
+        {
+          id: 1,
+          name: 'Skincare',
+          slug: 'skincare',
+          description: 'Daily care',
+          image: null,
+          parent_id: null,
+          sort_order: 1,
+          status: 'active',
+        },
+      ],
+    });
+
+    renderWithProviders(<HomePage />);
+
+    expect(await screen.findByText(/SCIENCE-DRIVEN/i)).toBeInTheDocument();
+    expect(screen.getByText('NOVATREND SKIN')).toBeInTheDocument();
+    expect(screen.getByText(/TRANSFORMING SKIN HEALTH/i)).toBeInTheDocument();
+    expect(screen.getByText('LOVED BY REAL SKIN')).toBeInTheDocument();
+    expect(screen.getByText('WHAT OUR CUSTOMERS SAY')).toBeInTheDocument();
+    expect(screen.getByText(/GLOW STARTS HERE/i)).toBeInTheDocument();
+    expect(screen.getByText('OUR COLLECTIONS')).toBeInTheDocument();
+    expect(screen.queryByText(/Private List/i)).not.toBeInTheDocument();
+
+    // Formula carousel navigation switches active formula card
+    expect(screen.getByText('Panthenol B5 + Centella Complex')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Next formula slide/i }));
+    expect(screen.getByText('Bio-Peptide Sculpting Formula')).toBeInTheDocument();
   });
 });

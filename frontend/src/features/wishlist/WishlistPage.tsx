@@ -63,7 +63,7 @@ export function WishlistPage() {
       <PageMeta title={t.nav.wishlist} />
       <Container>
         <Breadcrumbs items={[{ label: t.nav.wishlist }]} />
-        <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111] sm:text-2xl">
+        <h1 className="font-display text-3xl font-bold uppercase tracking-[-0.01em] text-[#111111] sm:text-4xl">
           {t.nav.wishlist}
         </h1>
 

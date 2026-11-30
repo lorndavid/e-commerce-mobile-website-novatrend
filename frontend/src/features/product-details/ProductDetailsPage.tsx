@@ -156,7 +156,7 @@ export function ProductDetailsPage() {
                 </Link>
               )}
 
-              <h1 className="mt-1.5 text-xl font-medium leading-tight tracking-[-0.02em] text-[#111111] sm:text-2xl">
+              <h1 className="font-display mt-1.5 text-3xl font-bold uppercase leading-[1.02] tracking-[-0.01em] text-[#111111] sm:text-4xl">
                 {cleanProductTitle}
               </h1>
 

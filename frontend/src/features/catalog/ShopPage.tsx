@@ -377,7 +377,7 @@ export function ShopPage() {
         {/* Clean Shop Page Header */}
         <div className="flex flex-col justify-between gap-3 border-b border-[#E7EAE7] pb-4 md:flex-row md:items-end">
           <div>
-            <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111] sm:text-2xl">
+            <h1 className="font-display text-3xl font-bold uppercase tracking-[-0.01em] text-[#111111] sm:text-4xl">
               {t.shop.title}
             </h1>
             <p className="mt-1 text-xs text-[#5F665F] sm:text-sm">{t.shop.subtitle}</p>

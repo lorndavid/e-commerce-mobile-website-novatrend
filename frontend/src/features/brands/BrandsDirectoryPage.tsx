@@ -44,7 +44,7 @@ export function BrandsDirectoryPage() {
         <Breadcrumbs items={[{ label: 'Brands' }]} />
 
         <div className="border-b border-[#E7EAE7] pb-5">
-          <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111] sm:text-2xl">
+          <h1 className="font-display text-3xl font-bold uppercase tracking-[-0.01em] text-[#111111] sm:text-4xl">
             International Brand Directory
           </h1>
           <p className="mt-1.5 max-w-2xl text-xs text-[#5F665F] sm:text-sm">

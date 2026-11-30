@@ -28,6 +28,11 @@
     letter-spacing: -0.02em;
   }
 
+  .font-display {
+    font-family: 'Barlow Condensed', 'Manrope', 'Inter', 'Battambang', sans-serif;
+    letter-spacing: -0.01em;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
