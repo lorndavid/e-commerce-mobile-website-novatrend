@@ -1,0 +1,152 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    container_name: novatrend_app
+    restart: unless-stopped
+    working_dir: /var/www/backend
+    volumes:
+      - ./backend:/var/www/backend
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      DB_HOST: mysql
+      REDIS_HOST: redis
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - novatrend_internal
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: novatrend_nginx
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:80"
+    volumes:
+      - ./backend:/var/www/backend
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+    networks:
+      - novatrend_internal
+
+  mysql:
+    image: mysql:8.4
+    container_name: novatrend_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-novatrend}
+      MYSQL_USER: ${DB_USERNAME:-novatrend}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-novatrend_secret}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-novatrend_root_secret}
+    volumes:
+      - novatrend_mysql_data:/var/lib/mysql
+      - ./docker/mysql/my.cnf:/etc/mysql/conf.d/my.cnf:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-novatrend_root_secret}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks:
+      - novatrend_internal
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: novatrend_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - novatrend_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - novatrend_internal
+
+  queue:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    container_name: novatrend_queue
+    restart: unless-stopped
+    working_dir: /var/www/backend
+    command: php artisan queue:work redis --sleep=3 --tries=3 --max-time=3600
+    volumes:
+      - ./backend:/var/www/backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - novatrend_internal
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    container_name: novatrend_scheduler
+    restart: unless-stopped
+    working_dir: /var/www/backend
+    command: php artisan schedule:work
+    volumes:
+      - ./backend:/var/www/backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - novatrend_internal
+
+  frontend:
+    image: node:22-alpine
+    container_name: novatrend_frontend
+    restart: unless-stopped
+    working_dir: /app
+    command: sh -c "[ -f node_modules/.bin/vite ] || npm install --no-audit --no-fund; npm run dev -- --host 0.0.0.0 --port 3002"
+    ports:
+      - "3002:3002"
+    volumes:
+      - ./frontend:/app
+      - novatrend_frontend_node_modules:/app/node_modules
+    environment:
+      VITE_API_BASE_URL: http://localhost:8080
+    depends_on:
+      - nginx
+    networks:
+      - novatrend_internal
+
+  admin:
+    image: node:22-alpine
+    container_name: novatrend_admin
+    restart: unless-stopped
+    working_dir: /app
+    command: sh -c "[ -f node_modules/.bin/vite ] || npm install --no-audit --no-fund; npm run dev -- --host 0.0.0.0 --port 3001"
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./admin:/app
+      - novatrend_admin_node_modules:/app/node_modules
+    environment:
+      VITE_API_BASE_URL: http://localhost:8080
+    depends_on:
+      - nginx
+    networks:
+      - novatrend_internal
+
+networks:
+  novatrend_internal:
+    driver: bridge
+
+volumes:
+  novatrend_mysql_data:
+  novatrend_redis_data:
+  novatrend_frontend_node_modules:
+  novatrend_admin_node_modules:

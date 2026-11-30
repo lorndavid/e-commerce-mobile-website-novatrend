@@ -1,0 +1,143 @@
+<?php
+
+namespace App\Modules\Reports\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Http\Responses\ApiResponse;
+use App\Models\User;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Inventory\Services\InventoryService;
+use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Models\OrderItem;
+use App\Modules\Settings\Models\ActivityLog;
+use App\Modules\Settings\Models\Setting;
+use App\Support\Money\MoneyCalculator;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class AdminReportController extends Controller
+{
+    public function dashboard(InventoryService $inventoryService): JsonResponse
+    {
+        $totalRevenue = (string) Order::where('payment_status', 'paid')
+            ->whereNotIn('order_status', ['cancelled', 'returned'])
+            ->sum('grand_total');
+
+        $totalOrders = Order::count();
+        $pendingOrders = Order::where('order_status', 'pending')->count();
+        $totalCustomers = User::where('user_type', 'customer')->count();
+        $totalProducts = Product::where('status', 'active')->count();
+        $inventoryMetrics = $inventoryService->getOverviewMetrics();
+        $rate = Setting::exchangeRate();
+
+        $recentOrders = Order::latest('id')->take(10)->get([
+            'id',
+            'order_number',
+            'customer_name',
+            'grand_total',
+            'currency',
+            'order_status',
+            'payment_status',
+            'placed_at',
+        ]);
+
+        $recentAuditLogs = ActivityLog::with('actor:id,name,email')
+            ->latest('id')
+            ->take(10)
+            ->get();
+
+        return ApiResponse::success([
+            'summary' => [
+                'total_revenue_usd' => MoneyCalculator::normalize($totalRevenue),
+                'total_revenue_formatted' => MoneyCalculator::formatPair($totalRevenue, $rate),
+                'total_orders' => $totalOrders,
+                'pending_orders' => $pendingOrders,
+                'total_customers' => $totalCustomers,
+                'active_products' => $totalProducts,
+                'low_stock_variants_count' => $inventoryMetrics['low_stock_variants_count'],
+                'near_expiry_batches_count' => $inventoryMetrics['near_expiry_count'],
+            ],
+            'recent_orders' => $recentOrders,
+            'recent_activity_logs' => $recentAuditLogs,
+        ], 'Admin dashboard summary retrieved successfully');
+    }
+
+    public function sales(Request $request): JsonResponse
+    {
+        $from = $request->date('from')?->startOfDay() ?? now()->subDays(30)->startOfDay();
+        $to = $request->date('to')?->endOfDay() ?? now()->endOfDay();
+
+        $ordersQuery = Order::whereBetween('placed_at', [$from, $to])
+            ->whereNotIn('order_status', ['cancelled', 'returned']);
+
+        $grossSales = (string) (clone $ordersQuery)->sum('subtotal');
+        $discounts = (string) (clone $ordersQuery)->sum('discount_total');
+        $shipping = (string) (clone $ordersQuery)->sum('shipping_fee');
+        $netRevenue = (string) (clone $ordersQuery)->sum('grand_total');
+        $paidRevenue = (string) (clone $ordersQuery)->where('payment_status', 'paid')->sum('grand_total');
+        $ordersCount = (clone $ordersQuery)->count();
+
+        $dailyBreakdown = Order::selectRaw('DATE(placed_at) as date, COUNT(*) as orders_count, SUM(grand_total) as total_usd')
+            ->whereBetween('placed_at', [$from, $to])
+            ->whereNotIn('order_status', ['cancelled', 'returned'])
+            ->groupBy(DB::raw('DATE(placed_at)'))
+            ->orderBy('date', 'asc')
+            ->get();
+
+        $byPaymentMethod = Order::selectRaw('payment_method, COUNT(*) as orders_count, SUM(grand_total) as total_usd')
+            ->whereBetween('placed_at', [$from, $to])
+            ->whereNotIn('order_status', ['cancelled', 'returned'])
+            ->groupBy('payment_method')
+            ->get();
+
+        return ApiResponse::success([
+            'period' => [
+                'from' => $from->toDateString(),
+                'to' => $to->toDateString(),
+            ],
+            'totals' => [
+                'orders_count' => $ordersCount,
+                'gross_sales_usd' => MoneyCalculator::normalize($grossSales),
+                'discounts_usd' => MoneyCalculator::normalize($discounts),
+                'shipping_fees_usd' => MoneyCalculator::normalize($shipping),
+                'net_order_value_usd' => MoneyCalculator::normalize($netRevenue),
+                'collected_paid_revenue_usd' => MoneyCalculator::normalize($paidRevenue),
+            ],
+            'by_payment_method' => $byPaymentMethod,
+            'daily_breakdown' => $dailyBreakdown,
+        ], 'Sales report retrieved successfully');
+    }
+
+    public function inventory(InventoryService $inventoryService): JsonResponse
+    {
+        $metrics = $inventoryService->getOverviewMetrics();
+
+        $totalValuation = DB::table('inventory_batches')
+            ->where('status', 'active')
+            ->whereDate('expiry_date', '>', now()->toDateString())
+            ->selectRaw('COALESCE(SUM(remaining_quantity * unit_cost), 0) as total_cost_value')
+            ->value('total_cost_value');
+
+        return ApiResponse::success([
+            'total_active_stock_cost_valuation_usd' => MoneyCalculator::normalize((string) $totalValuation),
+            'overview' => $metrics,
+        ], 'Inventory report retrieved successfully');
+    }
+
+    public function products(Request $request): JsonResponse
+    {
+        $topSelling = OrderItem::selectRaw(
+            'product_variant_id, product_name_snapshot, variant_name_snapshot, sku_snapshot, SUM(quantity) as total_units_sold, SUM(line_total) as total_revenue_usd'
+        )
+            ->whereHas('order', fn ($q) => $q->whereNotIn('order_status', ['cancelled', 'returned']))
+            ->groupBy('product_variant_id', 'product_name_snapshot', 'variant_name_snapshot', 'sku_snapshot')
+            ->orderByDesc('total_units_sold')
+            ->limit($request->integer('limit', 20))
+            ->get();
+
+        return ApiResponse::success([
+            'top_selling_variants' => $topSelling,
+        ], 'Product performance report retrieved successfully');
+    }
+}

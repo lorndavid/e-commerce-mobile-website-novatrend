@@ -1,0 +1,170 @@
+<?php
+
+namespace App\Modules\Catalog\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Http\Responses\ApiResponse;
+use App\Modules\Catalog\Models\Banner;
+use App\Modules\Catalog\Models\Brand;
+use App\Modules\Catalog\Models\Category;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Resources\BannerResource;
+use App\Modules\Catalog\Resources\BrandResource;
+use App\Modules\Catalog\Resources\CategoryResource;
+use App\Modules\Catalog\Resources\ProductResource;
+use App\Modules\Catalog\Services\CatalogQueryService;
+use App\Modules\Settings\Models\Setting;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class PublicCatalogController extends Controller
+{
+    public function home(): JsonResponse
+    {
+        $banners = Banner::active()->get();
+
+        $brands = Brand::where('status', 'active')
+            ->withCount(['products' => fn ($q) => $q->where('status', 'active')])
+            ->orderBy('name')
+            ->take(12)
+            ->get();
+
+        $categories = Category::where('status', 'active')
+            ->whereNull('parent_id')
+            ->with(['children' => fn ($q) => $q->where('status', 'active')])
+            ->orderBy('sort_order')
+            ->get();
+
+        $featuredProducts = Product::with(['brand', 'category', 'details', 'images', 'activeVariants.batches'])
+            ->where('status', 'active')
+            ->where('is_featured', true)
+            ->latest('id')
+            ->take(8)
+            ->get();
+
+        $newArrivals = Product::with(['brand', 'category', 'details', 'images', 'activeVariants.batches'])
+            ->where('status', 'active')
+            ->latest('created_at')
+            ->latest('id')
+            ->take(8)
+            ->get();
+
+        return ApiResponse::success([
+            'banners' => BannerResource::collection($banners),
+            'featured_brands' => BrandResource::collection($brands),
+            'categories' => CategoryResource::collection($categories),
+            'featured_products' => ProductResource::collection($featuredProducts),
+            'new_arrivals' => ProductResource::collection($newArrivals),
+            'currency_info' => [
+                'default_currency' => 'USD',
+                'display_currencies' => ['USD', 'KHR'],
+                'usd_to_khr_rate' => Setting::exchangeRate(),
+            ],
+        ], 'Home page data retrieved successfully');
+    }
+
+    public function products(Request $request, CatalogQueryService $queryService): JsonResponse
+    {
+        $products = $queryService->filterProducts($request, true);
+
+        return ApiResponse::success(
+            ProductResource::collection($products),
+            'Products retrieved successfully'
+        );
+    }
+
+    public function productShow(string $slug): JsonResponse
+    {
+        $product = Product::with([
+            'brand',
+            'category',
+            'details',
+            'images',
+            'activeVariants.batches',
+        ])
+            ->where('slug', $slug)
+            ->where('status', 'active')
+            ->firstOrFail();
+
+        return ApiResponse::success(new ProductResource($product), 'Product retrieved successfully');
+    }
+
+    public function categories(): JsonResponse
+    {
+        $categories = Category::where('status', 'active')
+            ->whereNull('parent_id')
+            ->with(['children' => fn ($q) => $q->where('status', 'active')])
+            ->withCount(['products' => fn ($q) => $q->where('status', 'active')])
+            ->orderBy('sort_order')
+            ->get();
+
+        return ApiResponse::success(
+            CategoryResource::collection($categories),
+            'Categories retrieved successfully'
+        );
+    }
+
+    public function categoryShow(Request $request, string $slug, CatalogQueryService $queryService): JsonResponse
+    {
+        $category = Category::where('slug', $slug)
+            ->where('status', 'active')
+            ->with(['children' => fn ($q) => $q->where('status', 'active')])
+            ->firstOrFail();
+
+        $request->merge(['category' => $category->slug]);
+        $products = $queryService->filterProducts($request, true);
+
+        return ApiResponse::success([
+            'category' => new CategoryResource($category),
+            'products' => ProductResource::collection($products)->resolve(),
+        ], 'Category details retrieved successfully', [
+            'current_page' => $products->currentPage(),
+            'per_page' => $products->perPage(),
+            'total' => $products->total(),
+            'last_page' => $products->lastPage(),
+        ]);
+    }
+
+    public function brands(): JsonResponse
+    {
+        $brands = Brand::where('status', 'active')
+            ->withCount(['products' => fn ($q) => $q->where('status', 'active')])
+            ->orderBy('name')
+            ->get();
+
+        return ApiResponse::success(
+            BrandResource::collection($brands),
+            'Brands retrieved successfully'
+        );
+    }
+
+    public function brandShow(Request $request, string $slug, CatalogQueryService $queryService): JsonResponse
+    {
+        $brand = Brand::where('slug', $slug)
+            ->where('status', 'active')
+            ->firstOrFail();
+
+        $request->merge(['brand' => $brand->slug]);
+        $products = $queryService->filterProducts($request, true);
+
+        return ApiResponse::success([
+            'brand' => new BrandResource($brand),
+            'products' => ProductResource::collection($products)->resolve(),
+        ], 'Brand details retrieved successfully', [
+            'current_page' => $products->currentPage(),
+            'per_page' => $products->perPage(),
+            'total' => $products->total(),
+            'last_page' => $products->lastPage(),
+        ]);
+    }
+
+    public function banners(): JsonResponse
+    {
+        $banners = Banner::active()->get();
+
+        return ApiResponse::success(
+            BannerResource::collection($banners),
+            'Banners retrieved successfully'
+        );
+    }
+}

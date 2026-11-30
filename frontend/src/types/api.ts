@@ -1,0 +1,338 @@
+export interface ApiEnvelope<T, M = Record<string, unknown>> {
+  success: boolean;
+  message: string;
+  data: T;
+  meta: M;
+  errors?: Record<string, string[]>;
+}
+
+export interface PaginationMeta {
+  current_page?: number;
+  per_page?: number;
+  total?: number;
+  last_page?: number;
+  from?: number | null;
+  to?: number | null;
+}
+
+export interface FormattedPricePair {
+  usd: string;
+  khr: string;
+  formatted_usd: string;
+  formatted_khr: string;
+  exchange_rate: string;
+}
+
+export interface Brand {
+  id: number;
+  name: string;
+  slug: string;
+  logo: string | null;
+  country: string;
+  description: string | null;
+  official_website: string | null;
+  status: string;
+  products_count?: number;
+}
+
+export interface Category {
+  id: number;
+  parent_id: number | null;
+  name: string;
+  slug: string;
+  description: string | null;
+  image: string | null;
+  sort_order: number;
+  status: string;
+  children?: Category[];
+  products_count?: number;
+}
+
+export interface Banner {
+  id: number;
+  title: string;
+  subtitle: string | null;
+  image_url: string;
+  link_url: string | null;
+  position: string;
+  sort_order: number;
+}
+
+export interface ProductDetailsInfo {
+  skin_types: string[];
+  skin_concerns: string[];
+  benefits: string[];
+  ingredients: string | null;
+  how_to_use: string | null;
+  precautions: string | null;
+  product_origin: string | null;
+}
+
+export interface ProductVariant {
+  id: number;
+  product_id: number;
+  sku: string;
+  barcode: string | null;
+  variant_name: string;
+  attributes: Record<string, string | null>;
+  selling_price: string;
+  sale_price: string | null;
+  effective_price: string;
+  pricing: FormattedPricePair;
+  in_stock: boolean;
+  available_quantity: number;
+  is_active: boolean;
+}
+
+export interface ProductImage {
+  id: number;
+  product_variant_id: number | null;
+  url: string;
+  alt_text: string | null;
+  is_primary: boolean;
+  sort_order: number;
+}
+
+export interface Product {
+  id: number;
+  name: string;
+  slug: string;
+  sku: string | null;
+  short_description: string | null;
+  description: string | null;
+  country_of_origin: string;
+  manufacturer: string | null;
+  status: string;
+  is_featured: boolean;
+  brand?: Brand;
+  category?: Category;
+  details?: ProductDetailsInfo;
+  variants: ProductVariant[];
+  images?: ProductImage[];
+  created_at?: string;
+}
+
+export interface HomePageData {
+  banners: Banner[];
+  featured_brands: Brand[];
+  categories: Category[];
+  featured_products: Product[];
+  new_arrivals: Product[];
+  currency_info: {
+    default_currency: 'USD';
+    display_currencies: ('USD' | 'KHR')[];
+    usd_to_khr_rate: string;
+  };
+}
+
+export interface UserProfile {
+  id: number;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  user_type: 'customer' | 'staff';
+  status: string;
+  preferred_language: 'en' | 'km';
+  preferred_currency: 'USD' | 'KHR';
+  roles?: string[];
+  permissions?: string[];
+  last_login_at?: string | null;
+  created_at?: string;
+}
+
+export interface AuthPayload {
+  user: UserProfile;
+  access_token: string;
+  token_type: string;
+}
+
+export interface CustomerAddress {
+  id: number;
+  label: string;
+  recipient_name: string;
+  recipient_phone: string;
+  recipient_email: string | null;
+  address_line_1: string;
+  address_line_2: string | null;
+  commune: string | null;
+  district: string | null;
+  city_province: string;
+  postal_code: string | null;
+  country: string;
+  delivery_notes: string | null;
+  is_default: boolean;
+  created_at?: string;
+}
+
+export interface CartItem {
+  id: number;
+  product_variant_id: number;
+  quantity: number;
+  unit_price: string;
+  line_total: string;
+  line_pricing: FormattedPricePair;
+  available_quantity: number;
+  has_sufficient_stock: boolean;
+  variant: {
+    id: number;
+    sku: string;
+    variant_name: string;
+    attributes: Record<string, string | null>;
+    product: {
+      id: number;
+      name: string;
+      slug: string;
+      brand_name: string | null;
+    } | null;
+  } | null;
+}
+
+export interface CartData {
+  id: number;
+  user_id: number | null;
+  guest_token: string | null;
+  items_count: number;
+  items: CartItem[];
+  subtotal: string;
+  pricing: FormattedPricePair;
+}
+
+export interface WishlistItem {
+  id: number;
+  product_id: number;
+  product_variant_id: number | null;
+  product: Product | null;
+  variant: ProductVariant | null;
+  created_at?: string;
+}
+
+export interface WishlistData {
+  id: number;
+  items: WishlistItem[];
+}
+
+export type PaymentMethodType = 'aba_payway' | 'bakong_khqr' | 'bank_transfer' | 'cod';
+
+export interface OrderItemSnapshot {
+  id: number;
+  product_id: number | null;
+  product_variant_id: number | null;
+  product_name: string;
+  brand_name: string | null;
+  variant_name: string;
+  sku: string;
+  attributes: Record<string, string | null>;
+  unit_price: string;
+  quantity: number;
+  line_total: string;
+}
+
+export interface OrderPaymentRecord {
+  id: number;
+  payment_method: PaymentMethodType;
+  provider: string;
+  amount: string;
+  currency: string;
+  status: string;
+  provider_reference: string | null;
+  has_proof_uploaded: boolean;
+  payment_instructions: Record<string, string | number | null> | null;
+  paid_at: string | null;
+  verified_at: string | null;
+}
+
+export interface OrderShipmentRecord {
+  id: number;
+  tracking_number: string | null;
+  status: string;
+  provider: {
+    id: number;
+    name: string;
+    tracking_url: string | null;
+  } | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
+}
+
+export interface OrderRecord {
+  id: number;
+  order_number: string;
+  user_id: number | null;
+  is_guest: boolean;
+  customer: {
+    name: string;
+    email: string | null;
+    phone: string | null;
+  };
+  shipping_address: {
+    label?: string;
+    recipient_name: string;
+    recipient_phone: string;
+    recipient_email?: string | null;
+    address_line_1: string;
+    address_line_2?: string | null;
+    commune?: string | null;
+    district?: string | null;
+    city_province: string;
+    postal_code?: string | null;
+    country?: string;
+    delivery_notes?: string | null;
+  };
+  financials: {
+    currency: string;
+    display_currency: string;
+    exchange_rate: string;
+    subtotal: string;
+    discount_total: string;
+    shipping_fee: string;
+    grand_total: string;
+    grand_total_khr: string;
+    formatted: FormattedPricePair;
+  };
+  coupon_code: string | null;
+  payment_method: PaymentMethodType;
+  order_status: string;
+  payment_status: string;
+  customer_notes: string | null;
+  cancellation_reason: string | null;
+  placed_at: string;
+  confirmed_at: string | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
+  cancelled_at: string | null;
+  items: OrderItemSnapshot[];
+  payments: OrderPaymentRecord[];
+  shipments?: OrderShipmentRecord[];
+}
+
+export interface OrderTrackingResponse {
+  order_number: string;
+  order_status: string;
+  payment_status: string;
+  placed_at: string | null;
+  confirmed_at: string | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
+  order_timeline: {
+    from_status: string | null;
+    to_status: string;
+    comment: string | null;
+    timestamp: string | null;
+  }[];
+  shipments: {
+    id: number;
+    tracking_number: string | null;
+    status: string;
+    provider_name: string | null;
+    tracking_url: string | null;
+    shipped_at: string | null;
+    delivered_at: string | null;
+    histories: {
+      from_status: string | null;
+      to_status: string;
+      location: string | null;
+      notes: string | null;
+      timestamp: string | null;
+    }[];
+  }[];
+}

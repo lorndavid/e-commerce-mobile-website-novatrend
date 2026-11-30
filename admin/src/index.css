@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --color-primary: #164A36;
+    --color-primary-dark: #103D2D;
+    --color-accent: #2F7655;
+    --color-bg-main: #F7F8F6;
+    --color-bg-surface: #FFFFFF;
+    --color-bg-subtle: #F0F2EE;
+    --color-text-primary: #171A17;
+    --color-text-secondary: #666E67;
+    --color-text-muted: #929892;
+    --color-border: #E5E8E3;
+  }
+
+  html {
+    font-family: 'Inter', 'Battambang', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: #F7F8F6;
+    color: #171A17;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  :focus-visible {
+    outline: 2px solid #164A36;
+    outline-offset: 2px;
+  }
+}

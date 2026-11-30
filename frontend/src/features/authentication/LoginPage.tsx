@@ -1,0 +1,129 @@
+import { Link, useNavigate } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Container } from '../../components/common/Container';
+import { PageMeta } from '../../components/common/PageMeta';
+import { FormField, Input } from '../../components/common/FormControls';
+import { authApi } from '../../services/auth-api';
+import { extractApiErrorMessage } from '../../services/api-client';
+import { useAuthStore } from '../../stores/auth-store';
+import { useToastStore } from '../../stores/toast-store';
+
+const loginSchema = z.object({
+  login: z.string().min(3, 'Please enter your email address or phone number'),
+  password: z.string().min(6, 'Password is required'),
+});
+
+type LoginFormValues = z.infer<typeof loginSchema>;
+
+export function LoginPage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const setSession = useAuthStore((s) => s.setSession);
+  const pushToast = useToastStore((s) => s.pushToast);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+  });
+
+  const mutation = useMutation({
+    mutationFn: (values: LoginFormValues) => authApi.login(values),
+    onSuccess: (payload) => {
+      setSession(payload.user, payload.access_token);
+      queryClient.invalidateQueries({ queryKey: ['cart'] });
+      queryClient.invalidateQueries({ queryKey: ['wishlist'] });
+      pushToast({
+        type: 'success',
+        title: `Welcome back, ${payload.user.name}`,
+      });
+      navigate('/my-account');
+    },
+    onError: (err) => {
+      pushToast({
+        type: 'error',
+        title: 'Sign in failed',
+        description: extractApiErrorMessage(err),
+      });
+    },
+  });
+
+  return (
+    <div className="py-12 sm:py-16">
+      <PageMeta title="Sign In" />
+      <Container>
+        <div className="mx-auto max-w-md border border-[#E8EAE5] bg-white p-8">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#171A17]">
+            Sign In to NovaTrend
+          </h1>
+          <p className="mt-1.5 text-xs text-[#686E68]">
+            Access your orders, saved addresses, and wishlist. Your current shopping bag will be merged automatically.
+          </p>
+
+          <form
+            onSubmit={handleSubmit((values) => mutation.mutate(values))}
+            className="mt-6 space-y-4"
+            noValidate
+          >
+            <FormField
+              label="Email or Phone Number"
+              htmlFor="login-identifier"
+              required
+              error={errors.login?.message}
+            >
+              <Input
+                id="login-identifier"
+                type="text"
+                placeholder="customer@novatrend.local or +85512888999"
+                {...register('login')}
+              />
+            </FormField>
+
+            <FormField
+              label="Password"
+              htmlFor="login-password"
+              required
+              error={errors.password?.message}
+            >
+              <Input
+                id="login-password"
+                type="password"
+                placeholder="••••••••"
+                {...register('password')}
+              />
+            </FormField>
+
+            <div className="flex items-center justify-end">
+              <Link
+                to="/forgot-password"
+                className="text-xs font-medium text-[#164A36] hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
+
+            <button
+              type="submit"
+              disabled={mutation.isPending}
+              className="h-11 w-full bg-[#164A36] text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:bg-[#103D2D] disabled:opacity-60"
+            >
+              {mutation.isPending ? 'Signing In...' : 'Sign In'}
+            </button>
+          </form>
+
+          <div className="mt-6 border-t border-[#E8EAE5] pt-5 text-center text-xs text-[#686E68]">
+            New to NovaTrend?{' '}
+            <Link to="/register" className="font-semibold text-[#164A36] hover:underline">
+              Create an Account
+            </Link>
+          </div>
+        </div>
+      </Container>
+    </div>
+  );
+}
