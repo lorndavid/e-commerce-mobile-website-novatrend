@@ -72,7 +72,7 @@ export function WishlistButton({ productId, variantId, className = '' }: Wishlis
       disabled={toggleMutation.isPending}
       aria-label={isSaved ? 'Remove from wishlist' : 'Add to wishlist'}
       aria-pressed={isSaved}
-      className={`inline-flex items-center justify-center border border-[#E8EAE5] bg-white text-[#171A17] transition-colors hover:border-[#164A36] hover:text-[#164A36] ${className}`}
+      className={`inline-flex items-center justify-center border border-[#E7EAE7] bg-white text-[#111111] transition-colors hover:border-[#164A36] hover:text-[#164A36] ${className}`}
     >
       <Heart className={`h-4 w-4 ${isSaved ? 'fill-[#164A36] text-[#164A36]' : ''}`} />
     </button>

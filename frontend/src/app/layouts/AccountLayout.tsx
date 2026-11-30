@@ -38,17 +38,17 @@ export function AccountLayout() {
   ];
 
   return (
-    <div className="py-8 sm:py-12">
+    <div className="bg-white py-8 sm:py-12">
       <Container>
         <Breadcrumbs items={[{ label: 'My Account' }]} />
 
         <div className="mt-4 grid grid-cols-1 gap-8 lg:grid-cols-12">
           <aside className="lg:col-span-3">
-            <div className="border border-[#E8EAE5] bg-[#F8F8F4] p-5">
-              <div className="border-b border-[#E8EAE5] pb-4">
-                <p className="text-xs uppercase tracking-wider text-[#686E68]">Signed in as</p>
-                <p className="mt-1 text-base font-semibold text-[#171A17]">{user.name}</p>
-                <p className="text-xs text-[#686E68]">{user.email ?? user.phone}</p>
+            <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-5">
+              <div className="border-b border-[#E7EAE7] pb-4">
+                <p className="text-[11px] uppercase tracking-[0.12em] text-[#5F665F]">Signed in as</p>
+                <p className="mt-1 text-base font-medium text-[#111111]">{user.name}</p>
+                <p className="text-xs text-[#5F665F]">{user.email ?? user.phone}</p>
               </div>
 
               <nav aria-label="Account Navigation" className="mt-4 flex flex-col gap-1">
@@ -60,10 +60,10 @@ export function AccountLayout() {
                       to={item.to}
                       end={item.end}
                       className={({ isActive }) =>
-                        `flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold uppercase tracking-wider transition-colors ${
+                        `flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium uppercase tracking-[0.1em] transition-colors ${
                           isActive
                             ? 'bg-[#164A36] text-white'
-                            : 'text-[#171A17] hover:bg-white'
+                            : 'text-[#111111] hover:bg-[#F4F7F5]'
                         }`
                       }
                     >
@@ -76,7 +76,7 @@ export function AccountLayout() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="mt-2 flex items-center gap-2.5 border-t border-[#E8EAE5] px-3 pt-3 text-left text-xs font-semibold uppercase tracking-wider text-[#B91C1C] hover:underline"
+                  className="mt-2 flex items-center gap-2.5 border-t border-[#E7EAE7] px-3 pt-3 text-left text-xs font-medium uppercase tracking-[0.1em] text-[#B91C1C] hover:underline"
                 >
                   <LogOut className="h-4 w-4" />
                   <span>Sign Out</span>

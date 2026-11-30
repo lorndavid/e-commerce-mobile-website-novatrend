@@ -19,10 +19,10 @@ export function VariantSelector({
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between text-xs">
-        <span className="font-semibold uppercase tracking-wider text-[#171A17]">
+        <span className="font-medium uppercase tracking-[0.12em] text-[#111111]">
           {t.product.selectVariant}
         </span>
-        <span className="text-[#686E68]">
+        <span className="text-[#5F665F]">
           {variants.find((v) => v.id === selectedVariantId)?.variant_name}
         </span>
       </div>
@@ -43,8 +43,8 @@ export function VariantSelector({
                 isSelected
                   ? 'border-[#164A36] bg-[#164A36] text-white'
                   : isAvailable
-                  ? 'border-[#E8EAE5] bg-white text-[#171A17] hover:border-[#164A36]'
-                  : 'border-[#E8EAE5] bg-[#F8F8F4] text-[#929892] line-through'
+                  ? 'border-[#E7EAE7] bg-white text-[#111111] hover:border-[#164A36]'
+                  : 'border-[#E7EAE7] bg-[#FAFBFA] text-[#858B85] line-through'
               }`}
             >
               {variant.variant_name}

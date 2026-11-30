@@ -284,7 +284,7 @@ export function CheckoutPage() {
   ];
 
   return (
-    <div className="py-8 sm:py-12">
+    <div className="bg-white py-8 sm:py-12">
       <PageMeta title={t.checkout.title} />
 
       <Container>
@@ -295,8 +295,8 @@ export function CheckoutPage() {
           ]}
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E8EAE5] pb-5">
-          <h1 className="text-2xl font-semibold tracking-tight text-[#171A17] sm:text-3xl">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E7EAE7] pb-5">
+          <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111] sm:text-3xl">
             {t.checkout.title}
           </h1>
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#164A36]">
@@ -313,11 +313,11 @@ export function CheckoutPage() {
           {/* Left Column: Steps 1 to 4 */}
           <div className="space-y-8 lg:col-span-7">
             {/* STEP 1: CUSTOMER CONTACT INFORMATION */}
-            <section className="border border-[#E8EAE5] bg-white p-6">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-[#171A17]">
+            <section className="border border-[#E7EAE7] bg-white p-6">
+              <h2 className="text-xs font-medium uppercase tracking-[0.12em] text-[#111111]">
                 {t.checkout.step1}
               </h2>
-              <p className="mt-1 text-xs text-[#686E68]">{t.checkout.contactHint}</p>
+              <p className="mt-1 text-xs text-[#5F665F]">{t.checkout.contactHint}</p>
 
               <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
@@ -364,23 +364,23 @@ export function CheckoutPage() {
             </section>
 
             {/* STEP 2: DELIVERY ADDRESS */}
-            <section className="border border-[#E8EAE5] bg-white p-6">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-[#171A17]">
+            <section className="border border-[#E7EAE7] bg-white p-6">
+              <h2 className="text-xs font-medium uppercase tracking-[0.12em] text-[#111111]">
                 {t.checkout.step2}
               </h2>
 
               {user && savedAddresses.length > 0 && (
                 <div className="mt-4 space-y-2.5">
-                  <p className="text-xs font-medium text-[#686E68]">
+                  <p className="text-xs font-medium text-[#5F665F]">
                     {t.checkout.savedAddresses}
                   </p>
                   {savedAddresses.map((addr) => (
                     <label
                       key={addr.id}
-                      className={`flex cursor-pointer items-start gap-3 border p-3.5 text-xs ${
+                      className={`flex cursor-pointer items-start gap-3 border p-3.5 text-xs transition-colors ${
                         selectedAddressMode === String(addr.id)
-                          ? 'border-[#164A36] bg-[#F4F1E9]/60'
-                          : 'border-[#E8EAE5] bg-white'
+                          ? 'border-[#164A36] bg-[#F1F6F3]'
+                          : 'border-[#E7EAE7] bg-white hover:border-[#164A36]/50'
                       }`}
                     >
                       <input
@@ -390,10 +390,10 @@ export function CheckoutPage() {
                         className="mt-0.5 accent-[#164A36]"
                       />
                       <div>
-                        <p className="font-semibold text-[#171A17]">
+                        <p className="font-medium text-[#111111]">
                           {addr.label} — {addr.recipient_name} ({addr.recipient_phone})
                         </p>
-                        <p className="mt-0.5 text-[#686E68]">
+                        <p className="mt-0.5 text-[#5F665F]">
                           {addr.address_line_1}, {addr.commune} {addr.district},{' '}
                           {addr.city_province}
                         </p>
@@ -402,10 +402,10 @@ export function CheckoutPage() {
                   ))}
 
                   <label
-                    className={`flex cursor-pointer items-center gap-3 border p-3.5 text-xs font-semibold ${
+                    className={`flex cursor-pointer items-center gap-3 border p-3.5 text-xs font-medium transition-colors ${
                       selectedAddressMode === 'new'
-                        ? 'border-[#164A36] bg-[#F4F1E9]/60'
-                        : 'border-[#E8EAE5] bg-white'
+                        ? 'border-[#164A36] bg-[#F1F6F3]'
+                        : 'border-[#E7EAE7] bg-white hover:border-[#164A36]/50'
                     }`}
                   >
                     <input
@@ -517,28 +517,28 @@ export function CheckoutPage() {
             </section>
 
             {/* STEP 3: DELIVERY OPTION */}
-            <section className="border border-[#E8EAE5] bg-white p-6">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-[#171A17]">
+            <section className="border border-[#E7EAE7] bg-white p-6">
+              <h2 className="text-xs font-medium uppercase tracking-[0.12em] text-[#111111]">
                 {t.checkout.step3}
               </h2>
-              <div className="mt-4 flex items-center justify-between border border-[#164A36] bg-[#F4F1E9]/50 p-4">
+              <div className="mt-4 flex items-center justify-between border border-[#164A36] bg-[#F1F6F3] p-4">
                 <div>
-                  <p className="text-sm font-semibold text-[#171A17]">
+                  <p className="text-sm font-medium text-[#111111]">
                     {t.checkout.standardDeliveryTitle}
                   </p>
-                  <p className="mt-0.5 text-xs text-[#686E68]">
+                  <p className="mt-0.5 text-xs text-[#5F665F]">
                     {t.checkout.standardDeliveryDesc}
                   </p>
                 </div>
-                <span className="text-sm font-semibold text-[#164A36]">
+                <span className="text-sm font-medium text-[#164A36]">
                   {formatPrice('2.00')}
                 </span>
               </div>
             </section>
 
             {/* STEP 4: PAYMENT METHOD */}
-            <section className="border border-[#E8EAE5] bg-white p-6">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-[#171A17]">
+            <section className="border border-[#E7EAE7] bg-white p-6">
+              <h2 className="text-xs font-medium uppercase tracking-[0.12em] text-[#111111]">
                 {t.checkout.step4}
               </h2>
 
@@ -551,8 +551,8 @@ export function CheckoutPage() {
                       key={opt.id}
                       className={`flex cursor-pointer items-start gap-3 border p-4 transition-colors ${
                         isSelected
-                          ? 'border-[#164A36] bg-[#F4F1E9]/60'
-                          : 'border-[#E8EAE5] bg-white hover:border-[#164A36]/50'
+                          ? 'border-[#164A36] bg-[#F1F6F3]'
+                          : 'border-[#E7EAE7] bg-white hover:border-[#164A36]/50'
                       }`}
                     >
                       <input
@@ -564,11 +564,11 @@ export function CheckoutPage() {
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
                           <Icon className="h-4 w-4 text-[#164A36]" />
-                          <span className="text-xs font-semibold text-[#171A17]">
+                          <span className="text-xs font-medium text-[#111111]">
                             {opt.title}
                           </span>
                         </div>
-                        <p className="mt-1 text-[11px] leading-relaxed text-[#686E68]">
+                        <p className="mt-1 text-[11px] leading-relaxed text-[#5F665F]">
                           {opt.description}
                         </p>
                       </div>
@@ -581,23 +581,23 @@ export function CheckoutPage() {
 
           {/* Right Column: Step 5 — Order Review & Submit */}
           <aside className="lg:col-span-5">
-            <div className="sticky top-28 border border-[#E8EAE5] bg-[#F8F8F4] p-6">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-[#171A17]">
+            <div className="sticky top-28 border border-[#E7EAE7] bg-[#FAFBFA] p-6">
+              <h2 className="text-xs font-medium uppercase tracking-[0.12em] text-[#111111]">
                 {t.checkout.step5}
               </h2>
 
-              <div className="mt-4 divide-y divide-[#E8EAE5] border-y border-[#E8EAE5] py-3">
+              <div className="mt-4 divide-y divide-[#E7EAE7] border-y border-[#E7EAE7] py-3">
                 {items.map((item) => (
                   <div key={item.id} className="flex items-center justify-between py-2.5 text-xs">
                     <div className="pr-3">
-                      <p className="font-semibold text-[#171A17]">
+                      <p className="font-medium text-[#111111]">
                         {item.variant?.product?.name ?? `Variant #${item.product_variant_id}`}
                       </p>
-                      <p className="text-[#686E68]">
+                      <p className="text-[#5F665F]">
                         {item.variant?.variant_name} × {item.quantity}
                       </p>
                     </div>
-                    <span className="font-semibold text-[#171A17]">
+                    <span className="font-medium text-[#111111]">
                       {formatPrice(item.line_pricing ?? item.line_total)}
                     </span>
                   </div>
@@ -617,32 +617,32 @@ export function CheckoutPage() {
               </div>
 
               {/* Totals Preview (Authoritative values returned by server on submit) */}
-              <dl className="mt-5 space-y-2.5 border-t border-[#E8EAE5] pt-4 text-xs">
+              <dl className="mt-5 space-y-2.5 border-t border-[#E7EAE7] pt-4 text-xs">
                 <div className="flex justify-between">
-                  <dt className="text-[#686E68]">{t.cart.subtotal}</dt>
-                  <dd className="font-semibold text-[#171A17]">
+                  <dt className="text-[#5F665F]">{t.cart.subtotal}</dt>
+                  <dd className="font-medium text-[#111111]">
                     {formatPrice(cart?.pricing ?? cart?.subtotal)}
                   </dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-[#686E68]">{t.cart.estimatedShipping}</dt>
-                  <dd className="font-semibold text-[#171A17]">{formatPrice('2.00')}</dd>
+                  <dt className="text-[#5F665F]">{t.cart.estimatedShipping}</dt>
+                  <dd className="font-medium text-[#111111]">{formatPrice('2.00')}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-[#686E68]">Display Currency</dt>
-                  <dd className="font-semibold text-[#164A36]">{currency}</dd>
+                  <dt className="text-[#5F665F]">Display Currency</dt>
+                  <dd className="font-medium text-[#164A36]">{currency}</dd>
                 </div>
               </dl>
 
               <button
                 type="submit"
                 disabled={checkoutMutation.isPending}
-                className="mt-6 flex h-12 w-full items-center justify-center bg-[#164A36] px-6 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:bg-[#103D2D] disabled:opacity-60"
+                className="mt-6 flex h-12 w-full items-center justify-center bg-[#164A36] px-6 text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D] disabled:opacity-60"
               >
                 {checkoutMutation.isPending ? t.checkout.placingOrder : t.checkout.placeOrder}
               </button>
 
-              <div className="mt-4 flex items-start gap-2 text-[11px] leading-relaxed text-[#686E68]">
+              <div className="mt-4 flex items-start gap-2 text-[11px] leading-relaxed text-[#5F665F]">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#164A36]" />
                 <span>{t.cart.serverRecalcNotice}</span>
               </div>

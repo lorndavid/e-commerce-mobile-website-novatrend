@@ -107,7 +107,7 @@ const PolicyPage = lazy(() =>
 function RouteLoadingFallback() {
   return (
     <Container className="py-12">
-      <div className="h-64 animate-pulse border border-[#E8EAE5] bg-[#F8F8F4]" />
+      <div className="h-64 animate-pulse border border-[#E7EAE7] bg-[#FAFBFA]" />
     </Container>
   );
 }

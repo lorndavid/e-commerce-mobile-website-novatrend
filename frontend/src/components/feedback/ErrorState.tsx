@@ -14,11 +14,11 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center border border-[#E8EAE5] bg-[#F8F8F4] px-6 py-14 text-center"
+      className="flex flex-col items-center justify-center border border-[#E7EAE7] bg-[#FAFBFA] px-6 py-14 text-center"
     >
       <AlertCircle className="mb-3 h-8 w-8 text-[#B91C1C]" />
-      <h3 className="text-base font-semibold text-[#171A17]">{title}</h3>
-      <p className="mt-1 max-w-md text-sm text-[#686E68]">{message}</p>
+      <h3 className="text-base font-medium text-[#111111]">{title}</h3>
+      <p className="mt-1 max-w-md text-sm text-[#5F665F]">{message}</p>
       {onRetry && (
         <button
           type="button"

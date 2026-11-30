@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ShieldCheck, Truck, CheckCircle2, Globe } from 'lucide-react';
+import { CheckCircle2, ChevronDown, PackageCheck, ShieldCheck, Truck } from 'lucide-react';
 import { Container } from '../../components/common/Container';
 import { PageMeta } from '../../components/common/PageMeta';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
@@ -17,9 +17,21 @@ import { extractApiErrorMessage } from '../../services/api-client';
 import { useTranslation } from '../../hooks/useTranslation';
 import type { ProductVariant } from '../../types/api';
 
+type AccordionKey = 'description' | 'benefits' | 'ingredients' | 'howToUse' | 'precautions' | 'delivery';
+
 export function ProductDetailsPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const { t } = useTranslation();
+  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
+  const [quantity, setQuantity] = useState(1);
+  const [openPanels, setOpenPanels] = useState<Record<AccordionKey, boolean>>({
+    description: true,
+    benefits: true,
+    ingredients: false,
+    howToUse: false,
+    precautions: false,
+    delivery: false,
+  });
 
   const { data: product, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['product', slug],
@@ -27,131 +39,171 @@ export function ProductDetailsPage() {
     enabled: Boolean(slug),
   });
 
-  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
-  const [quantity, setQuantity] = useState(1);
-
   useEffect(() => {
-    if (product && product.variants?.length > 0) {
+    if (product?.variants && product.variants.length > 0) {
       const firstInStock =
-        product.variants.find((v) => v.in_stock && v.available_quantity > 0) ??
-        product.variants[0];
+        product.variants.find((v) => v.in_stock && v.available_quantity > 0) ?? product.variants[0];
       setSelectedVariant(firstInStock);
       setQuantity(1);
     }
   }, [product]);
 
+  const togglePanel = (key: AccordionKey) => {
+    setOpenPanels((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
   if (isLoading) {
     return (
-      <Container className="py-12">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-          <div className="aspect-[4/5] animate-pulse bg-[#F4F1E9] lg:col-span-6" />
-          <div className="space-y-4 lg:col-span-6">
-            <div className="h-4 w-1/4 animate-pulse bg-[#E8EAE5]" />
-            <div className="h-8 w-3/4 animate-pulse bg-[#E8EAE5]" />
-            <div className="h-6 w-1/3 animate-pulse bg-[#E8EAE5]" />
-            <div className="h-24 w-full animate-pulse bg-[#E8EAE5]" />
+      <div className="bg-white py-12">
+        <Container>
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+            <div className="aspect-[4/5] animate-pulse border border-[#E7EAE7] bg-[#FAFBFA] lg:col-span-6" />
+            <div className="space-y-4 lg:col-span-6">
+              <div className="h-4 w-32 animate-pulse bg-[#F1F6F3]" />
+              <div className="h-10 w-3/4 animate-pulse bg-[#FAFBFA]" />
+              <div className="h-6 w-28 animate-pulse bg-[#FAFBFA]" />
+              <div className="h-24 w-full animate-pulse bg-[#FAFBFA]" />
+            </div>
           </div>
-        </div>
-      </Container>
+        </Container>
+      </div>
     );
   }
 
   if (isError || !product) {
     return (
-      <Container className="py-12">
-        <ErrorState message={extractApiErrorMessage(error)} onRetry={() => refetch()} />
-      </Container>
+      <div className="bg-white py-12">
+        <Container>
+          <ErrorState message={extractApiErrorMessage(error)} onRetry={() => refetch()} />
+        </Container>
+      </div>
     );
   }
 
   const activeVariant = selectedVariant ?? product.variants?.[0];
-  const inStock = Boolean(activeVariant && activeVariant.in_stock && activeVariant.available_quantity > 0);
-  const availableQty = activeVariant?.available_quantity ?? 0;
+  const inStock = Boolean(activeVariant?.in_stock && (activeVariant?.available_quantity ?? 0) > 0);
+  const maxQty = Math.max(1, activeVariant?.available_quantity ?? 1);
+  const lowStock = inStock && (activeVariant?.available_quantity ?? 0) <= 5;
+  const cleanBrandName = product.brand?.name.replace(' (Dev Sample)', '') ?? '';
+
+  const breadcrumbItems = [
+    { label: t.shop.title, href: '/shop' },
+    ...(product.category
+      ? [{ label: product.category.name, href: `/shop?category=${product.category.slug}` }]
+      : []),
+    { label: product.name },
+  ];
+
+  const accordionSections: { key: AccordionKey; title: string; hasContent: boolean }[] = [
+    {
+      key: 'description',
+      title: t.product.description,
+      hasContent: Boolean(product.description || product.short_description),
+    },
+    {
+      key: 'benefits',
+      title: t.product.benefits,
+      hasContent: Boolean(product.details?.benefits && product.details.benefits.length > 0),
+    },
+    {
+      key: 'ingredients',
+      title: t.product.ingredients,
+      hasContent: Boolean(product.details?.ingredients),
+    },
+    {
+      key: 'howToUse',
+      title: t.product.howToUse,
+      hasContent: Boolean(product.details?.how_to_use),
+    },
+    {
+      key: 'precautions',
+      title: t.product.precautions,
+      hasContent: Boolean(product.details?.precautions),
+    },
+    {
+      key: 'delivery',
+      title: t.product.deliveryInfoTitle,
+      hasContent: true,
+    },
+  ];
 
   return (
-    <div className="py-6 sm:py-10">
+    <div className="bg-white pb-24 pt-6 sm:py-12">
       <PageMeta
         title={product.name}
         description={product.short_description ?? product.description ?? product.name}
       />
 
       <Container>
-        <Breadcrumbs
-          items={[
-            { label: t.nav.shop, href: '/shop' },
-            ...(product.category
-              ? [{ label: product.category.name, href: `/shop?category=${product.category.slug}` }]
-              : []),
-            { label: product.name },
-          ]}
-        />
+        <Breadcrumbs items={breadcrumbItems} />
 
-        <div className="mt-4 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* Left: Product Image Gallery */}
+        {/* Product Primary Split */}
+        <div className="mt-2 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-14">
           <div className="lg:col-span-6">
             <ProductGallery product={product} selectedVariantId={activeVariant?.id} />
           </div>
 
-          {/* Right: Product Information & Purchase Controls */}
-          <div className="flex flex-col lg:col-span-6">
-            {product.brand && (
-              <Link
-                to={`/brands/${product.brand.slug}`}
-                className="text-xs font-semibold uppercase tracking-[0.14em] text-[#164A36] hover:underline"
-              >
-                {product.brand.name.replace(' (Dev Sample)', '')}
-              </Link>
-            )}
+          <div className="space-y-6 lg:col-span-6">
+            <div>
+              {product.brand && (
+                <Link
+                  to={`/brands/${product.brand.slug}`}
+                  className="text-xs font-medium uppercase tracking-[0.14em] text-[#2F7655] transition-colors hover:text-[#164A36]"
+                >
+                  {cleanBrandName}
+                </Link>
+              )}
 
-            <h1 className="mt-2 text-2xl font-semibold leading-snug tracking-tight text-[#171A17] sm:text-3xl">
-              {product.name}
-            </h1>
+              <h1 className="mt-2 text-2xl font-medium leading-tight tracking-[-0.02em] text-[#111111] sm:text-3xl lg:text-4xl">
+                {product.name}
+              </h1>
 
-            {product.short_description && (
-              <p className="mt-3 text-sm leading-relaxed text-[#686E68]">
-                {product.short_description}
-              </p>
-            )}
+              {product.short_description && (
+                <p className="mt-3 text-sm leading-relaxed text-[#5F665F]">
+                  {product.short_description}
+                </p>
+              )}
+            </div>
 
-            {/* Price & Stock Status */}
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-y border-[#E8EAE5] py-4">
-              <ProductPrice variant={activeVariant} size="lg" />
+            {/* Pricing & Availability */}
+            <div className="flex flex-wrap items-center justify-between gap-4 border-y border-[#E7EAE7] py-4">
+              {activeVariant && <ProductPrice variant={activeVariant} size="lg" />}
 
               <div className="flex items-center gap-2">
-                <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold ${
-                    inStock
-                      ? 'bg-[#164A36]/10 text-[#164A36]'
-                      : 'bg-[#B91C1C]/10 text-[#B91C1C]'
-                  }`}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>
-                    {inStock
-                      ? `${t.product.inStock} (${availableQty} ${t.product.unitsAvailable})`
-                      : t.product.outOfStock}
+                {inStock ? (
+                  <span className="inline-flex items-center gap-1.5 bg-[#F1F6F3] px-3 py-1 text-xs font-medium text-[#164A36]">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>
+                      {lowStock
+                        ? `${t.product.lowStock} (${activeVariant?.available_quantity} ${t.product.unitsAvailable})`
+                        : t.product.inStock}
+                    </span>
                   </span>
-                </span>
+                ) : (
+                  <span className="border border-[#E7EAE7] bg-[#FAFBFA] px-3 py-1 text-xs font-medium text-[#858B85]">
+                    {t.product.outOfStock}
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* Variant Selection (Size / Shade) */}
-            <div className="mt-6">
+            {/* Variant Selector */}
+            {product.variants && product.variants.length > 0 && (
               <VariantSelector
                 variants={product.variants}
                 selectedVariantId={activeVariant?.id ?? 0}
-                onSelect={(variant) => {
-                  setSelectedVariant(variant);
+                onSelect={(v) => {
+                  setSelectedVariant(v);
                   setQuantity(1);
                 }}
               />
-            </div>
+            )}
 
-            {/* Quantity & Add to Cart / Wishlist */}
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            {/* Quantity & Primary Actions */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <QuantitySelector
                 quantity={quantity}
-                maxQuantity={Math.max(1, availableQty)}
+                maxQuantity={maxQty}
                 disabled={!inStock}
                 onChange={setQuantity}
               />
@@ -160,7 +212,7 @@ export function ProductDetailsPage() {
                 variantId={activeVariant?.id}
                 quantity={quantity}
                 inStock={inStock}
-                className="flex-1"
+                className="flex-1 sm:min-w-[200px]"
               />
 
               <WishlistButton
@@ -170,156 +222,171 @@ export function ProductDetailsPage() {
               />
             </div>
 
-            {/* SKU, Origin & Manufacturer Metadata */}
-            <dl className="mt-6 grid grid-cols-2 gap-3 border-t border-[#E8EAE5] pt-5 text-xs sm:grid-cols-3">
+            {/* Product Specifications */}
+            <div className="grid grid-cols-1 gap-3 border border-[#E7EAE7] bg-[#FAFBFA] p-4 text-xs sm:grid-cols-3">
               <div>
-                <dt className="text-[#929892]">{t.product.sku}</dt>
-                <dd className="mt-0.5 font-mono font-medium text-[#171A17]">
-                  {activeVariant?.sku ?? product.sku ?? '—'}
-                </dd>
+                <span className="block text-[10px] font-medium uppercase tracking-[0.12em] text-[#858B85]">
+                  {t.product.sku}
+                </span>
+                <span className="mt-1 block font-medium text-[#111111]">
+                  {activeVariant?.sku || product.sku || '—'}
+                </span>
               </div>
               <div>
-                <dt className="text-[#929892]">{t.product.origin}</dt>
-                <dd className="mt-0.5 flex items-center gap-1 font-medium text-[#171A17]">
-                  <Globe className="h-3.5 w-3.5 text-[#164A36]" />
-                  <span>{product.details?.product_origin ?? product.country_of_origin}</span>
-                </dd>
+                <span className="block text-[10px] font-medium uppercase tracking-[0.12em] text-[#858B85]">
+                  {t.product.origin}
+                </span>
+                <span className="mt-1 block font-medium text-[#111111]">
+                  {product.details?.product_origin || product.country_of_origin}
+                </span>
               </div>
-              {product.manufacturer && (
-                <div>
-                  <dt className="text-[#929892]">{t.product.manufacturer}</dt>
-                  <dd className="mt-0.5 font-medium text-[#171A17]">{product.manufacturer}</dd>
-                </div>
-              )}
-            </dl>
+              <div>
+                <span className="block text-[10px] font-medium uppercase tracking-[0.12em] text-[#858B85]">
+                  {t.product.manufacturer}
+                </span>
+                <span className="mt-1 block font-medium text-[#111111]">
+                  {product.manufacturer || cleanBrandName || '—'}
+                </span>
+              </div>
+            </div>
 
-            {/* Skin Types & Skin Concerns Tags */}
-            {product.details && (
-              <div className="mt-6 space-y-4 border-t border-[#E8EAE5] pt-5">
-                {product.details.skin_types?.length > 0 && (
-                  <div>
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[#171A17]">
-                      {t.product.skinTypes}
-                    </h2>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {product.details.skin_types.map((st) => (
-                        <span
-                          key={st}
-                          className="border border-[#E8EAE5] bg-[#F8F8F4] px-2.5 py-1 text-xs capitalize text-[#171A17]"
-                        >
-                          {st}
-                        </span>
-                      ))}
-                    </div>
+            {/* Skin Types & Concerns Tags */}
+            {(product.details?.skin_types?.length || product.details?.skin_concerns?.length) && (
+              <div className="space-y-3 border-t border-[#E7EAE7] pt-4">
+                {product.details.skin_types.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5F665F]">
+                      {t.product.skinTypes}:
+                    </span>
+                    {product.details.skin_types.map((type) => (
+                      <span
+                        key={type}
+                        className="border border-[#E7EAE7] bg-white px-2.5 py-0.5 text-xs capitalize text-[#111111]"
+                      >
+                        {type}
+                      </span>
+                    ))}
                   </div>
                 )}
 
-                {product.details.skin_concerns?.length > 0 && (
-                  <div>
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[#171A17]">
-                      {t.product.skinConcerns}
-                    </h2>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {product.details.skin_concerns.map((sc) => (
-                        <span
-                          key={sc}
-                          className="border border-[#164A36]/25 bg-[#F4F1E9] px-2.5 py-1 text-xs capitalize text-[#164A36]"
-                        >
-                          {sc.replace('_', ' ')}
-                        </span>
-                      ))}
-                    </div>
+                {product.details.skin_concerns.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5F665F]">
+                      {t.product.skinConcerns}:
+                    </span>
+                    {product.details.skin_concerns.map((concern) => (
+                      <span
+                        key={concern}
+                        className="bg-[#F1F6F3] px-2.5 py-0.5 text-xs capitalize text-[#164A36]"
+                      >
+                        {concern.replace(/_/g, ' ')}
+                      </span>
+                    ))}
                   </div>
                 )}
               </div>
             )}
 
-            {/* Delivery & FEFO Guarantee Box */}
-            <div className="mt-6 border border-[#E8EAE5] bg-[#F8F8F4] p-4">
-              <div className="flex items-start gap-3">
-                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#164A36]" />
-                <div>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#171A17]">
-                    {t.product.deliveryInfoTitle}
-                  </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-[#686E68]">
-                    {t.product.deliveryInfoText}
-                  </p>
-                </div>
-              </div>
-              <div className="mt-3 flex items-center gap-2 border-t border-[#E8EAE5] pt-3 text-xs text-[#686E68]">
-                <Truck className="h-4 w-4 text-[#164A36]" />
-                <span>Nationwide delivery across Phnom Penh & all 25 Cambodian provinces.</span>
-              </div>
+            {/* Accordion Specifications */}
+            <div className="divide-y divide-[#E7EAE7] border-y border-[#E7EAE7]">
+              {accordionSections
+                .filter((section) => section.hasContent)
+                .map((section) => {
+                  const isOpen = openPanels[section.key];
+                  return (
+                    <div key={section.key}>
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => togglePanel(section.key)}
+                        className="flex w-full items-center justify-between py-4 text-left text-sm font-medium text-[#111111] transition-colors hover:text-[#164A36]"
+                      >
+                        <span>{section.title}</span>
+                        <ChevronDown
+                          className={`h-4 w-4 text-[#5F665F] transition-transform duration-200 ${
+                            isOpen ? 'rotate-180 text-[#164A36]' : ''
+                          }`}
+                        />
+                      </button>
+
+                      {isOpen && (
+                        <div className="pb-5 text-sm leading-relaxed text-[#5F665F]">
+                          {section.key === 'description' && (
+                            <p className="whitespace-pre-line">
+                              {product.description || product.short_description}
+                            </p>
+                          )}
+
+                          {section.key === 'benefits' && product.details?.benefits && (
+                            <ul className="space-y-2">
+                              {product.details.benefits.map((benefit, idx) => (
+                                <li key={idx} className="flex items-start gap-2.5">
+                                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#164A36]" />
+                                  <span>{benefit}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+
+                          {section.key === 'ingredients' && (
+                            <p className="whitespace-pre-line text-xs leading-relaxed">
+                              {product.details?.ingredients}
+                            </p>
+                          )}
+
+                          {section.key === 'howToUse' && (
+                            <p className="whitespace-pre-line">{product.details?.how_to_use}</p>
+                          )}
+
+                          {section.key === 'precautions' && (
+                            <p className="whitespace-pre-line">{product.details?.precautions}</p>
+                          )}
+
+                          {section.key === 'delivery' && (
+                            <div className="space-y-3 bg-[#FAFBFA] p-4 border border-[#E7EAE7]">
+                              <div className="flex items-start gap-2.5">
+                                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#164A36]" />
+                                <p className="text-xs leading-relaxed text-[#5F665F]">
+                                  {t.product.deliveryInfoText}
+                                </p>
+                              </div>
+                              <div className="flex flex-wrap gap-4 border-t border-[#E7EAE7] pt-3 text-xs text-[#111111]">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <PackageCheck className="h-3.5 w-3.5 text-[#164A36]" />
+                                  <span>FEFO Batch Controlled</span>
+                                </span>
+                                <span className="inline-flex items-center gap-1.5">
+                                  <Truck className="h-3.5 w-3.5 text-[#164A36]" />
+                                  <span>Phnom Penh & 25 Provinces</span>
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
             </div>
-          </div>
-        </div>
-
-        {/* Detailed Beauty Editorial Sections (Description, Benefits, Ingredients, How to Use, Precautions) */}
-        <div className="mt-14 grid grid-cols-1 gap-8 border-t border-[#E8EAE5] pt-10 lg:grid-cols-12">
-          <div className="space-y-6 lg:col-span-7">
-            <div>
-              <h2 className="text-base font-semibold uppercase tracking-wider text-[#171A17]">
-                {t.product.description}
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#686E68]">
-                {product.description || product.short_description}
-              </p>
-            </div>
-
-            {product.details?.how_to_use && (
-              <div className="border-t border-[#E8EAE5] pt-6">
-                <h2 className="text-base font-semibold uppercase tracking-wider text-[#171A17]">
-                  {t.product.howToUse}
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-[#686E68]">
-                  {product.details.how_to_use}
-                </p>
-              </div>
-            )}
-
-            {product.details?.ingredients && (
-              <div className="border-t border-[#E8EAE5] pt-6">
-                <h2 className="text-base font-semibold uppercase tracking-wider text-[#171A17]">
-                  {t.product.ingredients}
-                </h2>
-                <p className="mt-2 font-mono text-xs leading-relaxed text-[#686E68]">
-                  {product.details.ingredients}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-6 lg:col-span-5">
-            {product.details?.benefits && product.details.benefits.length > 0 && (
-              <div className="border border-[#E8EAE5] bg-[#F4F1E9] p-6">
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-[#171A17]">
-                  {t.product.benefits}
-                </h2>
-                <ul className="mt-3 space-y-2 text-sm text-[#171A17]">
-                  {product.details.benefits.map((b) => (
-                    <li key={b} className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-[#164A36]" />
-                      <span>{b}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {product.details?.precautions && (
-              <div className="border border-[#E8EAE5] bg-[#F8F8F4] p-6">
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-[#171A17]">
-                  {t.product.precautions}
-                </h2>
-                <p className="mt-2 text-xs leading-relaxed text-[#686E68]">
-                  {product.details.precautions}
-                </p>
-              </div>
-            )}
           </div>
         </div>
       </Container>
+
+      {/* Mobile Sticky Quick Purchase Bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E7EAE7] bg-white px-4 py-3 sm:hidden">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-xs font-medium text-[#111111]">{product.name}</p>
+            {activeVariant && <ProductPrice variant={activeVariant} size="sm" />}
+          </div>
+          <AddToCartButton
+            variantId={activeVariant?.id}
+            quantity={quantity}
+            inStock={inStock}
+            className="shrink-0"
+          />
+        </div>
+      </div>
     </div>
   );
 }

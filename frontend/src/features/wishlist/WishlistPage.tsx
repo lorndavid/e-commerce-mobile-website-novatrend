@@ -59,11 +59,11 @@ export function WishlistPage() {
   const items = wishlist?.items ?? [];
 
   return (
-    <div className="py-8 sm:py-12">
+    <div className="bg-white py-8 sm:py-12">
       <PageMeta title={t.nav.wishlist} />
       <Container>
         <Breadcrumbs items={[{ label: t.nav.wishlist }]} />
-        <h1 className="text-2xl font-semibold tracking-tight text-[#171A17] sm:text-3xl">
+        <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111] sm:text-3xl">
           {t.nav.wishlist}
         </h1>
 
@@ -71,7 +71,7 @@ export function WishlistPage() {
           {isLoading ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {Array.from({ length: 3 }).map((_, idx) => (
-                <div key={idx} className="h-48 animate-pulse border border-[#E8EAE5] bg-[#F8F8F4]" />
+                <div key={idx} className="h-48 animate-pulse border border-[#E7EAE7] bg-[#FAFBFA]" />
               ))}
             </div>
           ) : items.length === 0 ? (
@@ -81,7 +81,7 @@ export function WishlistPage() {
               action={
                 <Link
                   to="/shop"
-                  className="inline-block bg-[#164A36] px-6 py-3 text-xs font-semibold uppercase tracking-wider text-white"
+                  className="inline-block bg-[#164A36] px-6 py-3 text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D]"
                 >
                   {t.home.shopNow}
                 </Link>
@@ -98,12 +98,12 @@ export function WishlistPage() {
                 return (
                   <article
                     key={item.id}
-                    className="flex flex-col justify-between border border-[#E8EAE5] bg-white p-4"
+                    className="flex flex-col justify-between border border-[#E7EAE7] bg-white p-4 transition-colors hover:border-[#164A36]/40"
                   >
                     <div className="flex gap-4">
                       <Link
                         to={`/products/${product.slug}`}
-                        className="h-24 w-20 shrink-0 overflow-hidden bg-[#F8F8F4]"
+                        className="h-24 w-20 shrink-0 overflow-hidden bg-[#FAFBFA]"
                       >
                         <img
                           src={resolveProductImage(product, variant?.id)}
@@ -113,18 +113,18 @@ export function WishlistPage() {
                       </Link>
                       <div className="flex-1">
                         {product.brand && (
-                          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#686E68]">
+                          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5F665F]">
                             {product.brand.name.replace(' (Dev Sample)', '')}
                           </p>
                         )}
                         <Link
                           to={`/products/${product.slug}`}
-                          className="mt-0.5 line-clamp-2 text-sm font-semibold text-[#171A17] hover:text-[#164A36]"
+                          className="mt-0.5 line-clamp-2 text-sm font-medium text-[#111111] transition-colors hover:text-[#164A36]"
                         >
                           {product.name}
                         </Link>
                         {variant && (
-                          <p className="mt-0.5 text-xs text-[#929892]">{variant.variant_name}</p>
+                          <p className="mt-0.5 text-xs text-[#858B85]">{variant.variant_name}</p>
                         )}
                         <div className="mt-2">
                           <ProductPrice variant={variant} size="sm" />
@@ -132,7 +132,7 @@ export function WishlistPage() {
                       </div>
                     </div>
 
-                    <div className="mt-4 flex items-center gap-2 border-t border-[#E8EAE5] pt-3">
+                    <div className="mt-4 flex items-center gap-2 border-t border-[#E7EAE7] pt-3">
                       <AddToCartButton
                         variantId={variant?.id}
                         inStock={inStock}
@@ -143,7 +143,7 @@ export function WishlistPage() {
                         type="button"
                         onClick={() => removeMutation.mutate(item.id)}
                         aria-label="Remove from wishlist"
-                        className="inline-flex h-9 w-9 items-center justify-center border border-[#E8EAE5] text-[#686E68] transition-colors hover:border-[#B91C1C] hover:text-[#B91C1C]"
+                        className="inline-flex h-9 w-9 items-center justify-center border border-[#E7EAE7] text-[#5F665F] transition-colors hover:border-[#B91C1C] hover:text-[#B91C1C]"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>

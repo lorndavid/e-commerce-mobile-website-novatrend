@@ -15,7 +15,7 @@ export function ToastContainer() {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="flex items-start gap-3 border border-[#E8EAE5] bg-white p-4 shadow-lg"
+          className="flex items-start gap-3 border border-[#E7EAE7] bg-white p-4 shadow-sm"
         >
           {toast.type === 'success' && (
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#164A36]" />
@@ -27,16 +27,16 @@ export function ToastContainer() {
             <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#2F7655]" />
           )}
           <div className="flex-1">
-            <p className="text-sm font-semibold text-[#171A17]">{toast.title}</p>
+            <p className="text-sm font-medium text-[#111111]">{toast.title}</p>
             {toast.description && (
-              <p className="mt-0.5 text-xs text-[#686E68]">{toast.description}</p>
+              <p className="mt-0.5 text-xs text-[#5F665F]">{toast.description}</p>
             )}
           </div>
           <button
             type="button"
             onClick={() => dismissToast(toast.id)}
             aria-label="Dismiss notification"
-            className="text-[#929892] hover:text-[#171A17]"
+            className="text-[#858B85] hover:text-[#111111]"
           >
             <X className="h-4 w-4" />
           </button>

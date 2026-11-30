@@ -8,51 +8,51 @@ import { useToastStore } from '../../stores/toast-store';
 
 export function AboutPage() {
   return (
-    <div className="py-10 sm:py-14">
+    <div className="bg-white py-10 sm:py-14">
       <PageMeta
         title="About NovaTrend Cambodia"
         description="NovaTrend is Cambodia's dedicated B2C beauty and skincare retailer with climate-controlled, FEFO batch-managed inventory."
       />
       <Container>
         <Breadcrumbs items={[{ label: 'About NovaTrend' }]} />
-        <div className="mx-auto max-w-3xl space-y-6 border border-[#E8EAE5] bg-white p-8 sm:p-12">
-          <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[#164A36]">
+        <div className="mx-auto max-w-3xl space-y-6 border border-[#E7EAE7] bg-white p-8 sm:p-12">
+          <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#164A36]">
             OUR STANDARD IN CAMBODIA
           </span>
-          <h1 className="text-3xl font-semibold tracking-tight text-[#171A17]">
+          <h1 className="text-3xl font-medium tracking-[-0.02em] text-[#111111]">
             Authentic International Beauty, Managed with Clinical Integrity.
           </h1>
-          <p className="text-sm leading-relaxed text-[#686E68]">
+          <p className="text-sm leading-relaxed text-[#5F665F]">
             NovaTrend was founded in Phnom Penh to solve a critical challenge for skincare and cosmetics shoppers in Cambodia: certainty of authenticity, storage temperature, and shelf-life freshness.
           </p>
-          <p className="text-sm leading-relaxed text-[#686E68]">
+          <p className="text-sm leading-relaxed text-[#5F665F]">
             Unlike marketplaces that rely on unverified third-party sellers, NovaTrend owns and operates its own inventory. Every product variant is received through batch-logged purchase receipts with strict manufacture and expiry date verification, and allocated using FEFO (First Expired, First Out) quality control.
           </p>
-          <div className="grid grid-cols-1 gap-4 border-t border-[#E8EAE5] pt-6 sm:grid-cols-3">
-            <div className="bg-[#F8F8F4] p-4">
+          <div className="grid grid-cols-1 gap-4 border-t border-[#E7EAE7] pt-6 sm:grid-cols-3">
+            <div className="bg-[#FAFBFA] p-4 border border-[#E7EAE7]">
               <ShieldCheck className="h-5 w-5 text-[#164A36]" />
-              <h2 className="mt-2 text-xs font-semibold uppercase text-[#171A17]">
+              <h2 className="mt-2 text-xs font-medium uppercase tracking-[0.1em] text-[#111111]">
                 100% Owned Stock
               </h2>
-              <p className="mt-1 text-xs text-[#686E68]">
+              <p className="mt-1 text-xs text-[#5F665F]">
                 Direct warehouse fulfillment from Phnom Penh.
               </p>
             </div>
-            <div className="bg-[#F8F8F4] p-4">
+            <div className="bg-[#FAFBFA] p-4 border border-[#E7EAE7]">
               <Clock className="h-5 w-5 text-[#164A36]" />
-              <h2 className="mt-2 text-xs font-semibold uppercase text-[#171A17]">
+              <h2 className="mt-2 text-xs font-medium uppercase tracking-[0.1em] text-[#111111]">
                 FEFO Expiry Control
               </h2>
-              <p className="mt-1 text-xs text-[#686E68]">
+              <p className="mt-1 text-xs text-[#5F665F]">
                 Automated exclusion of expired or near-expiry batches.
               </p>
             </div>
-            <div className="bg-[#F8F8F4] p-4">
+            <div className="bg-[#FAFBFA] p-4 border border-[#E7EAE7]">
               <MapPin className="h-5 w-5 text-[#164A36]" />
-              <h2 className="mt-2 text-xs font-semibold uppercase text-[#171A17]">
+              <h2 className="mt-2 text-xs font-medium uppercase tracking-[0.1em] text-[#111111]">
                 25 Provinces
               </h2>
-              <p className="mt-1 text-xs text-[#686E68]">
+              <p className="mt-1 text-xs text-[#5F665F]">
                 Nationwide Cambodia courier delivery with tracking.
               </p>
             </div>
@@ -82,19 +82,19 @@ export function ContactPage() {
   };
 
   return (
-    <div className="py-10 sm:py-14">
+    <div className="bg-white py-10 sm:py-14">
       <PageMeta title="Contact Customer Care" />
       <Container>
         <Breadcrumbs items={[{ label: 'Contact Us' }]} />
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="border border-[#E8EAE5] bg-[#F4F1E9] p-8 lg:col-span-5">
-            <h1 className="text-2xl font-semibold text-[#171A17]">
+          <div className="border border-[#E7EAE7] bg-[#F1F6F3] p-8 lg:col-span-5">
+            <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111]">
               NovaTrend Beauty Concierge
             </h1>
-            <p className="mt-2 text-xs leading-relaxed text-[#686E68]">
+            <p className="mt-2 text-xs leading-relaxed text-[#5F665F]">
               Need skincare routine advice or assistance with an existing Cambodia delivery? Reach out to our team.
             </p>
-            <div className="mt-6 space-y-4 text-xs text-[#171A17]">
+            <div className="mt-6 space-y-4 text-xs text-[#111111]">
               <p className="flex items-center gap-2.5">
                 <MapPin className="h-4 w-4 text-[#164A36]" />
                 <span>Street 51, Boeung Keng Kang 1, Phnom Penh, Cambodia</span>
@@ -110,8 +110,8 @@ export function ContactPage() {
             </div>
           </div>
 
-          <div className="border border-[#E8EAE5] bg-white p-8 lg:col-span-7">
-            <h2 className="text-lg font-semibold text-[#171A17]">Send an Inquiry</h2>
+          <div className="border border-[#E7EAE7] bg-white p-8 lg:col-span-7">
+            <h2 className="text-lg font-medium text-[#111111]">Send an Inquiry</h2>
             <form onSubmit={handleSubmit} className="mt-5 space-y-4">
               <FormField label="Your Name" htmlFor="cnt-name" required>
                 <Input
@@ -140,7 +140,7 @@ export function ContactPage() {
               </FormField>
               <button
                 type="submit"
-                className="h-11 bg-[#164A36] px-7 text-xs font-semibold uppercase tracking-wider text-white"
+                className="h-11 bg-[#164A36] px-7 text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D]"
               >
                 Send Message
               </button>
@@ -195,16 +195,16 @@ export function PolicyPage({ type }: PolicyPageProps) {
   const policy = contentMap[type];
 
   return (
-    <div className="py-10 sm:py-14">
+    <div className="bg-white py-10 sm:py-14">
       <PageMeta title={policy.title} />
       <Container>
         <Breadcrumbs items={[{ label: policy.title }]} />
-        <div className="mx-auto max-w-3xl space-y-4 border border-[#E8EAE5] bg-white p-8 sm:p-12">
-          <h1 className="text-2xl font-semibold tracking-tight text-[#171A17] sm:text-3xl">
+        <div className="mx-auto max-w-3xl space-y-4 border border-[#E7EAE7] bg-white p-8 sm:p-12">
+          <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111] sm:text-3xl">
             {policy.title}
           </h1>
           {policy.paragraphs.map((p, idx) => (
-            <p key={idx} className="text-sm leading-relaxed text-[#686E68]">
+            <p key={idx} className="text-sm leading-relaxed text-[#5F665F]">
               {p}
             </p>
           ))}

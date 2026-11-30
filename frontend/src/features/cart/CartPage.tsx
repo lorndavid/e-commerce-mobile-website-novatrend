@@ -70,20 +70,20 @@ export function CartPage() {
   };
 
   return (
-    <div className="py-8 sm:py-12">
+    <div className="bg-white py-8 sm:py-12">
       <PageMeta title={t.cart.title} />
 
       <Container>
         <Breadcrumbs items={[{ label: t.cart.title }]} />
 
-        <h1 className="text-2xl font-semibold tracking-tight text-[#171A17] sm:text-3xl">
+        <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111] sm:text-3xl">
           {t.cart.title}
         </h1>
 
         {isLoading ? (
           <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
-            <div className="h-64 animate-pulse bg-[#F8F8F4] lg:col-span-8" />
-            <div className="h-64 animate-pulse bg-[#F8F8F4] lg:col-span-4" />
+            <div className="h-64 animate-pulse border border-[#E7EAE7] bg-[#FAFBFA] lg:col-span-8" />
+            <div className="h-64 animate-pulse border border-[#E7EAE7] bg-[#FAFBFA] lg:col-span-4" />
           </div>
         ) : items.length === 0 ? (
           <div className="mt-8">
@@ -93,7 +93,7 @@ export function CartPage() {
               action={
                 <Link
                   to="/shop"
-                  className="inline-block bg-[#164A36] px-7 py-3 text-xs font-semibold uppercase tracking-wider text-white"
+                  className="inline-block bg-[#164A36] px-7 py-3 text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D]"
                 >
                   {t.cart.continueShopping}
                 </Link>
@@ -103,7 +103,7 @@ export function CartPage() {
         ) : (
           <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
             {/* Cart Items List */}
-            <div className="divide-y divide-[#E8EAE5] border border-[#E8EAE5] bg-white lg:col-span-8">
+            <div className="divide-y divide-[#E7EAE7] border border-[#E7EAE7] bg-white lg:col-span-8">
               {items.map((item) => {
                 const product = item.variant?.product;
                 return (
@@ -113,30 +113,30 @@ export function CartPage() {
                   >
                     <div className="space-y-1">
                       {product?.brand_name && (
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#686E68]">
+                        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5F665F]">
                           {product.brand_name.replace(' (Dev Sample)', '')}
                         </p>
                       )}
                       {product ? (
                         <Link
                           to={`/products/${product.slug}`}
-                          className="text-base font-semibold text-[#171A17] hover:text-[#164A36]"
+                          className="text-base font-medium text-[#111111] transition-colors hover:text-[#164A36]"
                         >
                           {product.name}
                         </Link>
                       ) : (
-                        <p className="text-base font-semibold text-[#171A17]">
+                        <p className="text-base font-medium text-[#111111]">
                           Variant #{item.product_variant_id}
                         </p>
                       )}
-                      <p className="text-xs text-[#686E68]">
+                      <p className="text-xs text-[#5F665F]">
                         {item.variant?.variant_name} • SKU: {item.variant?.sku}
                       </p>
-                      <p className="text-xs font-medium text-[#171A17]">
+                      <p className="text-xs font-medium text-[#111111]">
                         Unit Price: {formatPrice(item.unit_price)}
                       </p>
                       {!item.has_sufficient_stock && (
-                        <p className="text-xs font-semibold text-[#B91C1C]">
+                        <p className="text-xs font-medium text-[#B91C1C]">
                           Only {item.available_quantity} unit(s) currently available in stock.
                         </p>
                       )}
@@ -153,7 +153,7 @@ export function CartPage() {
                       />
 
                       <div className="min-w-[90px] text-right">
-                        <p className="text-sm font-semibold text-[#171A17]">
+                        <p className="text-sm font-medium text-[#111111]">
                           {formatPrice(item.line_pricing ?? item.line_total)}
                         </p>
                       </div>
@@ -162,7 +162,7 @@ export function CartPage() {
                         type="button"
                         onClick={() => removeMutation.mutate(item.id)}
                         aria-label={`${t.cart.remove} ${product?.name ?? ''}`}
-                        className="inline-flex h-9 w-9 items-center justify-center border border-[#E8EAE5] text-[#686E68] transition-colors hover:border-[#B91C1C] hover:text-[#B91C1C]"
+                        className="inline-flex h-9 w-9 items-center justify-center border border-[#E7EAE7] text-[#5F665F] transition-colors hover:border-[#B91C1C] hover:text-[#B91C1C]"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -174,16 +174,16 @@ export function CartPage() {
 
             {/* Cart Summary Panel */}
             <aside className="lg:col-span-4">
-              <div className="border border-[#E8EAE5] bg-[#F8F8F4] p-6">
-                <h2 className="text-base font-semibold uppercase tracking-wider text-[#171A17]">
+              <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-6">
+                <h2 className="text-sm font-medium uppercase tracking-[0.12em] text-[#111111]">
                   {t.cart.orderSummary}
                 </h2>
 
                 {/* Coupon Code Field */}
-                <div className="mt-5 border-t border-[#E8EAE5] pt-5">
+                <div className="mt-5 border-t border-[#E7EAE7] pt-5">
                   <label
                     htmlFor="cart-coupon-input"
-                    className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#171A17]"
+                    className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]"
                   >
                     <Tag className="h-3.5 w-3.5 text-[#164A36]" />
                     <span>{t.cart.couponCode}</span>
@@ -195,12 +195,12 @@ export function CartPage() {
                       value={couponCode}
                       onChange={(e) => setCouponCode(e.target.value)}
                       placeholder={t.cart.couponPlaceholder}
-                      className="h-10 flex-1 border border-[#E8EAE5] bg-white px-3 text-xs uppercase text-[#171A17] focus:border-[#164A36] focus:outline-none"
+                      className="h-10 flex-1 border border-[#E7EAE7] bg-white px-3 text-xs uppercase text-[#111111] placeholder:text-[#858B85] focus:border-[#164A36] focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={handleSaveCouponForCheckout}
-                      className="border border-[#164A36] bg-white px-4 text-xs font-semibold uppercase text-[#164A36] transition-colors hover:bg-[#164A36] hover:text-white"
+                      className="border border-[#164A36] bg-white px-4 text-xs font-medium uppercase tracking-[0.1em] text-[#164A36] transition-colors hover:bg-[#164A36] hover:text-white"
                     >
                       {t.cart.applyCoupon}
                     </button>
@@ -208,16 +208,16 @@ export function CartPage() {
                 </div>
 
                 {/* Totals Breakdown */}
-                <dl className="mt-5 space-y-3 border-t border-[#E8EAE5] pt-5 text-sm">
+                <dl className="mt-5 space-y-3 border-t border-[#E7EAE7] pt-5 text-sm">
                   <div className="flex items-center justify-between">
-                    <dt className="text-[#686E68]">{t.cart.subtotal}</dt>
-                    <dd className="font-semibold text-[#171A17]">
+                    <dt className="text-[#5F665F]">{t.cart.subtotal}</dt>
+                    <dd className="font-medium text-[#111111]">
                       {formatPrice(cart?.pricing ?? cart?.subtotal)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between">
-                    <dt className="text-[#686E68]">{t.cart.estimatedShipping}</dt>
-                    <dd className="text-xs font-medium text-[#171A17]">
+                    <dt className="text-[#5F665F]">{t.cart.estimatedShipping}</dt>
+                    <dd className="text-xs font-medium text-[#111111]">
                       Calculated at checkout ({formatPrice('2.00')})
                     </dd>
                   </div>
@@ -226,7 +226,7 @@ export function CartPage() {
                 <button
                   type="button"
                   onClick={() => navigate('/checkout')}
-                  className="mt-6 flex h-12 w-full items-center justify-center gap-2 bg-[#164A36] px-6 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:bg-[#103D2D]"
+                  className="mt-6 flex h-12 w-full items-center justify-center gap-2 bg-[#164A36] px-6 text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D]"
                 >
                   <span>{t.cart.proceedToCheckout}</span>
                   <ArrowRight className="h-4 w-4" />
@@ -234,12 +234,12 @@ export function CartPage() {
 
                 <Link
                   to="/shop"
-                  className="mt-3 block text-center text-xs font-medium text-[#686E68] underline hover:text-[#164A36]"
+                  className="mt-3 block text-center text-xs font-medium text-[#5F665F] underline hover:text-[#164A36]"
                 >
                   {t.cart.continueShopping}
                 </Link>
 
-                <div className="mt-5 flex items-start gap-2 border-t border-[#E8EAE5] pt-4 text-[11px] leading-relaxed text-[#686E68]">
+                <div className="mt-5 flex items-start gap-2 border-t border-[#E7EAE7] pt-4 text-[11px] leading-relaxed text-[#5F665F]">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#164A36]" />
                   <span>{t.cart.serverRecalcNotice}</span>
                 </div>

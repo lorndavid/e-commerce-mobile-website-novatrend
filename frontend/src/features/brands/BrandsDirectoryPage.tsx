@@ -42,25 +42,25 @@ export function BrandsDirectoryPage() {
       <Container>
         <Breadcrumbs items={[{ label: 'Brands' }]} />
 
-        <div className="border-b border-[#E8EAE5] pb-8">
-          <h1 className="text-2xl font-semibold tracking-tight text-[#171A17] sm:text-3xl">
+        <div className="border-b border-[#E7EAE7] pb-8">
+          <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111] sm:text-3xl">
             International Brand Directory
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-[#686E68]">
+          <p className="mt-2 max-w-2xl text-sm text-[#5F665F]">
             NovaTrend partners with trusted international distribution channels to stock authentic formulations from South Korea, France, Japan, and Canada directly in Phnom Penh.
           </p>
 
           {/* Search & Alphabet Filter */}
           <div className="mt-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="relative w-full max-w-sm">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#929892]" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#858B85]" />
               <input
                 type="search"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search brand or country..."
                 aria-label="Search brand or country"
-                className="h-10 w-full border border-[#E8EAE5] bg-white pl-10 pr-4 text-xs text-[#171A17] focus:border-[#164A36] focus:outline-none"
+                className="h-10 w-full border border-[#E7EAE7] bg-white pl-10 pr-4 text-xs text-[#111111] placeholder:text-[#858B85] focus:border-[#164A36] focus:outline-none"
               />
             </div>
 
@@ -70,10 +70,10 @@ export function BrandsDirectoryPage() {
                   key={letter}
                   type="button"
                   onClick={() => setSelectedLetter(letter)}
-                  className={`h-8 min-w-[2rem] border px-2.5 text-xs font-semibold transition-colors ${
+                  className={`h-8 min-w-[2rem] border px-2.5 text-xs font-medium transition-colors ${
                     selectedLetter === letter
                       ? 'border-[#164A36] bg-[#164A36] text-white'
-                      : 'border-[#E8EAE5] bg-white text-[#686E68] hover:border-[#164A36]'
+                      : 'border-[#E7EAE7] bg-white text-[#5F665F] hover:border-[#164A36] hover:text-[#111111]'
                   }`}
                 >
                   {letter}
@@ -87,7 +87,7 @@ export function BrandsDirectoryPage() {
           {isLoading ? (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {Array.from({ length: 6 }).map((_, idx) => (
-                <div key={idx} className="h-44 animate-pulse border border-[#E8EAE5] bg-[#F8F8F4]" />
+                <div key={idx} className="h-44 animate-pulse border border-[#E7EAE7] bg-[#FAFBFA]" />
               ))}
             </div>
           ) : isError ? (
@@ -103,33 +103,33 @@ export function BrandsDirectoryPage() {
                 <Link
                   key={brand.id}
                   to={`/brands/${brand.slug}`}
-                  className="group flex flex-col justify-between border border-[#E8EAE5] bg-white p-6 transition-colors hover:border-[#164A36]"
+                  className="group flex flex-col justify-between border border-[#E7EAE7] bg-white p-6 transition-colors hover:border-[#164A36]"
                 >
                   <div>
                     <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 bg-[#F4F1E9] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-[#164A36]">
+                      <span className="inline-flex items-center gap-1.5 bg-[#F1F6F3] px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-[#164A36]">
                         <Globe className="h-3 w-3" />
                         <span>{brand.country}</span>
                       </span>
                       {typeof brand.products_count === 'number' && (
-                        <span className="text-xs text-[#686E68]">
+                        <span className="text-xs text-[#5F665F]">
                           {brand.products_count} product{brand.products_count === 1 ? '' : 's'}
                         </span>
                       )}
                     </div>
 
-                    <h2 className="mt-4 text-xl font-semibold tracking-tight text-[#171A17] group-hover:text-[#164A36]">
+                    <h2 className="mt-4 text-xl font-medium tracking-tight text-[#111111] transition-colors group-hover:text-[#164A36]">
                       {brand.name.replace(' (Dev Sample)', '')}
                     </h2>
 
                     {brand.description && (
-                      <p className="mt-2 text-xs leading-relaxed text-[#686E68]">
+                      <p className="mt-2 text-xs leading-relaxed text-[#5F665F]">
                         {brand.description}
                       </p>
                     )}
                   </div>
 
-                  <div className="mt-6 flex items-center justify-between border-t border-[#E8EAE5] pt-4 text-xs font-semibold uppercase tracking-wider text-[#164A36]">
+                  <div className="mt-6 flex items-center justify-between border-t border-[#E7EAE7] pt-4 text-xs font-medium uppercase tracking-[0.12em] text-[#164A36]">
                     <span>Explore Brand Collection</span>
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </div>

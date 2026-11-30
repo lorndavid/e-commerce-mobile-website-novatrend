@@ -114,7 +114,7 @@ export function ShopPage() {
     <div className="space-y-6">
       {/* Search Keyword */}
       <div>
-        <label htmlFor="shop-search-input" className="block text-xs font-semibold uppercase tracking-wider text-[#171A17]">
+        <label htmlFor="shop-search-input" className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
           {t.shop.search}
         </label>
         <input
@@ -123,13 +123,13 @@ export function ShopPage() {
           value={search}
           onChange={(e) => updateFilter('search', e.target.value)}
           placeholder={t.nav.searchPlaceholder}
-          className="mt-2 h-10 w-full border border-[#E8EAE5] bg-white px-3 text-xs text-[#171A17] focus:border-[#164A36] focus:outline-none"
+          className="mt-2.5 h-10 w-full border border-[#E7EAE7] bg-white px-3 text-xs text-[#111111] placeholder:text-[#858B85] focus:border-[#164A36] focus:outline-none"
         />
       </div>
 
       {/* Category Filter */}
-      <div className="border-t border-[#E8EAE5] pt-5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#171A17]">
+      <div className="border-t border-[#E7EAE7] pt-5">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
           {t.shop.category}
         </p>
         <div className="mt-2.5 flex flex-col gap-1.5">
@@ -137,7 +137,7 @@ export function ShopPage() {
             type="button"
             onClick={() => updateFilter('category', '')}
             className={`text-left text-xs transition-colors ${
-              !category ? 'font-semibold text-[#164A36]' : 'text-[#686E68] hover:text-[#171A17]'
+              !category ? 'font-medium text-[#164A36]' : 'text-[#5F665F] hover:text-[#111111]'
             }`}
           >
             {t.shop.allCategories}
@@ -149,8 +149,8 @@ export function ShopPage() {
               onClick={() => updateFilter('category', cat.slug)}
               className={`text-left text-xs transition-colors ${
                 category === cat.slug
-                  ? 'font-semibold text-[#164A36]'
-                  : 'text-[#686E68] hover:text-[#171A17]'
+                  ? 'font-medium text-[#164A36]'
+                  : 'text-[#5F665F] hover:text-[#111111]'
               }`}
             >
               {cat.parent_id ? `— ${cat.name}` : cat.name}
@@ -160,8 +160,8 @@ export function ShopPage() {
       </div>
 
       {/* Brand Filter */}
-      <div className="border-t border-[#E8EAE5] pt-5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#171A17]">
+      <div className="border-t border-[#E7EAE7] pt-5">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
           {t.shop.brand}
         </p>
         <div className="mt-2.5 flex flex-col gap-1.5">
@@ -169,7 +169,7 @@ export function ShopPage() {
             type="button"
             onClick={() => updateFilter('brand', '')}
             className={`text-left text-xs transition-colors ${
-              !brand ? 'font-semibold text-[#164A36]' : 'text-[#686E68] hover:text-[#171A17]'
+              !brand ? 'font-medium text-[#164A36]' : 'text-[#5F665F] hover:text-[#111111]'
             }`}
           >
             {t.shop.allBrands}
@@ -181,8 +181,8 @@ export function ShopPage() {
               onClick={() => updateFilter('brand', b.slug)}
               className={`text-left text-xs transition-colors ${
                 brand === b.slug
-                  ? 'font-semibold text-[#164A36]'
-                  : 'text-[#686E68] hover:text-[#171A17]'
+                  ? 'font-medium text-[#164A36]'
+                  : 'text-[#5F665F] hover:text-[#111111]'
               }`}
             >
               {b.name.replace(' (Dev Sample)', '')}
@@ -192,8 +192,8 @@ export function ShopPage() {
       </div>
 
       {/* Skin Type Filter */}
-      <div className="border-t border-[#E8EAE5] pt-5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#171A17]">
+      <div className="border-t border-[#E7EAE7] pt-5">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
           {t.shop.skinType}
         </p>
         <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -205,7 +205,7 @@ export function ShopPage() {
               className={`border px-2.5 py-1 text-xs capitalize transition-colors ${
                 skin_type === st
                   ? 'border-[#164A36] bg-[#164A36] text-white'
-                  : 'border-[#E8EAE5] bg-white text-[#686E68] hover:border-[#164A36]'
+                  : 'border-[#E7EAE7] bg-white text-[#5F665F] hover:border-[#164A36] hover:text-[#111111]'
               }`}
             >
               {st}
@@ -215,8 +215,8 @@ export function ShopPage() {
       </div>
 
       {/* Skin Concern Filter */}
-      <div className="border-t border-[#E8EAE5] pt-5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#171A17]">
+      <div className="border-t border-[#E7EAE7] pt-5">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
           {t.shop.skinConcern}
         </p>
         <div className="mt-2.5 flex flex-col gap-1.5">
@@ -229,8 +229,8 @@ export function ShopPage() {
               }
               className={`text-left text-xs transition-colors ${
                 skin_concern === sc.value
-                  ? 'font-semibold text-[#164A36]'
-                  : 'text-[#686E68] hover:text-[#171A17]'
+                  ? 'font-medium text-[#164A36]'
+                  : 'text-[#5F665F] hover:text-[#111111]'
               }`}
             >
               {sc.label}
@@ -240,8 +240,8 @@ export function ShopPage() {
       </div>
 
       {/* Price Range */}
-      <div className="border-t border-[#E8EAE5] pt-5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#171A17]">
+      <div className="border-t border-[#E7EAE7] pt-5">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
           {t.shop.priceRange}
         </p>
         <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -252,7 +252,7 @@ export function ShopPage() {
             aria-label="Minimum price USD"
             value={min_price}
             onChange={(e) => updateFilter('min_price', e.target.value)}
-            className="h-9 border border-[#E8EAE5] bg-white px-2.5 text-xs"
+            className="h-9 border border-[#E7EAE7] bg-white px-2.5 text-xs text-[#111111] focus:border-[#164A36] focus:outline-none"
           />
           <input
             type="number"
@@ -261,14 +261,14 @@ export function ShopPage() {
             aria-label="Maximum price USD"
             value={max_price}
             onChange={(e) => updateFilter('max_price', e.target.value)}
-            className="h-9 border border-[#E8EAE5] bg-white px-2.5 text-xs"
+            className="h-9 border border-[#E7EAE7] bg-white px-2.5 text-xs text-[#111111] focus:border-[#164A36] focus:outline-none"
           />
         </div>
       </div>
 
       {/* Availability */}
-      <div className="border-t border-[#E8EAE5] pt-5">
-        <label className="flex cursor-pointer items-center gap-2 text-xs text-[#171A17]">
+      <div className="border-t border-[#E7EAE7] pt-5">
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-[#111111]">
           <input
             type="checkbox"
             checked={inStockOnly}
@@ -282,7 +282,7 @@ export function ShopPage() {
       <button
         type="button"
         onClick={clearAllFilters}
-        className="w-full border border-[#E8EAE5] bg-[#F8F8F4] py-2 text-xs font-semibold uppercase tracking-wider text-[#171A17] transition-colors hover:border-[#164A36]"
+        className="w-full border border-[#E7EAE7] bg-[#FAFBFA] py-2.5 text-xs font-medium uppercase tracking-[0.12em] text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F4F7F5]"
       >
         {t.shop.clearAll}
       </button>
@@ -290,17 +290,17 @@ export function ShopPage() {
   );
 
   return (
-    <div className="py-6 sm:py-10">
+    <div className="bg-white py-8 sm:py-12">
       <PageMeta title={t.shop.title} description={t.shop.subtitle} />
 
       <Container>
         <Breadcrumbs items={[{ label: t.shop.title }]} />
 
-        <div className="border-b border-[#E8EAE5] pb-6">
-          <h1 className="text-2xl font-semibold tracking-tight text-[#171A17] sm:text-3xl">
+        <div className="border-b border-[#E7EAE7] pb-6">
+          <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111] sm:text-3xl">
             {t.shop.title}
           </h1>
-          <p className="mt-1.5 text-sm text-[#686E68]">{t.shop.subtitle}</p>
+          <p className="mt-1.5 text-sm text-[#5F665F]">{t.shop.subtitle}</p>
         </div>
 
         {/* Top Bar: Mobile Filter Trigger, Active Filter Chips, and Sort Dropdown */}
@@ -309,15 +309,15 @@ export function ShopPage() {
             <button
               type="button"
               onClick={() => setMobileFilterOpen(true)}
-              className="inline-flex h-10 items-center gap-2 border border-[#E8EAE5] bg-white px-4 text-xs font-semibold uppercase tracking-wider text-[#171A17] lg:hidden"
+              className="inline-flex h-10 items-center gap-2 border border-[#E7EAE7] bg-white px-4 text-xs font-medium uppercase tracking-[0.12em] text-[#111111] transition-colors hover:border-[#164A36] lg:hidden"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               <span>{t.shop.filters}</span>
             </button>
 
-            <span className="text-xs text-[#686E68]">
+            <span className="text-xs text-[#5F665F]">
               {t.shop.showingResults}:{' '}
-              <strong className="text-[#171A17]">{displayedProducts.length}</strong>
+              <strong className="font-medium text-[#111111]">{displayedProducts.length}</strong>
             </span>
 
             {activeFilterChips.map((chip) => (
@@ -325,7 +325,7 @@ export function ShopPage() {
                 key={chip.key}
                 type="button"
                 onClick={() => updateFilter(chip.key, '')}
-                className="inline-flex items-center gap-1.5 border border-[#164A36]/30 bg-[#F4F1E9] px-2.5 py-1 text-xs font-medium text-[#164A36]"
+                className="inline-flex items-center gap-1.5 border border-[#164A36]/25 bg-[#F1F6F3] px-2.5 py-1 text-xs font-medium text-[#164A36] transition-colors hover:border-[#164A36]"
               >
                 <span>{chip.label}</span>
                 <X className="h-3 w-3" />
@@ -336,7 +336,7 @@ export function ShopPage() {
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="text-xs font-semibold text-[#164A36] underline"
+                className="text-xs font-medium text-[#164A36] underline"
               >
                 {t.shop.clearAll}
               </button>
@@ -344,14 +344,14 @@ export function ShopPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <label htmlFor="shop-sort-select" className="text-xs font-medium text-[#686E68]">
+            <label htmlFor="shop-sort-select" className="text-xs font-medium text-[#5F665F]">
               {t.shop.sortBy}:
             </label>
             <select
               id="shop-sort-select"
               value={sort}
               onChange={(e) => updateFilter('sort', e.target.value)}
-              className="h-10 border border-[#E8EAE5] bg-white px-3 text-xs font-medium text-[#171A17] focus:border-[#164A36] focus:outline-none"
+              className="h-10 border border-[#E7EAE7] bg-white px-3 text-xs font-medium text-[#111111] focus:border-[#164A36] focus:outline-none"
             >
               <option value="newest">{t.shop.sortNewest}</option>
               <option value="featured">{t.shop.sortFeatured}</option>
@@ -366,7 +366,7 @@ export function ShopPage() {
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Desktop Sidebar Filters */}
           <aside aria-label="Catalog Filters" className="hidden lg:col-span-3 lg:block">
-            <div className="sticky top-28 border border-[#E8EAE5] bg-[#F8F8F4] p-5">
+            <div className="sticky top-28 border border-[#E7EAE7] bg-[#FAFBFA] p-5">
               {renderFilterControls()}
             </div>
           </aside>
@@ -385,7 +385,7 @@ export function ShopPage() {
                   <button
                     type="button"
                     onClick={clearAllFilters}
-                    className="bg-[#164A36] px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-white"
+                    className="bg-[#164A36] px-6 py-2.5 text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D]"
                   >
                     {t.shop.clearAll}
                   </button>

@@ -21,19 +21,19 @@ export function ConfirmationDialog({
 }: ConfirmationDialogProps) {
   return (
     <Modal isOpen={isOpen} onClose={onCancel} title={title}>
-      <p className="text-sm text-[#686E68]">{message}</p>
+      <p className="text-sm text-[#5F665F]">{message}</p>
       <div className="mt-6 flex justify-end gap-3">
         <button
           type="button"
           onClick={onCancel}
-          className="border border-[#E8EAE5] px-4 py-2 text-sm font-medium text-[#171A17] transition-colors hover:bg-[#F8F8F4]"
+          className="border border-[#E7EAE7] px-4 py-2 text-xs font-medium uppercase tracking-wider text-[#111111] transition-colors hover:bg-[#F4F7F5]"
         >
           {cancelLabel}
         </button>
         <button
           type="button"
           onClick={onConfirm}
-          className="bg-[#164A36] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#103D2D]"
+          className="bg-[#164A36] px-4 py-2 text-xs font-medium uppercase tracking-wider text-white transition-colors hover:bg-[#103D2D]"
         >
           {confirmLabel}
         </button>

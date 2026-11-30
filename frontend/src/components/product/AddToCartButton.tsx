@@ -54,7 +54,7 @@ export function AddToCartButton({
       <button
         type="button"
         disabled
-        className={`inline-flex items-center justify-center border border-[#E8EAE5] bg-[#F8F8F4] font-semibold uppercase tracking-wider text-[#929892] ${
+        className={`inline-flex items-center justify-center border border-[#E7EAE7] bg-[#FAFBFA] font-medium uppercase tracking-[0.1em] text-[#858B85] ${
           compact ? 'h-9 px-3 text-[11px]' : 'h-11 px-6 text-xs'
         } ${className}`}
       >
@@ -72,7 +72,7 @@ export function AddToCartButton({
         mutation.mutate();
       }}
       disabled={mutation.isPending}
-      className={`inline-flex items-center justify-center gap-2 bg-[#164A36] font-semibold uppercase tracking-wider text-white transition-colors hover:bg-[#103D2D] disabled:opacity-60 ${
+      className={`inline-flex items-center justify-center gap-2 bg-[#164A36] font-medium uppercase tracking-[0.1em] text-white transition-colors hover:bg-[#103D2D] disabled:opacity-60 ${
         compact ? 'h-9 px-3.5 text-[11px]' : 'h-11 px-6 text-xs'
       } ${className}`}
     >

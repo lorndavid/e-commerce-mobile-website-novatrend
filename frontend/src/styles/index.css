@@ -2,23 +2,30 @@
 
 @layer base {
   :root {
-    --color-primary: #164A36;
-    --color-primary-deep: #103D2D;
-    --color-primary-accent: #2F7655;
-    --color-bg-main: #FFFFFF;
-    --color-bg-soft: #F8F8F4;
-    --color-bg-ivory: #F4F1E9;
-    --color-text-primary: #171A17;
-    --color-text-secondary: #686E68;
-    --color-text-muted: #929892;
-    --color-border: #E8EAE5;
+    --nt-green-primary: #164A36;
+    --nt-green-dark: #103D2D;
+    --nt-green-secondary: #2F7655;
+    --nt-green-soft: #F1F6F3;
+    --nt-bg-main: #FFFFFF;
+    --nt-bg-secondary: #FAFBFA;
+    --nt-bg-hover: #F4F7F5;
+    --nt-text-primary: #111111;
+    --nt-text-secondary: #5F665F;
+    --nt-text-muted: #858B85;
+    --nt-border: #E7EAE7;
   }
 
   html {
-    font-family: 'Inter', 'Battambang', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    color: #171A17;
+    font-family: 'Inter', 'Manrope', 'Battambang', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: #111111;
     background-color: #FFFFFF;
     scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: 'Manrope', 'Inter', 'Battambang', sans-serif;
+    letter-spacing: -0.02em;
   }
 
   @media (prefers-reduced-motion: reduce) {

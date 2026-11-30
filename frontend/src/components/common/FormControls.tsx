@@ -12,12 +12,12 @@ interface FormFieldProps {
 export function FormField({ label, htmlFor, error, hint, required, children }: FormFieldProps) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-xs font-medium uppercase tracking-wider text-[#171A17]">
+      <label htmlFor={htmlFor} className="text-xs font-medium uppercase tracking-wider text-[#111111]">
         {label}
         {required && <span className="ml-1 text-[#B91C1C]">*</span>}
       </label>
       {children}
-      {hint && !error && <p className="text-xs text-[#686E68]">{hint}</p>}
+      {hint && !error && <p className="text-xs text-[#5F665F]">{hint}</p>}
       {error && (
         <p role="alert" className="text-xs font-medium text-[#B91C1C]">
           {error}
@@ -31,7 +31,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   ({ className = '', ...props }, ref) => (
     <input
       ref={ref}
-      className={`h-11 w-full border border-[#E8EAE5] bg-white px-3.5 text-sm text-[#171A17] placeholder:text-[#929892] transition-colors focus:border-[#164A36] focus:outline-none disabled:bg-[#F8F8F4] ${className}`}
+      className={`h-11 w-full border border-[#E7EAE7] bg-white px-3.5 text-sm text-[#111111] placeholder:text-[#858B85] transition-colors focus:border-[#164A36] focus:outline-none disabled:bg-[#FAFBFA] ${className}`}
       {...props}
     />
   )
@@ -42,7 +42,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   ({ className = '', children, ...props }, ref) => (
     <select
       ref={ref}
-      className={`h-11 w-full border border-[#E8EAE5] bg-white px-3.5 text-sm text-[#171A17] transition-colors focus:border-[#164A36] focus:outline-none ${className}`}
+      className={`h-11 w-full border border-[#E7EAE7] bg-white px-3.5 text-sm text-[#111111] transition-colors focus:border-[#164A36] focus:outline-none ${className}`}
       {...props}
     >
       {children}
@@ -55,7 +55,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
   ({ className = '', ...props }, ref) => (
     <textarea
       ref={ref}
-      className={`w-full border border-[#E8EAE5] bg-white p-3.5 text-sm text-[#171A17] placeholder:text-[#929892] transition-colors focus:border-[#164A36] focus:outline-none ${className}`}
+      className={`w-full border border-[#E7EAE7] bg-white p-3.5 text-sm text-[#111111] placeholder:text-[#858B85] transition-colors focus:border-[#164A36] focus:outline-none ${className}`}
       {...props}
     />
   )

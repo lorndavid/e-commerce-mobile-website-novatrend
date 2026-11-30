@@ -10,7 +10,7 @@ export function ProductPrice({ variant, size = 'md' }: ProductPriceProps) {
   const { formatPrice } = useCurrency();
 
   if (!variant) {
-    return <span className="text-sm font-medium text-[#686E68]">—</span>;
+    return <span className="text-sm font-medium text-[#5F665F]">—</span>;
   }
 
   const hasSale =
@@ -30,9 +30,11 @@ export function ProductPrice({ variant, size = 'md' }: ProductPriceProps) {
 
   return (
     <div className="flex flex-wrap items-baseline gap-2">
-      <span className={`${sizeClass} text-[#171A17]`}>{effectiveFormatted}</span>
+      <span className={`${sizeClass} ${hasSale ? 'text-[#164A36]' : 'text-[#111111]'}`}>
+        {effectiveFormatted}
+      </span>
       {hasSale && originalFormatted && (
-        <span className="text-xs text-[#929892] line-through">{originalFormatted}</span>
+        <span className="text-xs text-[#858B85] line-through">{originalFormatted}</span>
       )}
     </div>
   );

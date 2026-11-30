@@ -6,7 +6,7 @@ import { ToastContainer } from '../../components/feedback/ToastContainer';
 
 export function MainLayout() {
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#171A17]">
+    <div className="flex min-h-screen flex-col bg-white text-[#111111]">
       <AnnouncementBar />
       <Header />
       <main id="main-content" className="flex-1">

@@ -77,14 +77,14 @@ export function RegisterPage() {
   });
 
   return (
-    <div className="py-12 sm:py-16">
+    <div className="bg-[#FAFBFA] py-12 sm:py-20">
       <PageMeta title="Create Account" />
       <Container>
-        <div className="mx-auto max-w-md border border-[#E8EAE5] bg-white p-8">
-          <h1 className="text-2xl font-semibold tracking-tight text-[#171A17]">
+        <div className="mx-auto max-w-md border border-[#E7EAE7] bg-white p-8">
+          <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111]">
             Create Your Account
           </h1>
-          <p className="mt-1.5 text-xs text-[#686E68]">
+          <p className="mt-1.5 text-xs leading-relaxed text-[#5F665F]">
             Register with your email or Cambodian phone number.
           </p>
 
@@ -160,15 +160,15 @@ export function RegisterPage() {
             <button
               type="submit"
               disabled={mutation.isPending}
-              className="h-11 w-full bg-[#164A36] text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:bg-[#103D2D] disabled:opacity-60"
+              className="h-11 w-full bg-[#164A36] text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D] disabled:opacity-60"
             >
               {mutation.isPending ? 'Creating Account...' : 'Create Account'}
             </button>
           </form>
 
-          <div className="mt-6 border-t border-[#E8EAE5] pt-5 text-center text-xs text-[#686E68]">
+          <div className="mt-6 border-t border-[#E7EAE7] pt-5 text-center text-xs text-[#5F665F]">
             Already have an account?{' '}
-            <Link to="/login" className="font-semibold text-[#164A36] hover:underline">
+            <Link to="/login" className="font-medium text-[#164A36] hover:underline">
               Sign In
             </Link>
           </div>

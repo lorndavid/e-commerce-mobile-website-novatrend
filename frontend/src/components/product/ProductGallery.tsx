@@ -19,7 +19,7 @@ export function ProductGallery({ product, selectedVariantId }: ProductGalleryPro
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="aspect-[4/5] w-full overflow-hidden border border-[#E8EAE5] bg-[#F8F8F4]">
+      <div className="aspect-[4/5] w-full overflow-hidden border border-[#E7EAE7] bg-[#FAFBFA]">
         <img
           src={activeImage.url}
           alt={activeImage.alt}
@@ -35,8 +35,8 @@ export function ProductGallery({ product, selectedVariantId }: ProductGalleryPro
               type="button"
               onClick={() => setActiveIndex(idx)}
               aria-label={`View image ${idx + 1}`}
-              className={`aspect-square overflow-hidden border bg-[#F8F8F4] ${
-                idx === activeIndex ? 'border-[#164A36] ring-1 ring-[#164A36]' : 'border-[#E8EAE5]'
+              className={`aspect-square overflow-hidden border bg-[#FAFBFA] transition-colors ${
+                idx === activeIndex ? 'border-[#164A36] ring-1 ring-[#164A36]' : 'border-[#E7EAE7]'
               }`}
             >
               <img src={img.url} alt={img.alt} className="h-full w-full object-cover" />

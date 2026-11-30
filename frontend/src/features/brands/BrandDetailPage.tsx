@@ -50,25 +50,25 @@ export function BrandDetailPage() {
         <Breadcrumbs items={[{ label: 'Brands', href: '/brands' }, { label: cleanName }]} />
 
         {/* Brand Cover Header */}
-        <div className="border border-[#E8EAE5] bg-[#F4F1E9] p-8 sm:p-10">
+        <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-8 sm:p-10">
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <div>
-              <span className="inline-flex items-center gap-1.5 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-[#164A36]">
+              <span className="inline-flex items-center gap-1.5 bg-[#F1F6F3] px-3 py-1 text-[11px] font-medium uppercase tracking-[0.12em] text-[#164A36]">
                 <Globe className="h-3.5 w-3.5" />
                 <span>Origin: {brand.country}</span>
               </span>
-              <h1 className="mt-3 text-3xl font-semibold tracking-tight text-[#171A17] sm:text-4xl">
+              <h1 className="mt-3 text-3xl font-medium tracking-[-0.02em] text-[#111111] sm:text-4xl">
                 {cleanName}
               </h1>
               {brand.description && (
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#686E68]">
+                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5F665F]">
                   {brand.description}
                 </p>
               )}
             </div>
 
             <div className="flex flex-col items-start gap-2 md:items-end">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#686E68]">
+              <span className="text-xs font-medium uppercase tracking-[0.12em] text-[#5F665F]">
                 {meta?.total ?? products.length} Product(s) in Collection
               </span>
               {brand.official_website && (
