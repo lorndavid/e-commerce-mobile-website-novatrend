@@ -9,6 +9,7 @@ import { EmptyState } from '../../components/feedback/EmptyState';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { brandApi } from '../../services/brand-api';
 import { extractApiErrorMessage } from '../../services/api-client';
+import { cleanCatalogLabel } from '../../utils/visuals';
 
 export function BrandsDirectoryPage() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -33,7 +34,7 @@ export function BrandsDirectoryPage() {
   });
 
   return (
-    <div className="py-8 sm:py-12">
+    <div className="py-5 sm:py-8">
       <PageMeta
         title="International Beauty Brands Directory"
         description="Explore authentic international skincare and cosmetics brands stocked in NovaTrend Cambodia's inventory."
@@ -42,11 +43,11 @@ export function BrandsDirectoryPage() {
       <Container>
         <Breadcrumbs items={[{ label: 'Brands' }]} />
 
-        <div className="border-b border-[#E7EAE7] pb-8">
-          <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111] sm:text-3xl">
+        <div className="border-b border-[#E7EAE7] pb-5">
+          <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111] sm:text-2xl">
             International Brand Directory
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-[#5F665F]">
+          <p className="mt-1.5 max-w-2xl text-xs text-[#5F665F] sm:text-sm">
             NovaTrend partners with trusted international distribution channels to stock authentic formulations from South Korea, France, Japan, and Canada directly in Phnom Penh.
           </p>
 
@@ -98,16 +99,16 @@ export function BrandsDirectoryPage() {
               description="Try clearing your search or selecting ALL letters."
             />
           ) : (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {filteredBrands.map((brand) => (
                 <Link
                   key={brand.id}
                   to={`/brands/${brand.slug}`}
-                  className="group flex flex-col justify-between border border-[#E7EAE7] bg-white p-6 transition-colors hover:border-[#164A36]"
+                  className="group flex flex-col justify-between rounded-xl border border-[#E7EAE7] bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#164A36]/50 hover:shadow-sm"
                 >
                   <div>
                     <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 bg-[#F1F6F3] px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-[#164A36]">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F1F6F3] px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-[#164A36]">
                         <Globe className="h-3 w-3" />
                         <span>{brand.country}</span>
                       </span>
@@ -118,20 +119,20 @@ export function BrandsDirectoryPage() {
                       )}
                     </div>
 
-                    <h2 className="mt-4 text-xl font-medium tracking-tight text-[#111111] transition-colors group-hover:text-[#164A36]">
-                      {brand.name.replace(' (Dev Sample)', '')}
+                    <h2 className="mt-3 text-lg font-medium tracking-tight text-[#111111] transition-colors group-hover:text-[#164A36]">
+                      {cleanCatalogLabel(brand.name)}
                     </h2>
 
                     {brand.description && (
-                      <p className="mt-2 text-xs leading-relaxed text-[#5F665F]">
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#5F665F]">
                         {brand.description}
                       </p>
                     )}
                   </div>
 
-                  <div className="mt-6 flex items-center justify-between border-t border-[#E7EAE7] pt-4 text-xs font-medium uppercase tracking-[0.12em] text-[#164A36]">
+                  <div className="mt-4 flex items-center justify-between border-t border-[#E7EAE7] pt-3 text-[11px] font-medium uppercase tracking-[0.1em] text-[#164A36]">
                     <span>Explore Brand Collection</span>
-                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
                   </div>
                 </Link>
               ))}

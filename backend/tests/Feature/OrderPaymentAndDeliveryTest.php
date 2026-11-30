@@ -9,6 +9,7 @@ use App\Modules\Orders\Models\Order;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -20,6 +21,10 @@ class OrderPaymentAndDeliveryTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
+
+        config()->set('services.payway.merchant_id', 'ec000002');
+        config()->set('services.payway.api_key', 'test_payway_sandbox_api_key');
+        config()->set('services.payway.enable_payment_gate', false);
     }
 
     public function test_guest_cart_checkout_recalculates_prices_validates_coupon_and_preserves_order_snapshots(): void
@@ -174,57 +179,88 @@ class OrderPaymentAndDeliveryTest extends TestCase
 
         $checkoutResp->assertStatus(201);
         $orderNumber = $checkoutResp->json('data.order_number');
+        $tranId = $checkoutResp->json('data.payments.0.payment_instructions.tran_id');
         $grandTotal = $checkoutResp->json('data.financials.grand_total'); // 21.00 + 2.00 = 23.00
-        $secret = (string) config('novatrend.payments.aba_payway.webhook_secret');
+        $apiKey = (string) config('services.payway.api_key');
 
-        // 1. Invalid signature must be rejected
-        $badSigResp = $this->postJson('/api/v1/webhooks/aba-payway', [
-            'tran_id' => $orderNumber,
-            'apv' => 'APV-90001',
-            'amount' => $grandTotal,
-            'currency' => 'USD',
-            'status' => '0',
-            'signature' => 'forged_invalid_signature',
+        $signCallback = function (array $payload) use ($apiKey): string {
+            ksort($payload);
+            $b4hash = '';
+            foreach ($payload as $val) {
+                $b4hash .= is_array($val) ? (string) json_encode($val, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : (string) $val;
+            }
+
+            return base64_encode(hash_hmac('sha512', $b4hash, $apiKey, true));
+        };
+
+        // Setup single sequential Http::fake for Check Transaction calls (step 2 mismatch, then step 3 approved)
+        Http::fake([
+            'checkout-sandbox.payway.com.kh/*' => Http::sequence()
+                ->push([
+                    'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
+                    'data' => [
+                        'payment_status_code' => 0,
+                        'payment_status' => 'APPROVED',
+                        'apv' => 'APV-90002',
+                        'total_amount' => 5.00,
+                        'payment_amount' => 5.00,
+                        'payment_currency' => 'USD',
+                    ],
+                ], 200)
+                ->push([
+                    'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
+                    'data' => [
+                        'payment_status_code' => 0,
+                        'payment_status' => 'APPROVED',
+                        'apv' => 'APV-90003',
+                        'total_amount' => (float) $grandTotal,
+                        'payment_amount' => (float) $grandTotal,
+                        'payment_currency' => 'USD',
+                    ],
+                ], 200),
         ]);
+
+        // 1. Invalid callback signature must be rejected without invoking Check Transaction
+        $badSigResp = $this->withHeader('X-PAYWAY-HMAC-SHA512', 'forged_invalid_signature')
+            ->postJson('/api/v1/webhooks/aba-payway', [
+                'tran_id' => $tranId,
+                'apv' => 'APV-90001',
+                'status' => '0',
+                'return_params' => $orderNumber,
+            ]);
         $badSigResp->assertStatus(422);
+        Http::assertNothingSent();
 
-        // 2. Amount mismatch must be rejected even with a valid signature for the wrong amount
-        $wrongAmount = '5.00';
-        $wrongAmountSig = hash_hmac('sha256', "{$orderNumber}|APV-90002|{$wrongAmount}|USD|0", $secret);
-        $mismatchResp = $this->postJson('/api/v1/webhooks/aba-payway', [
-            'tran_id' => $orderNumber,
+        // 2. Server-side Check Transaction amount mismatch must be rejected even with a valid callback signature
+        $mismatchPayload = [
+            'tran_id' => $tranId,
             'apv' => 'APV-90002',
-            'amount' => $wrongAmount,
-            'currency' => 'USD',
             'status' => '0',
-            'signature' => $wrongAmountSig,
-        ]);
+            'return_params' => $orderNumber,
+        ];
+
+        $mismatchResp = $this->withHeader('X-PAYWAY-HMAC-SHA512', $signCallback($mismatchPayload))
+            ->postJson('/api/v1/webhooks/aba-payway', $mismatchPayload);
         $mismatchResp->assertStatus(422);
 
-        // 3. Valid signed callback marks payment and order as paid
-        $validSig = hash_hmac('sha256', "{$orderNumber}|APV-90003|{$grandTotal}|USD|0", $secret);
-        $validResp = $this->postJson('/api/v1/webhooks/aba-payway', [
-            'tran_id' => $orderNumber,
+        // 3. Valid callback verified via Check Transaction marks payment and order as paid
+        $validPayload = [
+            'tran_id' => $tranId,
             'apv' => 'APV-90003',
-            'amount' => $grandTotal,
-            'currency' => 'USD',
             'status' => '0',
-            'signature' => $validSig,
-        ]);
+            'return_params' => $orderNumber,
+        ];
+
+        $validResp = $this->withHeader('X-PAYWAY-HMAC-SHA512', $signCallback($validPayload))
+            ->postJson('/api/v1/webhooks/aba-payway', $validPayload);
         $validResp->assertStatus(200)
             ->assertJsonPath('data.status', 'succeeded');
 
         $txId = $validResp->json('data.transaction_id');
 
         // 4. Duplicate callback is idempotent and returns the same transaction record
-        $dupResp = $this->postJson('/api/v1/webhooks/aba-payway', [
-            'tran_id' => $orderNumber,
-            'apv' => 'APV-90003',
-            'amount' => $grandTotal,
-            'currency' => 'USD',
-            'status' => '0',
-            'signature' => $validSig,
-        ]);
+        $dupResp = $this->withHeader('X-PAYWAY-HMAC-SHA512', $signCallback($validPayload))
+            ->postJson('/api/v1/webhooks/aba-payway', $validPayload);
         $dupResp->assertStatus(200)
             ->assertJsonPath('data.transaction_id', $txId);
 

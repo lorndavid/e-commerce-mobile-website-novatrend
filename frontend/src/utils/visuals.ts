@@ -1,4 +1,15 @@
+import type { SyntheticEvent } from 'react';
 import type { Product } from '../types/api';
+
+const PRODUCT_PLACEHOLDER_SVG =
+  "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23FAFBFA'/%3E%3Crect x='155' y='110' width='90' height='180' rx='6' fill='none' stroke='%23164A36' stroke-opacity='0.28' stroke-width='2'/%3E%3Crect x='178' y='84' width='44' height='26' rx='2' fill='none' stroke='%23164A36' stroke-opacity='0.28' stroke-width='2'/%3E%3Ctext x='200' y='325' text-anchor='middle' fill='%23858B85' font-family='sans-serif' font-size='12' letter-spacing='3'%3ENOVATREND%3C/text%3E%3C/svg%3E";
+
+export function handleImageFallback(e: SyntheticEvent<HTMLImageElement>) {
+  const img = e.currentTarget;
+  if (img.dataset.fallbackApplied === 'true') return;
+  img.dataset.fallbackApplied = 'true';
+  img.src = PRODUCT_PLACEHOLDER_SVG;
+}
 
 const PRODUCT_EDITORIAL_FALLBACKS: Record<string, string> = {
   'advanced-snail-96-mucin-power-essence-sample':
@@ -15,6 +26,17 @@ const CATEGORY_EDITORIAL_FALLBACKS: Record<string, string> = {
   'sunscreen-spf': 'https://images.unsplash.com/photo-1526947425960-945c6e72858f?auto=format&fit=crop&w=800&q=80',
   'makeup-cosmetics': 'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=800&q=80',
 };
+
+/**
+ * Removes seed/sample tags like `[Dev Seed]` or `(Dev Sample)` for clean storefront display.
+ */
+export function cleanCatalogLabel(label?: string | null): string {
+  if (!label) return '';
+  return label
+    .replace(/\s*\[(Dev Seed|Dev Sample)\]/gi, '')
+    .replace(/\s*\((Dev Seed|Dev Sample)\)/gi, '')
+    .trim();
+}
 
 export function resolveProductImage(product: Product, variantId?: number | null): string {
   if (product.images && product.images.length > 0) {

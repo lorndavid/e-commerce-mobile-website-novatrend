@@ -15,6 +15,7 @@ import { ErrorState } from '../../components/feedback/ErrorState';
 import { productApi } from '../../services/product-api';
 import { extractApiErrorMessage } from '../../services/api-client';
 import { useTranslation } from '../../hooks/useTranslation';
+import { cleanCatalogLabel } from '../../utils/visuals';
 import type { ProductVariant } from '../../types/api';
 
 type AccordionKey = 'description' | 'benefits' | 'ingredients' | 'howToUse' | 'precautions' | 'delivery';
@@ -54,15 +55,15 @@ export function ProductDetailsPage() {
 
   if (isLoading) {
     return (
-      <div className="bg-white py-12">
+      <div className="bg-white py-7 sm:py-9">
         <Container>
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-            <div className="aspect-[4/5] animate-pulse border border-[#E7EAE7] bg-[#FAFBFA] lg:col-span-6" />
-            <div className="space-y-4 lg:col-span-6">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
+            <div className="aspect-square max-h-[420px] animate-pulse border border-[#E7EAE7] bg-[#FAFBFA] lg:col-span-5" />
+            <div className="space-y-4 lg:col-span-7">
               <div className="h-4 w-32 animate-pulse bg-[#F1F6F3]" />
-              <div className="h-10 w-3/4 animate-pulse bg-[#FAFBFA]" />
+              <div className="h-8 w-3/4 animate-pulse bg-[#FAFBFA]" />
               <div className="h-6 w-28 animate-pulse bg-[#FAFBFA]" />
-              <div className="h-24 w-full animate-pulse bg-[#FAFBFA]" />
+              <div className="h-20 w-full animate-pulse bg-[#FAFBFA]" />
             </div>
           </div>
         </Container>
@@ -72,7 +73,7 @@ export function ProductDetailsPage() {
 
   if (isError || !product) {
     return (
-      <div className="bg-white py-12">
+      <div className="bg-white py-8">
         <Container>
           <ErrorState message={extractApiErrorMessage(error)} onRetry={() => refetch()} />
         </Container>
@@ -84,14 +85,15 @@ export function ProductDetailsPage() {
   const inStock = Boolean(activeVariant?.in_stock && (activeVariant?.available_quantity ?? 0) > 0);
   const maxQty = Math.max(1, activeVariant?.available_quantity ?? 1);
   const lowStock = inStock && (activeVariant?.available_quantity ?? 0) <= 5;
-  const cleanBrandName = product.brand?.name.replace(' (Dev Sample)', '') ?? '';
+  const cleanBrandName = cleanCatalogLabel(product.brand?.name);
+  const cleanProductTitle = cleanCatalogLabel(product.name);
 
   const breadcrumbItems = [
     { label: t.shop.title, href: '/shop' },
     ...(product.category
       ? [{ label: product.category.name, href: `/shop?category=${product.category.slug}` }]
       : []),
-    { label: product.name },
+    { label: cleanProductTitle },
   ];
 
   const accordionSections: { key: AccordionKey; title: string; hasContent: boolean }[] = [
@@ -128,45 +130,45 @@ export function ProductDetailsPage() {
   ];
 
   return (
-    <div className="bg-white pb-24 pt-6 sm:py-12">
+    <div className="bg-white pb-20 pt-5 sm:py-8">
       <PageMeta
-        title={product.name}
-        description={product.short_description ?? product.description ?? product.name}
+        title={cleanProductTitle}
+        description={product.short_description ?? product.description ?? cleanProductTitle}
       />
 
       <Container>
         <Breadcrumbs items={breadcrumbItems} />
 
         {/* Product Primary Split */}
-        <div className="mt-2 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-14">
-          <div className="lg:col-span-6">
+        <div className="mt-2 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-5">
             <ProductGallery product={product} selectedVariantId={activeVariant?.id} />
           </div>
 
-          <div className="space-y-6 lg:col-span-6">
+          <div className="space-y-4 lg:col-span-7">
             <div>
               {product.brand && (
                 <Link
                   to={`/brands/${product.brand.slug}`}
-                  className="text-xs font-medium uppercase tracking-[0.14em] text-[#2F7655] transition-colors hover:text-[#164A36]"
+                  className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#2F7655] transition-colors hover:text-[#164A36]"
                 >
                   {cleanBrandName}
                 </Link>
               )}
 
-              <h1 className="mt-2 text-2xl font-medium leading-tight tracking-[-0.02em] text-[#111111] sm:text-3xl lg:text-4xl">
-                {product.name}
+              <h1 className="mt-1.5 text-xl font-medium leading-tight tracking-[-0.02em] text-[#111111] sm:text-2xl">
+                {cleanProductTitle}
               </h1>
 
-              {product.short_description && (
-                <p className="mt-3 text-sm leading-relaxed text-[#5F665F]">
-                  {product.short_description}
+              {(product.short_description || product.description) && (
+                <p className="mt-2.5 text-xs leading-relaxed text-[#5F665F] sm:text-sm">
+                  {product.short_description || product.description}
                 </p>
               )}
             </div>
 
             {/* Pricing & Availability */}
-            <div className="flex flex-wrap items-center justify-between gap-4 border-y border-[#E7EAE7] py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#E7EAE7] py-3">
               {activeVariant && <ProductPrice variant={activeVariant} size="lg" />}
 
               <div className="flex items-center gap-2">

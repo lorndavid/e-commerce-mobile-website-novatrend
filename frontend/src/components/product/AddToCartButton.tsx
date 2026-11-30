@@ -54,8 +54,8 @@ export function AddToCartButton({
       <button
         type="button"
         disabled
-        className={`inline-flex items-center justify-center border border-[#E7EAE7] bg-[#FAFBFA] font-medium uppercase tracking-[0.1em] text-[#858B85] ${
-          compact ? 'h-9 px-3 text-[11px]' : 'h-11 px-6 text-xs'
+        className={`inline-flex items-center justify-center rounded-lg border border-[#E7EAE7] bg-[#FAFBFA] font-medium uppercase tracking-[0.1em] text-[#858B85] ${
+          compact ? 'h-9 px-3 text-[11px]' : 'h-10 rounded-full px-6 text-xs'
         } ${className}`}
       >
         {t.product.outOfStock}
@@ -73,7 +73,7 @@ export function AddToCartButton({
       }}
       disabled={mutation.isPending}
       className={`inline-flex items-center justify-center gap-2 bg-[#164A36] font-medium uppercase tracking-[0.1em] text-white transition-colors hover:bg-[#103D2D] disabled:opacity-60 ${
-        compact ? 'h-9 px-3.5 text-[11px]' : 'h-11 px-6 text-xs'
+        compact ? 'h-9 rounded-lg px-3.5 text-[11px]' : 'h-10 rounded-full px-6 text-xs'
       } ${className}`}
     >
       {justAdded ? (

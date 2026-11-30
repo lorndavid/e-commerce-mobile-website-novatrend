@@ -160,10 +160,43 @@ All responses follow the standardized envelope:
   - Shipments: `GET /admin/shipments`, `POST /admin/shipments`, `PATCH /admin/shipments/{id}/status`
   - Reports: `GET /admin/reports/sales`, `GET /admin/reports/inventory`, `GET /admin/reports/products`
   - Settings: `GET /admin/settings`, `PATCH /admin/settings`
-- **Webhooks**:
-  - `POST /api/v1/webhooks/aba-payway`
+- **Webhooks & Hosted Payment Endpoints**:
+  - `POST /api/v1/payments/aba-payway/prepare` (prepares signed PayWay hosted form fields for an authorized order)
+  - `POST /api/v1/payments/aba-payway/verify` (calls PayWay `check-transaction-2` server-side and updates payment/order state idempotently)
+  - `POST /api/v1/webhooks/aba-payway` (verifies `X-PAYWAY-HMAC-SHA512` and checks `check-transaction-2` server-side)
   - `POST /api/v1/webhooks/bakong`
   - `POST /api/v1/webhooks/couriers/{provider}`
+
+---
+
+## 5B. ABA PayWay Sandbox & Local Frontend/Backend Setup
+
+1. **Backend Environment (`backend/.env.example` -> `backend/.env`)**:
+   - Configure placeholders with your ABA sandbox credentials (never put `PAYWAY_MERCHANT_ID` or `PAYWAY_API_KEY` in `frontend/.env` or Vite variables):
+     ```dotenv
+     PAYWAY_MERCHANT_ID=your_payway_sandbox_merchant_id
+     PAYWAY_API_KEY=your_payway_sandbox_api_key
+     PAYWAY_PURCHASE_URL=https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase
+     PAYWAY_CHECK_TRANSACTION_URL=https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/check-transaction-2
+     PAYWAY_ENABLE_PAYMENT_GATE=false
+     FRONTEND_URL=http://localhost:3002
+     CORS_ALLOWED_ORIGINS=http://localhost:3002,http://localhost:3001
+     ```
+2. **Frontend Environment (`frontend/.env.example` -> `frontend/.env`)**:
+   - Point Vite cleanly to the Laravel API base URL:
+     ```dotenv
+     VITE_API_BASE_URL=http://localhost:8080
+     ```
+3. **Database Migrations & Startup**:
+   ```bash
+   docker compose up -d --build
+   docker compose exec app php artisan config:clear
+   docker compose exec app php artisan migrate --force
+   docker compose exec app php artisan db:seed --force
+   ```
+   - Backend API: `http://localhost:8080/api/v1`
+   - Customer Storefront: `http://localhost:3002` (Checkout: `http://localhost:3002/checkout`)
+   - Admin Dashboard: `http://localhost:3001`
 
 ---
 

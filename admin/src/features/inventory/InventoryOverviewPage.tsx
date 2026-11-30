@@ -12,12 +12,21 @@ import {
 import { PageHeader } from '../../app/layouts/AdminLayout';
 import { StatCard } from '../../components/ui/StatCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { Card, CardBody, CardHeader } from '../../components/ui/Card';
+import { DataTable, type DataColumn } from '../../components/tables/DataTable';
 import { SelectInput, TextInput } from '../../components/forms/FormControls';
 import { ErrorState, TableSkeleton } from '../../components/feedback/FeedbackComponents';
 import { inventoryApi } from '../../services/inventory-api';
 import { productApi } from '../../services/product-api';
 import { extractApiError } from '../../services/api-client';
 import { formatPhnomPenhDate, daysUntilExpiry } from '../../utils/date';
+import type { ProductVariant } from '../../types/admin';
+
+interface EnrichedVariantRow extends ProductVariant {
+  productName: string;
+  brandName: string;
+  categoryName: string;
+}
 
 export function InventoryOverviewPage() {
   const [search, setSearch] = useState('');
@@ -42,7 +51,7 @@ export function InventoryOverviewPage() {
   if (overviewLoading || productsLoading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Inventory Health Overview" />
+        <PageHeader title="Inventory Overview" />
         <TableSkeleton rows={6} />
       </div>
     );
@@ -51,13 +60,13 @@ export function InventoryOverviewPage() {
   if (isError || !overview) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Inventory Health Overview" />
+        <PageHeader title="Inventory Overview" />
         <ErrorState message={extractApiError(error)} onRetry={() => refetch()} />
       </div>
     );
   }
 
-  const allVariants = (productsData?.products ?? []).flatMap((p) =>
+  const allVariants: EnrichedVariantRow[] = (productsData?.products ?? []).flatMap((p) =>
     (p.variants ?? []).map((v) => ({
       ...v,
       productName: p.name,
@@ -83,25 +92,74 @@ export function InventoryOverviewPage() {
     return true;
   });
 
+  const columns: DataColumn<EnrichedVariantRow>[] = [
+    {
+      key: 'sku',
+      header: 'SKU',
+      render: (v) => <span className="font-mono font-medium text-[#111111]">{v.sku}</span>,
+    },
+    {
+      key: 'product',
+      header: 'Product & Variant',
+      render: (v) => (
+        <div>
+          <p className="font-medium text-[#111111]">{v.productName}</p>
+          <p className="text-[11px] text-[#606760]">{v.variant_name}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'brand',
+      header: 'Brand',
+      render: (v) => <span className="text-[#606760]">{v.brandName}</span>,
+    },
+    {
+      key: 'threshold',
+      header: 'Threshold',
+      render: (v) => (
+        <span className="tabular-nums text-[#606760]">{v.low_stock_threshold ?? 5} units</span>
+      ),
+    },
+    {
+      key: 'available',
+      header: 'Available (FEFO)',
+      render: (v) => (
+        <span className="tabular-nums font-semibold text-[#111111]">
+          {v.available_quantity ?? 0} units
+        </span>
+      ),
+    },
+    {
+      key: 'health',
+      header: 'Stock Status',
+      render: (v) => {
+        const avail = v.available_quantity ?? 0;
+        const thresh = v.low_stock_threshold ?? 5;
+        const health = avail === 0 ? 'out_of_stock' : avail <= thresh ? 'low_stock' : 'in_stock';
+        return <StatusBadge status={health} />;
+      },
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Inventory Health & Variant Stock Overview"
-        subtitle={`FEFO (First Expired, First Out) batch-controlled inventory • Near-expiry warning window: ${overview.expiry_warning_days} days.`}
+        title="Inventory Overview"
+        subtitle={`FEFO batch-controlled stock levels • Near-expiry warning window: ${overview.expiry_warning_days} days.`}
         actions={
           <div className="flex flex-wrap gap-2">
             <Link
-              to="/admin/inventory/batches"
-              className="inline-flex h-9 items-center gap-1.5 bg-[#164A36] px-3.5 text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#103D2D]"
-            >
-              <span>Manage Batches & Adjustments</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-            <Link
               to="/admin/purchases"
-              className="inline-flex h-9 items-center border border-[#E5E8E3] bg-white px-3.5 text-xs font-semibold uppercase tracking-wider text-[#171A17] hover:border-[#164A36]"
+              className="inline-flex h-9 items-center border border-[#E5E9E5] bg-white px-3.5 text-xs font-medium uppercase tracking-[0.06em] text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F4F7F5]"
             >
               Receive Stock (PO)
+            </Link>
+            <Link
+              to="/admin/inventory/batches"
+              className="inline-flex h-9 items-center gap-1.5 bg-[#164A36] px-3.5 text-xs font-medium uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#103D2D]"
+            >
+              <span>Manage Batches</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         }
@@ -110,44 +168,44 @@ export function InventoryOverviewPage() {
       {/* 6 Inventory Health KPIs */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <StatCard
-          label="Total Tracked Variants"
+          label="Tracked Variants"
           value={totalVariantsCount}
           subValue={`${overview.active_batches_count} active batches`}
-          icon={<Boxes className="h-5 w-5" />}
+          icon={<Boxes className="h-4 w-4" />}
         />
         <StatCard
-          label="Available Sellable Units"
+          label="Available Units"
           value={totalAvailableUnits}
-          subValue="Non-expired active stock"
-          icon={<CheckCircle2 className="h-5 w-5" />}
+          subValue="Non-expired stock"
+          icon={<CheckCircle2 className="h-4 w-4" />}
           tone="success"
         />
         <StatCard
-          label="Low Stock Variants"
+          label="Low Stock"
           value={overview.low_stock_variants_count}
           subValue="At or below threshold"
-          icon={<AlertTriangle className="h-5 w-5" />}
+          icon={<AlertTriangle className="h-4 w-4" />}
           tone={overview.low_stock_variants_count > 0 ? 'warning' : 'default'}
         />
         <StatCard
-          label="Out of Stock Variants"
+          label="Out of Stock"
           value={outOfStockCount}
           subValue="0 sellable units"
-          icon={<XCircle className="h-5 w-5" />}
+          icon={<XCircle className="h-4 w-4" />}
           tone={outOfStockCount > 0 ? 'danger' : 'default'}
         />
         <StatCard
           label={`Near Expiry (≤${overview.expiry_warning_days}d)`}
           value={overview.near_expiry_count}
-          subValue="Batches approaching expiry"
-          icon={<CalendarClock className="h-5 w-5" />}
+          subValue="Approaching expiry"
+          icon={<CalendarClock className="h-4 w-4" />}
           tone={overview.near_expiry_count > 0 ? 'warning' : 'default'}
         />
         <StatCard
-          label="Expired Batches w/ Stock"
+          label="Expired w/ Stock"
           value={overview.expired_with_stock_count}
-          subValue="Excluded from FEFO sales"
-          icon={<XCircle className="h-5 w-5" />}
+          subValue="Excluded from FEFO"
+          icon={<XCircle className="h-4 w-4" />}
           tone={overview.expired_with_stock_count > 0 ? 'danger' : 'default'}
         />
       </div>
@@ -155,130 +213,126 @@ export function InventoryOverviewPage() {
       {/* Near Expiry & Low Stock Alert Panels */}
       {(overview.near_expiry_batches.length > 0 || overview.low_stock_variants.length > 0) && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="border border-amber-300 bg-amber-50/40 p-5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-amber-900">
-              Near-Expiry Batch Warnings (≤{overview.expiry_warning_days} Days)
-            </h2>
-            {overview.near_expiry_batches.length === 0 ? (
-              <p className="mt-2 text-xs text-[#666E67]">
-                No active batches are currently within the near-expiry window.
-              </p>
-            ) : (
-              <div className="mt-3 divide-y divide-amber-200/70 text-xs">
-                {overview.near_expiry_batches.slice(0, 5).map((b) => (
-                  <div key={b.id} className="flex items-center justify-between py-2">
-                    <div>
-                      <p className="font-semibold text-[#171A17]">
-                        Batch {b.batch_number} — {b.variant?.product?.name} (
-                        {b.variant?.variant_name})
-                      </p>
-                      <p className="text-[#666E67]">
-                        Remaining: {b.remaining_quantity} units • Expires:{' '}
-                        {formatPhnomPenhDate(b.expiry_date)} ({daysUntilExpiry(b.expiry_date)}d)
-                      </p>
+          <Card className="border-amber-300 bg-amber-50/30">
+            <CardHeader
+              title={`Near-Expiry Batch Warnings (≤${overview.expiry_warning_days} Days)`}
+              className="border-amber-200/70"
+            />
+            <CardBody className="py-2">
+              {overview.near_expiry_batches.length === 0 ? (
+                <p className="py-6 text-center text-xs text-[#606760]">
+                  No active batches are currently within the near-expiry window.
+                </p>
+              ) : (
+                <div className="divide-y divide-amber-200/60 text-xs">
+                  {overview.near_expiry_batches.slice(0, 5).map((b) => (
+                    <div key={b.id} className="flex items-center justify-between gap-2 py-2.5">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-[#111111]">
+                          Batch {b.batch_number} — {b.variant?.product?.name} (
+                          {b.variant?.variant_name})
+                        </p>
+                        <p className="text-[11px] text-[#606760]">
+                          Remaining: {b.remaining_quantity} • Expires:{' '}
+                          {formatPhnomPenhDate(b.expiry_date)}
+                        </p>
+                      </div>
+                      <StatusBadge
+                        status="near_expiry"
+                        label={`${daysUntilExpiry(b.expiry_date)}d left`}
+                      />
                     </div>
-                    <StatusBadge status="near_expiry" label={`${daysUntilExpiry(b.expiry_date)}d left`} />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+                  ))}
+                </div>
+              )}
+            </CardBody>
+          </Card>
 
-          <div className="border border-[#E5E8E3] bg-white p-5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#171A17]">
-              Low-Stock Replenishment Alerts
-            </h2>
-            {overview.low_stock_variants.length === 0 ? (
-              <p className="mt-2 text-xs text-[#666E67]">
-                All product variants are above their low-stock thresholds.
-              </p>
-            ) : (
-              <div className="mt-3 divide-y divide-[#E5E8E3] text-xs">
-                {overview.low_stock_variants.slice(0, 5).map((v) => (
-                  <div key={v.id} className="flex items-center justify-between py-2">
-                    <div>
-                      <p className="font-semibold text-[#171A17]">
-                        {v.product_name} — {v.variant_name}
-                      </p>
-                      <p className="font-mono text-[11px] text-[#666E67]">
-                        SKU: {v.sku} • Threshold: {v.low_stock_threshold}
-                      </p>
+          <Card>
+            <CardHeader title="Low-Stock Replenishment Alerts" />
+            <CardBody className="py-2">
+              {overview.low_stock_variants.length === 0 ? (
+                <p className="py-6 text-center text-xs text-[#606760]">
+                  All product variants are above their low-stock thresholds.
+                </p>
+              ) : (
+                <div className="divide-y divide-[#E5E9E5] text-xs">
+                  {overview.low_stock_variants.slice(0, 5).map((v) => (
+                    <div key={v.id} className="flex items-center justify-between gap-2 py-2.5">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-[#111111]">
+                          {v.product_name} — {v.variant_name}
+                        </p>
+                        <p className="font-mono text-[11px] text-[#606760]">
+                          SKU: {v.sku} • Threshold: {v.low_stock_threshold}
+                        </p>
+                      </div>
+                      <StatusBadge
+                        status={v.available_quantity === 0 ? 'out_of_stock' : 'low_stock'}
+                        label={`${v.available_quantity} left`}
+                      />
                     </div>
-                    <span className="font-semibold text-amber-800">
-                      {v.available_quantity} unit(s) left
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+                  ))}
+                </div>
+              )}
+            </CardBody>
+          </Card>
         </div>
       )}
 
-      {/* Variants Stock Table (Read-only figures; adjustments happen via Batch Adjustments) */}
-      <div className="border border-[#E5E8E3] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E8E3] p-4">
-          <TextInput
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search product or variant SKU..."
-            className="max-w-xs"
-          />
-          <SelectInput
-            value={stockFilter}
-            onChange={(e) => setStockFilter(e.target.value as 'all' | 'low' | 'out')}
-            className="max-w-xs"
-          >
-            <option value="all">All Stock Levels</option>
-            <option value="low">Low Stock Only</option>
-            <option value="out">Out of Stock Only</option>
-          </SelectInput>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#E5E8E3] bg-[#F0F2EE] text-[11px] font-semibold uppercase text-[#666E67]">
-              <tr>
-                <th className="px-4 py-3">SKU</th>
-                <th className="px-4 py-3">Product & Variant</th>
-                <th className="px-4 py-3">Brand</th>
-                <th className="px-4 py-3">Low-Stock Threshold</th>
-                <th className="px-4 py-3">Available Quantity (FEFO)</th>
-                <th className="px-4 py-3">Stock Health</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E5E8E3]">
-              {filteredVariants.map((v) => {
-                const avail = v.available_quantity ?? 0;
-                const thresh = v.low_stock_threshold ?? 5;
-                const health =
-                  avail === 0 ? 'out_of_stock' : avail <= thresh ? 'low_stock' : 'in_stock';
-
-                return (
-                  <tr key={v.id} className="hover:bg-[#F7F8F6]">
-                    <td className="px-4 py-3 font-mono font-semibold text-[#171A17]">
-                      {v.sku}
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-[#171A17]">{v.productName}</p>
-                      <p className="text-[#666E67]">{v.variant_name}</p>
-                    </td>
-                    <td className="px-4 py-3 text-[#666E67]">{v.brandName}</td>
-                    <td className="px-4 py-3 text-[#666E67]">{thresh} units</td>
-                    <td className="px-4 py-3 font-semibold text-[#171A17]">
-                      {avail} units
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={health} />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+      {/* Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border border-[#E5E9E5] bg-white p-4">
+        <TextInput
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search product or variant SKU..."
+          aria-label="Search inventory variants"
+          className="max-w-xs"
+        />
+        <SelectInput
+          value={stockFilter}
+          onChange={(e) => setStockFilter(e.target.value as 'all' | 'low' | 'out')}
+          aria-label="Filter by stock level"
+          className="max-w-xs"
+        >
+          <option value="all">All Stock Levels</option>
+          <option value="low">Low Stock Only</option>
+          <option value="out">Out of Stock Only</option>
+        </SelectInput>
       </div>
+
+      <DataTable
+        data={filteredVariants}
+        columns={columns}
+        keyExtractor={(v) => v.id}
+        emptyTitle="No matching variants"
+        emptyDescription="Clear your SKU search or stock threshold filter."
+        mobileCardRender={(v) => {
+          const avail = v.available_quantity ?? 0;
+          const thresh = v.low_stock_threshold ?? 5;
+          const health = avail === 0 ? 'out_of_stock' : avail <= thresh ? 'low_stock' : 'in_stock';
+          return (
+            <div className="space-y-2 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-medium text-[#111111]">{v.productName}</p>
+                  <p className="text-[11px] text-[#606760]">
+                    {v.variant_name} • <span className="font-mono">{v.sku}</span>
+                  </p>
+                </div>
+                <StatusBadge status={health} />
+              </div>
+              <div className="flex justify-between border-t border-[#E5E9E5] pt-2 text-[11px] text-[#606760]">
+                <span>Threshold: {thresh}</span>
+                <span className="tabular-nums font-semibold text-[#111111]">
+                  Available: {avail} units
+                </span>
+              </div>
+            </div>
+          );
+        }}
+      />
     </div>
   );
 }

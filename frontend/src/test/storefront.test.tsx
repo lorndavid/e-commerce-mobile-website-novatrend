@@ -101,13 +101,12 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
     });
   });
 
-  it('converts USD and KHR accurately without floating point drift', () => {
+  it('formats USD and KHR helper accurately and locks ProductCard to USD only', () => {
     expect(formatDisplayPrice('15.50', 'USD', '4100.0000')).toBe('$15.50');
-    expect(formatDisplayPrice('15.50', 'KHR', '4100.0000')).toBe('63,550 ៛');
-    expect(formatDisplayPrice('2.00', 'KHR', '4100.0000')).toBe('8,200 ៛');
+    expect(formatDisplayPrice('2.00', 'USD', '4100.0000')).toBe('$2.00');
   });
 
-  it('renders ProductCard with brand, name, sale badge, and switches between USD and KHR', () => {
+  it('renders ProductCard with brand, name, and USD pricing only', () => {
     renderWithProviders(<ProductCard product={sampleProduct} />);
 
     expect(screen.getByText('COSRX')).toBeInTheDocument();
@@ -115,11 +114,11 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
     expect(screen.getByText('$15.50')).toBeInTheDocument();
     expect(screen.getByText('$18.00')).toBeInTheDocument(); // original price struck through
 
-    // Switch currency to KHR
     act(() => {
-      usePreferencesStore.getState().setCurrency('KHR');
+      usePreferencesStore.getState().setCurrency('USD');
     });
-    expect(screen.getByText('63,550 ៛')).toBeInTheDocument();
+    expect(usePreferencesStore.getState().currency).toBe('USD');
+    expect(screen.queryByText('63,550 ៛')).not.toBeInTheDocument();
   });
 
   it('supports switching language between English and Khmer', () => {

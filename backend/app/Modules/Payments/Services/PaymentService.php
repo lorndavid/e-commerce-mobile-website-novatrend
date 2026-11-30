@@ -47,7 +47,12 @@ class PaymentService
         ]);
 
         $instructions = $gateway->createPayment($order, $payment);
-        $payment->update(['payment_instructions' => $instructions]);
+        $tranId = $instructions['tran_id'] ?? null;
+
+        $payment->update([
+            'provider_reference' => is_string($tranId) && $tranId !== '' ? $tranId : $payment->provider_reference,
+            'payment_instructions' => $instructions,
+        ]);
 
         PaymentTransaction::create([
             'payment_id' => $payment->id,
@@ -58,10 +63,233 @@ class PaymentService
             'amount' => $order->grand_total,
             'currency' => $order->currency,
             'status' => 'initiated',
-            'payload_metadata' => ['instructions' => $instructions],
+            'payload_metadata' => $this->sanitizePayload(['instructions' => $instructions, 'tran_id' => $tranId]),
         ]);
 
         return $payment;
+    }
+
+    /**
+     * Prepares (or refreshes) signed hosted Purchase form fields for an unpaid ABA PayWay order.
+     */
+    public function preparePayWayCheckout(Order $order): array
+    {
+        if ($order->payment_method !== 'aba_payway') {
+            throw new DomainException('This order is not configured for ABA PayWay checkout.');
+        }
+
+        if ($order->order_status === 'cancelled') {
+            throw new DomainException('Cannot initiate payment for a cancelled order.');
+        }
+
+        return DB::transaction(function () use ($order) {
+            $lockedOrder = Order::with('items')->where('id', $order->id)->lockForUpdate()->firstOrFail();
+            $payment = Payment::where('order_id', $lockedOrder->id)
+                ->latest('id')
+                ->lockForUpdate()
+                ->first();
+
+            if (! $payment) {
+                return $this->initializeOrderPayment($lockedOrder)->payment_instructions;
+            }
+
+            if ($payment->status === 'paid' || $lockedOrder->payment_status === 'paid') {
+                throw new DomainException('This order has already been paid.');
+            }
+
+            $gateway = new AbaPayWayGateway();
+            // Generate a fresh tran_id if the previous attempt was already failed/cancelled or unset
+            if (! $payment->provider_reference || $payment->status === 'failed') {
+                $payment->provider_reference = $gateway->generateUniqueTranId();
+            }
+
+            $instructions = $gateway->createPayment($lockedOrder, $payment);
+            $payment->update([
+                'provider_reference' => $instructions['tran_id'],
+                'payment_instructions' => $instructions,
+            ]);
+
+            $attemptKey = 'prepare:'.$lockedOrder->order_number.':'.$instructions['tran_id'];
+            if (! PaymentTransaction::where('idempotency_key', $attemptKey)->exists()) {
+                PaymentTransaction::create([
+                    'payment_id' => $payment->id,
+                    'order_id' => $lockedOrder->id,
+                    'provider' => $gateway->providerName(),
+                    'transaction_type' => 'charge',
+                    'idempotency_key' => $attemptKey,
+                    'amount' => $lockedOrder->grand_total,
+                    'currency' => $lockedOrder->currency,
+                    'status' => 'initiated',
+                    'payload_metadata' => $this->sanitizePayload(['tran_id' => $instructions['tran_id']]),
+                ]);
+            }
+
+            return $instructions;
+        });
+    }
+
+    /**
+     * Calls ABA PayWay Check Transaction API server-side and updates payment/order state idempotently.
+     */
+    public function verifyPayWayOrderStatus(Order $order, ?string $requestedTranId = null): array
+    {
+        if ($order->payment_method !== 'aba_payway') {
+            throw new DomainException('Order payment method is not ABA PayWay.');
+        }
+
+        $payment = Payment::where('order_id', $order->id)->latest('id')->firstOrFail();
+        $targetTranId = trim((string) ($requestedTranId ?: $payment->provider_reference ?: $order->order_number));
+
+        if ($requestedTranId && $payment->provider_reference && $requestedTranId !== $payment->provider_reference) {
+            throw new DomainException('Transaction reference does not match this order.');
+        }
+
+        if ($payment->status === 'paid' && $order->payment_status === 'paid') {
+            return [
+                'order_number' => $order->order_number,
+                'tran_id' => $targetTranId,
+                'state' => 'approved',
+                'payment_status' => 'paid',
+                'apv' => null,
+                'amount' => MoneyCalculator::normalize($order->grand_total),
+                'currency' => strtoupper((string) $order->currency),
+                'message' => 'Payment already verified and marked as paid.',
+            ];
+        }
+
+        $gateway = new AbaPayWayGateway();
+        $verification = $gateway->checkTransaction($targetTranId);
+
+        return DB::transaction(function () use ($order, $targetTranId, $verification) {
+            $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
+            $lockedPayment = Payment::where('order_id', $lockedOrder->id)
+                ->latest('id')
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedPayment->status === 'paid' && $lockedOrder->payment_status === 'paid') {
+                return [
+                    'order_number' => $lockedOrder->order_number,
+                    'tran_id' => $targetTranId,
+                    'state' => 'approved',
+                    'payment_status' => 'paid',
+                    'apv' => $verification['apv'],
+                    'amount' => MoneyCalculator::normalize($lockedOrder->grand_total),
+                    'currency' => strtoupper((string) $lockedOrder->currency),
+                    'message' => 'Payment already verified and marked as paid.',
+                ];
+            }
+
+            $state = $verification['state'];
+
+            if ($state === 'approved') {
+                if ($lockedOrder->order_status === 'cancelled') {
+                    throw new DomainException("Cannot accept payment for cancelled order {$lockedOrder->order_number}.");
+                }
+
+                if ($verification['currency'] && strtoupper($verification['currency']) !== strtoupper($lockedOrder->currency)) {
+                    throw new DomainException(
+                        "Currency mismatch for order {$lockedOrder->order_number}: expected {$lockedOrder->currency}, received {$verification['currency']}."
+                    );
+                }
+
+                if ($verification['amount'] === null || MoneyCalculator::compare($verification['amount'], $lockedOrder->grand_total) !== 0) {
+                    $receivedAmt = $verification['amount'] ?? 'null';
+                    throw new DomainException(
+                        "Payment amount mismatch for order {$lockedOrder->order_number}: expected {$lockedOrder->grand_total}, received {$receivedAmt}."
+                    );
+                }
+
+                $idempotencyKey = "verify:aba_payway:{$targetTranId}:approved";
+                $tx = PaymentTransaction::where('idempotency_key', $idempotencyKey)->lockForUpdate()->first();
+                if (! $tx) {
+                    PaymentTransaction::create([
+                        'payment_id' => $lockedPayment->id,
+                        'order_id' => $lockedOrder->id,
+                        'provider' => 'aba_payway',
+                        'transaction_type' => 'callback',
+                        'provider_transaction_id' => $verification['apv'] ?: $targetTranId,
+                        'idempotency_key' => $idempotencyKey,
+                        'amount' => $lockedOrder->grand_total,
+                        'currency' => $lockedOrder->currency,
+                        'status' => 'succeeded',
+                        'payload_metadata' => $this->sanitizePayload($verification),
+                        'verified_at' => now(),
+                    ]);
+                }
+
+                $lockedPayment->update([
+                    'status' => 'paid',
+                    'provider_reference' => $targetTranId,
+                    'paid_at' => $lockedPayment->paid_at ?? now(),
+                    'verified_at' => now(),
+                ]);
+
+                $lockedOrder->update(['payment_status' => 'paid']);
+
+                SendOrderNotificationJob::dispatch($lockedOrder->id, 'payment_paid')->afterCommit();
+
+                return [
+                    'order_number' => $lockedOrder->order_number,
+                    'tran_id' => $targetTranId,
+                    'state' => 'approved',
+                    'payment_status' => 'paid',
+                    'apv' => $verification['apv'],
+                    'amount' => MoneyCalculator::normalize($lockedOrder->grand_total),
+                    'currency' => strtoupper((string) $lockedOrder->currency),
+                    'message' => $verification['message'],
+                ];
+            }
+
+            if (in_array($state, ['declined', 'cancelled'], true)) {
+                $idempotencyKey = "verify:aba_payway:{$targetTranId}:{$state}";
+                if (! PaymentTransaction::where('idempotency_key', $idempotencyKey)->exists()) {
+                    PaymentTransaction::create([
+                        'payment_id' => $lockedPayment->id,
+                        'order_id' => $lockedOrder->id,
+                        'provider' => 'aba_payway',
+                        'transaction_type' => 'callback',
+                        'idempotency_key' => $idempotencyKey,
+                        'amount' => $lockedOrder->grand_total,
+                        'currency' => $lockedOrder->currency,
+                        'status' => 'failed',
+                        'payload_metadata' => $this->sanitizePayload($verification),
+                        'failure_reason' => $verification['message'],
+                        'verified_at' => now(),
+                    ]);
+                }
+
+                $lockedPayment->update(['status' => 'failed']);
+                $lockedOrder->update(['payment_status' => 'failed']);
+
+                return [
+                    'order_number' => $lockedOrder->order_number,
+                    'tran_id' => $targetTranId,
+                    'state' => $state,
+                    'payment_status' => 'failed',
+                    'apv' => $verification['apv'],
+                    'amount' => MoneyCalculator::normalize($lockedOrder->grand_total),
+                    'currency' => strtoupper((string) $lockedOrder->currency),
+                    'message' => $verification['message'],
+                ];
+            }
+
+            if ($lockedPayment->status === 'unpaid') {
+                $lockedPayment->update(['status' => 'pending']);
+                $lockedOrder->update(['payment_status' => 'pending']);
+            }
+
+            return [
+                'order_number' => $lockedOrder->order_number,
+                'tran_id' => $targetTranId,
+                'state' => 'pending',
+                'payment_status' => $lockedOrder->payment_status,
+                'apv' => $verification['apv'],
+                'amount' => MoneyCalculator::normalize($lockedOrder->grand_total),
+                'currency' => strtoupper((string) $lockedOrder->currency),
+                'message' => $verification['message'],
+            ];
+        });
     }
 
     /**
@@ -69,6 +297,10 @@ class PaymentService
      */
     public function processWebhookCallback(string $providerKey, array $payload, array $headers = []): PaymentTransaction
     {
+        if ($providerKey === 'aba_payway') {
+            return $this->processAbaPayWayCallback($payload, $headers);
+        }
+
         $gateway = $this->resolveGateway($providerKey);
         $verified = $gateway->handleCallback($payload, $headers);
 
@@ -239,9 +471,61 @@ class PaymentService
         return $payment->fresh();
     }
 
+    private function processAbaPayWayCallback(array $payload, array $headers = []): PaymentTransaction
+    {
+        $gateway = new AbaPayWayGateway();
+        $verifiedCallback = $gateway->handleCallback($payload, $headers);
+        $tranId = $verifiedCallback['tran_id'];
+
+        $payment = Payment::where('payment_method', 'aba_payway')
+            ->where('provider_reference', $tranId)
+            ->latest('id')
+            ->first();
+
+        $order = $payment?->order
+            ?? Order::where('order_number', $verifiedCallback['return_params'] ?: $tranId)->first();
+
+        if (! $order) {
+            throw new DomainException("Order not found for ABA PayWay callback transaction {$tranId}.");
+        }
+
+        $result = $this->verifyPayWayOrderStatus($order, $tranId);
+
+        $idempotencyKey = "verify:aba_payway:{$tranId}:".($result['state'] === 'approved' ? 'approved' : $result['state']);
+        $tx = PaymentTransaction::where('order_id', $order->id)
+            ->where(function ($q) use ($idempotencyKey, $verifiedCallback) {
+                $q->where('idempotency_key', $idempotencyKey);
+                if (! empty($verifiedCallback['apv'])) {
+                    $q->orWhere('provider_transaction_id', $verifiedCallback['apv']);
+                }
+            })
+            ->latest('id')
+            ->first();
+
+        if ($tx) {
+            return $tx;
+        }
+
+        $payment = Payment::where('order_id', $order->id)->latest('id')->firstOrFail();
+
+        return PaymentTransaction::create([
+            'payment_id' => $payment->id,
+            'order_id' => $order->id,
+            'provider' => 'aba_payway',
+            'transaction_type' => 'callback',
+            'provider_transaction_id' => $verifiedCallback['apv'],
+            'idempotency_key' => 'callback:aba_payway:'.$tranId.':'.$result['state'],
+            'amount' => $order->grand_total,
+            'currency' => $order->currency,
+            'status' => $result['state'] === 'approved' ? 'succeeded' : 'pending',
+            'payload_metadata' => $this->sanitizePayload($payload),
+            'verified_at' => now(),
+        ]);
+    }
+
     private function sanitizePayload(array $payload): array
     {
-        $redactedKeys = ['secret', 'api_key', 'private_key', 'card_number', 'cvv'];
+        $redactedKeys = ['secret', 'api_key', 'payway_api_key', 'private_key', 'card_number', 'cvv'];
         $clean = [];
         foreach ($payload as $key => $value) {
             if (in_array(strtolower((string) $key), $redactedKeys, true)) {

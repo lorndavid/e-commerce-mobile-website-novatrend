@@ -35,4 +35,23 @@ return [
         ],
     ],
 
+    'payway' => [
+        'merchant_id' => env('PAYWAY_MERCHANT_ID', ''),
+        'api_key' => env('PAYWAY_API_KEY', ''),
+        'purchase_url' => env(
+            'PAYWAY_PURCHASE_URL',
+            'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase'
+        ),
+        'check_transaction_url' => env(
+            'PAYWAY_CHECK_TRANSACTION_URL',
+            'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/check-transaction-2'
+        ),
+        'enable_payment_gate' => filter_var(env('PAYWAY_ENABLE_PAYMENT_GATE', false), FILTER_VALIDATE_BOOL),
+        'frontend_url' => env('FRONTEND_URL', 'http://localhost:3002'),
+        'return_url' => env('PAYWAY_RETURN_URL', ''),
+        'continue_success_url' => env('PAYWAY_CONTINUE_SUCCESS_URL', ''),
+        'cancel_url' => env('PAYWAY_CANCEL_URL', ''),
+        'timeout_seconds' => (int) env('PAYWAY_HTTP_TIMEOUT', 15),
+    ],
+
 ];

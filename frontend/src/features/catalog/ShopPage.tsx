@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { SlidersHorizontal, X } from 'lucide-react';
+import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Container } from '../../components/common/Container';
 import { PageMeta } from '../../components/common/PageMeta';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
@@ -16,6 +16,7 @@ import { brandApi } from '../../services/brand-api';
 import { categoryApi } from '../../services/category-api';
 import { extractApiErrorMessage } from '../../services/api-client';
 import { useTranslation } from '../../hooks/useTranslation';
+import { cleanCatalogLabel } from '../../utils/visuals';
 
 const SKIN_TYPES = ['dry', 'oily', 'combination', 'sensitive', 'normal'];
 const SKIN_CONCERNS = [
@@ -27,11 +28,26 @@ const SKIN_CONCERNS = [
   { value: 'aging', label: 'Fine Lines & Aging' },
 ];
 
+type FilterGroupKey = 'category' | 'brand' | 'skinType' | 'concern' | 'price';
+
 export function ShopPage() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [inStockOnly, setInStockOnly] = useState(false);
+  const itemsSectionRef = useRef<HTMLDivElement>(null);
+
+  const [openGroups, setOpenGroups] = useState<Record<FilterGroupKey, boolean>>({
+    category: true,
+    brand: true,
+    skinType: false,
+    concern: false,
+    price: false,
+  });
+
+  const toggleGroup = (key: FilterGroupKey) => {
+    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const search = searchParams.get('search') ?? '';
   const category = searchParams.get('category') ?? '';
@@ -79,7 +95,13 @@ export function ShopPage() {
       }),
   });
 
-  const updateFilter = (key: string, value: string) => {
+  const scrollToItems = () => {
+    if (itemsSectionRef.current) {
+      itemsSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const updateFilter = (key: string, value: string, shouldScrollToItems = false) => {
     const next = new URLSearchParams(searchParams);
     if (!value) {
       next.delete(key);
@@ -88,6 +110,9 @@ export function ShopPage() {
     }
     next.delete('page');
     setSearchParams(next);
+    if (shouldScrollToItems) {
+      requestAnimationFrame(scrollToItems);
+    }
   };
 
   const clearAllFilters = () => {
@@ -102,277 +127,378 @@ export function ShopPage() {
 
   const activeFilterChips: { key: string; label: string }[] = [];
   if (search) activeFilterChips.push({ key: 'search', label: `"${search}"` });
-  if (category) activeFilterChips.push({ key: 'category', label: `Category: ${category}` });
-  if (brand) activeFilterChips.push({ key: 'brand', label: `Brand: ${brand}` });
+  if (category) {
+    const catName = flatCategories.find((c) => c.slug === category)?.name ?? category;
+    activeFilterChips.push({ key: 'category', label: catName });
+  }
+  if (brand) {
+    const brandName = cleanCatalogLabel(brands.find((b) => b.slug === brand)?.name ?? brand);
+    activeFilterChips.push({ key: 'brand', label: brandName });
+  }
   if (skin_type) activeFilterChips.push({ key: 'skin_type', label: `Skin: ${skin_type}` });
-  if (skin_concern) activeFilterChips.push({ key: 'skin_concern', label: `Concern: ${skin_concern}` });
-  if (min_price) activeFilterChips.push({ key: 'min_price', label: `Min: $${min_price}` });
-  if (max_price) activeFilterChips.push({ key: 'max_price', label: `Max: $${max_price}` });
+  if (skin_concern) {
+    const concernLabel =
+      SKIN_CONCERNS.find((sc) => sc.value === skin_concern)?.label ?? skin_concern;
+    activeFilterChips.push({ key: 'skin_concern', label: concernLabel });
+  }
+  if (min_price) activeFilterChips.push({ key: 'min_price', label: `Min $${min_price}` });
+  if (max_price) activeFilterChips.push({ key: 'max_price', label: `Max $${max_price}` });
   if (is_featured) activeFilterChips.push({ key: 'is_featured', label: 'Best Sellers' });
 
-  const renderFilterControls = () => (
-    <div className="space-y-6">
+  const renderCollapsibleHeader = (key: FilterGroupKey, label: string) => (
+    <button
+      type="button"
+      aria-expanded={openGroups[key]}
+      onClick={() => toggleGroup(key)}
+      className="flex w-full items-center justify-between py-1 text-left"
+    >
+      <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
+        {label}
+      </span>
+      <ChevronDown
+        className={`h-3.5 w-3.5 text-[#858B85] transition-transform duration-200 ${
+          openGroups[key] ? 'rotate-180 text-[#164A36]' : ''
+        }`}
+      />
+    </button>
+  );
+
+  const renderFilterControls = (fromMobileDrawer = false) => (
+    <div className="space-y-4">
       {/* Search Keyword */}
       <div>
-        <label htmlFor="shop-search-input" className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
+        <label
+          htmlFor={fromMobileDrawer ? 'shop-search-mobile' : 'shop-search-input'}
+          className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]"
+        >
           {t.shop.search}
         </label>
-        <input
-          id="shop-search-input"
-          type="search"
-          value={search}
-          onChange={(e) => updateFilter('search', e.target.value)}
-          placeholder={t.nav.searchPlaceholder}
-          className="mt-2.5 h-10 w-full border border-[#E7EAE7] bg-white px-3 text-xs text-[#111111] placeholder:text-[#858B85] focus:border-[#164A36] focus:outline-none"
-        />
+        <div className="relative mt-2">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#858B85]" />
+          <input
+            id={fromMobileDrawer ? 'shop-search-mobile' : 'shop-search-input'}
+            type="search"
+            value={search}
+            onChange={(e) => updateFilter('search', e.target.value)}
+            placeholder="Search products or brands..."
+            className="h-9 w-full rounded-lg border border-[#E7EAE7] bg-white pl-9 pr-3 text-xs text-[#111111] placeholder:text-[#858B85] focus:border-[#164A36] focus:outline-none"
+          />
+        </div>
       </div>
 
       {/* Category Filter */}
-      <div className="border-t border-[#E7EAE7] pt-5">
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
-          {t.shop.category}
-        </p>
-        <div className="mt-2.5 flex flex-col gap-1.5">
-          <button
-            type="button"
-            onClick={() => updateFilter('category', '')}
-            className={`text-left text-xs transition-colors ${
-              !category ? 'font-medium text-[#164A36]' : 'text-[#5F665F] hover:text-[#111111]'
-            }`}
-          >
-            {t.shop.allCategories}
-          </button>
-          {flatCategories.map((cat) => (
+      <div className="border-t border-[#E7EAE7] pt-3.5">
+        {renderCollapsibleHeader('category', t.shop.category)}
+        {openGroups.category && (
+          <div className="mt-2.5 flex flex-col gap-1">
             <button
-              key={cat.id}
               type="button"
-              onClick={() => updateFilter('category', cat.slug)}
-              className={`text-left text-xs transition-colors ${
-                category === cat.slug
-                  ? 'font-medium text-[#164A36]'
-                  : 'text-[#5F665F] hover:text-[#111111]'
+              onClick={() => updateFilter('category', '', true)}
+              className={`rounded-lg px-2.5 py-1 text-left text-xs transition-colors ${
+                !category
+                  ? 'bg-[#F1F6F3] font-medium text-[#164A36]'
+                  : 'text-[#5F665F] hover:bg-[#F4F7F5] hover:text-[#111111]'
               }`}
             >
-              {cat.parent_id ? `— ${cat.name}` : cat.name}
+              {t.shop.allCategories}
             </button>
-          ))}
-        </div>
+            {flatCategories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => updateFilter('category', cat.slug, true)}
+                className={`rounded-lg px-2.5 py-1 text-left text-xs transition-colors ${
+                  category === cat.slug
+                    ? 'bg-[#F1F6F3] font-medium text-[#164A36]'
+                    : 'text-[#5F665F] hover:bg-[#F4F7F5] hover:text-[#111111]'
+                }`}
+              >
+                {cat.parent_id ? `— ${cat.name}` : cat.name}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Brand Filter */}
-      <div className="border-t border-[#E7EAE7] pt-5">
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
-          {t.shop.brand}
-        </p>
-        <div className="mt-2.5 flex flex-col gap-1.5">
-          <button
-            type="button"
-            onClick={() => updateFilter('brand', '')}
-            className={`text-left text-xs transition-colors ${
-              !brand ? 'font-medium text-[#164A36]' : 'text-[#5F665F] hover:text-[#111111]'
-            }`}
-          >
-            {t.shop.allBrands}
-          </button>
-          {brands.map((b) => (
+      <div className="border-t border-[#E7EAE7] pt-3.5">
+        {renderCollapsibleHeader('brand', t.shop.brand)}
+        {openGroups.brand && (
+          <div className="mt-2.5 flex flex-col gap-1">
             <button
-              key={b.id}
               type="button"
-              onClick={() => updateFilter('brand', b.slug)}
-              className={`text-left text-xs transition-colors ${
-                brand === b.slug
-                  ? 'font-medium text-[#164A36]'
-                  : 'text-[#5F665F] hover:text-[#111111]'
+              onClick={() => updateFilter('brand', '', true)}
+              className={`rounded-lg px-2.5 py-1 text-left text-xs transition-colors ${
+                !brand
+                  ? 'bg-[#F1F6F3] font-medium text-[#164A36]'
+                  : 'text-[#5F665F] hover:bg-[#F4F7F5] hover:text-[#111111]'
               }`}
             >
-              {b.name.replace(' (Dev Sample)', '')}
+              {t.shop.allBrands}
             </button>
-          ))}
-        </div>
+            {brands.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => updateFilter('brand', b.slug, true)}
+                className={`rounded-lg px-2.5 py-1 text-left text-xs transition-colors ${
+                  brand === b.slug
+                    ? 'bg-[#F1F6F3] font-medium text-[#164A36]'
+                    : 'text-[#5F665F] hover:bg-[#F4F7F5] hover:text-[#111111]'
+                }`}
+              >
+                {cleanCatalogLabel(b.name)}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Skin Type Filter */}
-      <div className="border-t border-[#E7EAE7] pt-5">
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
-          {t.shop.skinType}
-        </p>
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {SKIN_TYPES.map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => updateFilter('skin_type', skin_type === st ? '' : st)}
-              className={`border px-2.5 py-1 text-xs capitalize transition-colors ${
-                skin_type === st
-                  ? 'border-[#164A36] bg-[#164A36] text-white'
-                  : 'border-[#E7EAE7] bg-white text-[#5F665F] hover:border-[#164A36] hover:text-[#111111]'
-              }`}
-            >
-              {st}
-            </button>
-          ))}
-        </div>
+      <div className="border-t border-[#E7EAE7] pt-3.5">
+        {renderCollapsibleHeader('skinType', t.shop.skinType)}
+        {openGroups.skinType && (
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {SKIN_TYPES.map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => updateFilter('skin_type', skin_type === st ? '' : st, true)}
+                className={`rounded-full border px-2.5 py-1 text-xs capitalize transition-colors ${
+                  skin_type === st
+                    ? 'border-[#164A36] bg-[#164A36] text-white'
+                    : 'border-[#E7EAE7] bg-white text-[#5F665F] hover:border-[#164A36] hover:text-[#111111]'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Skin Concern Filter */}
-      <div className="border-t border-[#E7EAE7] pt-5">
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
-          {t.shop.skinConcern}
-        </p>
-        <div className="mt-2.5 flex flex-col gap-1.5">
-          {SKIN_CONCERNS.map((sc) => (
-            <button
-              key={sc.value}
-              type="button"
-              onClick={() =>
-                updateFilter('skin_concern', skin_concern === sc.value ? '' : sc.value)
-              }
-              className={`text-left text-xs transition-colors ${
-                skin_concern === sc.value
-                  ? 'font-medium text-[#164A36]'
-                  : 'text-[#5F665F] hover:text-[#111111]'
-              }`}
-            >
-              {sc.label}
-            </button>
-          ))}
-        </div>
+      <div className="border-t border-[#E7EAE7] pt-3.5">
+        {renderCollapsibleHeader('concern', t.shop.skinConcern)}
+        {openGroups.concern && (
+          <div className="mt-2.5 flex flex-col gap-1">
+            {SKIN_CONCERNS.map((sc) => (
+              <button
+                key={sc.value}
+                type="button"
+                onClick={() =>
+                  updateFilter('skin_concern', skin_concern === sc.value ? '' : sc.value, true)
+                }
+                className={`rounded-lg px-2.5 py-1 text-left text-xs transition-colors ${
+                  skin_concern === sc.value
+                    ? 'bg-[#F1F6F3] font-medium text-[#164A36]'
+                    : 'text-[#5F665F] hover:bg-[#F4F7F5] hover:text-[#111111]'
+                }`}
+              >
+                {sc.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Price Range */}
-      <div className="border-t border-[#E7EAE7] pt-5">
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
-          {t.shop.priceRange}
-        </p>
-        <div className="mt-2.5 grid grid-cols-2 gap-2">
-          <input
-            type="number"
-            min="0"
-            placeholder={t.shop.minPrice}
-            aria-label="Minimum price USD"
-            value={min_price}
-            onChange={(e) => updateFilter('min_price', e.target.value)}
-            className="h-9 border border-[#E7EAE7] bg-white px-2.5 text-xs text-[#111111] focus:border-[#164A36] focus:outline-none"
-          />
-          <input
-            type="number"
-            min="0"
-            placeholder={t.shop.maxPrice}
-            aria-label="Maximum price USD"
-            value={max_price}
-            onChange={(e) => updateFilter('max_price', e.target.value)}
-            className="h-9 border border-[#E7EAE7] bg-white px-2.5 text-xs text-[#111111] focus:border-[#164A36] focus:outline-none"
-          />
-        </div>
+      <div className="border-t border-[#E7EAE7] pt-3.5">
+        {renderCollapsibleHeader('price', t.shop.priceRange)}
+        {openGroups.price && (
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <input
+              type="number"
+              min="0"
+              placeholder={t.shop.minPrice}
+              aria-label="Minimum price USD"
+              value={min_price}
+              onChange={(e) => updateFilter('min_price', e.target.value)}
+              className="h-9 rounded-lg border border-[#E7EAE7] bg-white px-2.5 text-xs text-[#111111] focus:border-[#164A36] focus:outline-none"
+            />
+            <input
+              type="number"
+              min="0"
+              placeholder={t.shop.maxPrice}
+              aria-label="Maximum price USD"
+              value={max_price}
+              onChange={(e) => updateFilter('max_price', e.target.value)}
+              className="h-9 rounded-lg border border-[#E7EAE7] bg-white px-2.5 text-xs text-[#111111] focus:border-[#164A36] focus:outline-none"
+            />
+          </div>
+        )}
       </div>
 
-      {/* Availability */}
-      <div className="border-t border-[#E7EAE7] pt-5">
+      {/* Availability & Actions */}
+      <div className="border-t border-[#E7EAE7] pt-3.5 space-y-3">
         <label className="flex cursor-pointer items-center gap-2 text-xs text-[#111111]">
           <input
             type="checkbox"
             checked={inStockOnly}
             onChange={(e) => setInStockOnly(e.target.checked)}
-            className="h-4 w-4 accent-[#164A36]"
+            className="h-4 w-4 rounded accent-[#164A36]"
           />
           <span>{t.shop.inStockOnly}</span>
         </label>
-      </div>
 
-      <button
-        type="button"
-        onClick={clearAllFilters}
-        className="w-full border border-[#E7EAE7] bg-[#FAFBFA] py-2.5 text-xs font-medium uppercase tracking-[0.12em] text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F4F7F5]"
-      >
-        {t.shop.clearAll}
-      </button>
+        {activeFilterChips.length > 0 && (
+          <button
+            type="button"
+            onClick={clearAllFilters}
+            className="w-full rounded-lg border border-[#E7EAE7] bg-[#FAFBFA] py-2 text-xs font-medium uppercase tracking-[0.12em] text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F4F7F5]"
+          >
+            {t.shop.clearAll}
+          </button>
+        )}
+
+        {fromMobileDrawer && (
+          <button
+            type="button"
+            onClick={() => {
+              setMobileFilterOpen(false);
+              requestAnimationFrame(scrollToItems);
+            }}
+            className="w-full rounded-full bg-[#164A36] py-2.5 text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D]"
+          >
+            View {displayedProducts.length} Item{displayedProducts.length === 1 ? '' : 's'}
+          </button>
+        )}
+      </div>
     </div>
   );
 
   return (
-    <div className="bg-white py-8 sm:py-12">
+    <div className="bg-white py-5 sm:py-7">
       <PageMeta title={t.shop.title} description={t.shop.subtitle} />
 
       <Container>
         <Breadcrumbs items={[{ label: t.shop.title }]} />
 
-        <div className="border-b border-[#E7EAE7] pb-6">
-          <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111] sm:text-3xl">
-            {t.shop.title}
-          </h1>
-          <p className="mt-1.5 text-sm text-[#5F665F]">{t.shop.subtitle}</p>
-        </div>
+        {/* Clean Shop Page Header */}
+        <div className="flex flex-col justify-between gap-3 border-b border-[#E7EAE7] pb-4 md:flex-row md:items-end">
+          <div>
+            <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111] sm:text-2xl">
+              {t.shop.title}
+            </h1>
+            <p className="mt-1 text-xs text-[#5F665F] sm:text-sm">{t.shop.subtitle}</p>
+          </div>
 
-        {/* Top Bar: Mobile Filter Trigger, Active Filter Chips, and Sort Dropdown */}
-        <div className="my-6 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileFilterOpen(true)}
-              className="inline-flex h-10 items-center gap-2 border border-[#E7EAE7] bg-white px-4 text-xs font-medium uppercase tracking-[0.12em] text-[#111111] transition-colors hover:border-[#164A36] lg:hidden"
+              className="inline-flex h-9 items-center gap-2 rounded-full border border-[#E7EAE7] bg-white px-4 text-xs font-medium uppercase tracking-[0.12em] text-[#111111] transition-colors hover:border-[#164A36] lg:hidden"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               <span>{t.shop.filters}</span>
             </button>
 
-            <span className="text-xs text-[#5F665F]">
-              {t.shop.showingResults}:{' '}
-              <strong className="font-medium text-[#111111]">{displayedProducts.length}</strong>
-            </span>
+            <div className="flex items-center gap-2">
+              <label htmlFor="shop-sort-select" className="text-xs font-medium text-[#5F665F]">
+                {t.shop.sortBy}:
+              </label>
+              <select
+                id="shop-sort-select"
+                value={sort}
+                onChange={(e) => updateFilter('sort', e.target.value, true)}
+                className="h-9 rounded-lg border border-[#E7EAE7] bg-white px-3 text-xs font-medium text-[#111111] focus:border-[#164A36] focus:outline-none"
+              >
+                <option value="newest">{t.shop.sortNewest}</option>
+                <option value="featured">{t.shop.sortFeatured}</option>
+                <option value="price_asc">{t.shop.sortPriceAsc}</option>
+                <option value="price_desc">{t.shop.sortPriceDesc}</option>
+                <option value="name_asc">{t.shop.sortNameAsc}</option>
+              </select>
+            </div>
+          </div>
+        </div>
 
+        {/* Quick Category Jump Bar & Active Filter Pills */}
+        <div className="my-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => updateFilter('category', '', true)}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                !category
+                  ? 'border-[#164A36] bg-[#164A36] text-white'
+                  : 'border-[#E7EAE7] bg-white text-[#5F665F] hover:border-[#164A36] hover:text-[#111111]'
+              }`}
+            >
+              {t.shop.allCategories}
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => updateFilter('category', cat.slug, true)}
+                className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                  category === cat.slug
+                    ? 'border-[#164A36] bg-[#164A36] text-white'
+                    : 'border-[#E7EAE7] bg-white text-[#5F665F] hover:border-[#164A36] hover:text-[#111111]'
+                }`}
+              >
+                {cat.name}
+              </button>
+            ))}
+          </div>
+
+          <span className="text-xs text-[#5F665F]">
+            {t.shop.showingResults}:{' '}
+            <strong className="font-medium text-[#111111]">{displayedProducts.length}</strong>
+          </span>
+        </div>
+
+        {activeFilterChips.length > 0 && (
+          <div className="mb-6 flex flex-wrap items-center gap-2">
             {activeFilterChips.map((chip) => (
               <button
                 key={chip.key}
                 type="button"
                 onClick={() => updateFilter(chip.key, '')}
-                className="inline-flex items-center gap-1.5 border border-[#164A36]/25 bg-[#F1F6F3] px-2.5 py-1 text-xs font-medium text-[#164A36] transition-colors hover:border-[#164A36]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#164A36]/25 bg-[#F1F6F3] px-3 py-1 text-xs font-medium text-[#164A36] transition-colors hover:border-[#164A36]"
               >
                 <span>{chip.label}</span>
                 <X className="h-3 w-3" />
               </button>
             ))}
-
-            {activeFilterChips.length > 0 && (
-              <button
-                type="button"
-                onClick={clearAllFilters}
-                className="text-xs font-medium text-[#164A36] underline"
-              >
-                {t.shop.clearAll}
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label htmlFor="shop-sort-select" className="text-xs font-medium text-[#5F665F]">
-              {t.shop.sortBy}:
-            </label>
-            <select
-              id="shop-sort-select"
-              value={sort}
-              onChange={(e) => updateFilter('sort', e.target.value)}
-              className="h-10 border border-[#E7EAE7] bg-white px-3 text-xs font-medium text-[#111111] focus:border-[#164A36] focus:outline-none"
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="text-xs font-medium text-[#164A36] underline"
             >
-              <option value="newest">{t.shop.sortNewest}</option>
-              <option value="featured">{t.shop.sortFeatured}</option>
-              <option value="price_asc">{t.shop.sortPriceAsc}</option>
-              <option value="price_desc">{t.shop.sortPriceDesc}</option>
-              <option value="name_asc">{t.shop.sortNameAsc}</option>
-            </select>
+              {t.shop.clearAll}
+            </button>
           </div>
-        </div>
+        )}
 
-        {/* Main Two-Column Catalog Layout */}
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          {/* Desktop Sidebar Filters */}
+        {/* Main Two-Column Catalog Layout with Sticky Fixed Sidebar */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Desktop Sticky Sidebar Filters (stretched aside track + sticky inner rail) */}
           <aside aria-label="Catalog Filters" className="hidden lg:col-span-3 lg:block">
-            <div className="sticky top-28 border border-[#E7EAE7] bg-[#FAFBFA] p-5">
-              {renderFilterControls()}
+            <div className="overscroll-contain rounded-xl border border-[#E7EAE7] bg-white p-4 shadow-[0_6px_20px_-14px_rgba(17,17,17,0.12)] lg:sticky lg:top-[76px] lg:max-h-[calc(100vh-92px)] lg:overflow-y-auto">
+              <div className="mb-3 flex items-center justify-between border-b border-[#E7EAE7] pb-2.5">
+                <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
+                  {t.shop.filters}
+                </span>
+                <button
+                  type="button"
+                  onClick={scrollToItems}
+                  className="text-[11px] font-medium text-[#164A36] hover:underline"
+                >
+                  Jump to items
+                </button>
+              </div>
+              {renderFilterControls(false)}
             </div>
           </aside>
 
           {/* Product Grid Area */}
-          <div className="lg:col-span-9">
+          <div
+            id="shop-items"
+            ref={itemsSectionRef}
+            className="scroll-mt-20 lg:col-span-9 lg:min-h-[680px]"
+          >
             {isLoading ? (
               <ProductGridSkeleton count={8} />
             ) : isError ? (
@@ -385,7 +511,7 @@ export function ShopPage() {
                   <button
                     type="button"
                     onClick={clearAllFilters}
-                    className="bg-[#164A36] px-6 py-2.5 text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D]"
+                    className="rounded-full bg-[#164A36] px-6 py-2.5 text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D]"
                   >
                     {t.shop.clearAll}
                   </button>
@@ -401,6 +527,7 @@ export function ShopPage() {
                     const next = new URLSearchParams(searchParams);
                     next.set('page', String(nextPage));
                     setSearchParams(next);
+                    requestAnimationFrame(scrollToItems);
                   }}
                 />
               </>
@@ -416,7 +543,7 @@ export function ShopPage() {
         title={t.shop.filters}
         side="left"
       >
-        {renderFilterControls()}
+        {renderFilterControls(true)}
       </Drawer>
     </div>
   );

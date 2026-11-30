@@ -236,9 +236,31 @@ export interface OrderPaymentRecord {
   status: string;
   provider_reference: string | null;
   has_proof_uploaded: boolean;
-  payment_instructions: Record<string, string | number | null> | null;
+  payment_instructions: Record<string, unknown> | null;
   paid_at: string | null;
   verified_at: string | null;
+}
+
+export interface PayWayCheckoutInstructions {
+  provider: string;
+  checkout_mode?: 'hosted_plugin';
+  purchase_url: string;
+  tran_id: string;
+  form_fields: Record<string, string>;
+  instructions?: string;
+}
+
+export type PayWayVerificationState = 'approved' | 'pending' | 'cancelled' | 'declined' | 'error';
+
+export interface PayWayVerificationResult {
+  order_number: string;
+  tran_id: string;
+  state: PayWayVerificationState;
+  payment_status: string;
+  apv: string | null;
+  amount: string;
+  currency: string;
+  message: string;
 }
 
 export interface OrderShipmentRecord {

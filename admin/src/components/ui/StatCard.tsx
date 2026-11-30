@@ -6,6 +6,7 @@ interface StatCardProps {
   subValue?: string;
   icon?: ReactNode;
   tone?: 'default' | 'warning' | 'danger' | 'success';
+  onClick?: () => void;
 }
 
 export function StatCard({
@@ -14,28 +15,41 @@ export function StatCard({
   subValue,
   icon,
   tone = 'default',
+  onClick,
 }: StatCardProps) {
-  const toneBorder =
+  const toneAccent =
     tone === 'danger'
-      ? 'border-l-4 border-l-red-700'
+      ? 'border-t-2 border-t-red-700'
       : tone === 'warning'
-      ? 'border-l-4 border-l-amber-600'
+      ? 'border-t-2 border-t-amber-600'
       : tone === 'success'
-      ? 'border-l-4 border-l-[#164A36]'
+      ? 'border-t-2 border-t-[#164A36]'
       : '';
 
+  const interactiveClass = onClick
+    ? 'cursor-pointer transition-colors hover:border-[#164A36]/50 hover:bg-[#F4F7F5]/40'
+    : '';
+
   return (
-    <div className={`border border-[#E5E8E3] bg-white p-5 ${toneBorder}`}>
+    <div
+      data-kpi-card
+      onClick={onClick}
+      className={`border border-[#E5E9E5] bg-white p-4 sm:p-5 ${toneAccent} ${interactiveClass}`}
+    >
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#666E67]">
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-medium uppercase tracking-[0.08em] text-[#606760]">
             {label}
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-[#171A17]">{value}</p>
-          {subValue && <p className="mt-1 text-xs text-[#929892]">{subValue}</p>}
+          <p className="tabular-nums mt-2 text-xl font-semibold tracking-tight text-[#111111] sm:text-2xl">
+            {value}
+          </p>
+          {subValue && (
+            <p className="mt-1 truncate text-[11px] text-[#858B85]">{subValue}</p>
+          )}
         </div>
         {icon && (
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center bg-[#F0F2EE] text-[#164A36]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#E5E9E5] bg-[#F1F6F3] text-[#164A36]">
             {icon}
           </div>
         )}

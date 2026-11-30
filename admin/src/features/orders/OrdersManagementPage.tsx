@@ -1,25 +1,26 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, Printer, AlertTriangle } from 'lucide-react';
+import { Eye, Printer, AlertTriangle, Truck, CreditCard } from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
+import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Drawer } from '../../components/ui/Overlays';
+import { DataTable, type DataColumn } from '../../components/tables/DataTable';
 import {
   FormField,
   SelectInput,
   TextareaInput,
   TextInput,
 } from '../../components/forms/FormControls';
-import { Pagination } from '../../components/tables/Pagination';
-import { EmptyState, ErrorState, TableSkeleton } from '../../components/feedback/FeedbackComponents';
+import { TableSkeleton } from '../../components/feedback/FeedbackComponents';
 import { ALLOWED_ORDER_TRANSITIONS, orderApi } from '../../services/order-api';
 import { extractApiError } from '../../services/api-client';
 import { useAdminCurrency } from '../../hooks/useAdminCurrency';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useAdminToastStore } from '../../stores/admin-toast-store';
 import { formatPhnomPenhDateTime } from '../../utils/date';
-import type { OrderStatusType } from '../../types/admin';
+import type { AdminOrderRecord, OrderStatusType } from '../../types/admin';
 
 export function OrdersManagementPage() {
   const { formatMoney } = useAdminCurrency();
@@ -29,7 +30,7 @@ export function OrdersManagementPage() {
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
 
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
   const [orderStatusFilter, setOrderStatusFilter] = useState(
     () => searchParams.get('status') ?? ''
   );
@@ -102,15 +103,108 @@ export function OrdersManagementPage() {
     ? ALLOWED_ORDER_TRANSITIONS[orderDetail.order_status] ?? []
     : [];
 
+  const inspectOrder = (order: AdminOrderRecord) => {
+    setSelectedOrderId(order.id);
+    setNextStatus('');
+    setStatusComment('');
+    setCancellationReason('');
+  };
+
+  const columns: DataColumn<AdminOrderRecord>[] = [
+    {
+      key: 'order_number',
+      header: 'Order #',
+      render: (order) => (
+        <div className="flex items-center gap-2">
+          <span className="font-mono font-medium text-[#164A36]">{order.order_number}</span>
+          {order.is_guest && (
+            <span className="bg-[#F7F8F7] border border-[#E5E9E5] px-1.5 py-0.5 text-[10px] uppercase text-[#606760]">
+              Guest
+            </span>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'customer',
+      header: 'Customer',
+      render: (order) => (
+        <div>
+          <p className="font-medium text-[#111111]">{order.customer.name}</p>
+          <p className="text-[11px] text-[#606760]">
+            {order.customer.phone ?? order.customer.email ?? '—'}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'date',
+      header: 'Placed (ICT)',
+      render: (order) => (
+        <span className="text-[#606760]">{formatPhnomPenhDateTime(order.placed_at)}</span>
+      ),
+    },
+    {
+      key: 'items',
+      header: 'Items',
+      render: (order) => (
+        <span className="tabular-nums text-[#111111]">
+          {order.items?.length ?? 0} item(s)
+        </span>
+      ),
+    },
+    {
+      key: 'total',
+      header: 'Grand Total',
+      render: (order) => (
+        <span className="tabular-nums font-semibold text-[#111111]">
+          {formatMoney(order.financials.formatted ?? order.financials.grand_total)}
+        </span>
+      ),
+    },
+    {
+      key: 'payment',
+      header: 'Payment Status',
+      render: (order) => (
+        <div className="flex flex-col items-start gap-1">
+          <StatusBadge status={order.payment_status} />
+          <span className="text-[10px] uppercase tracking-wider text-[#858B85]">
+            {order.payment_method.replace('_', ' ')}
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: 'order_status',
+      header: 'Order Status',
+      render: (order) => <StatusBadge status={order.order_status} />,
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      render: (order) => (
+        <Button
+          size="sm"
+          variant="secondary"
+          leftIcon={<Eye className="h-3.5 w-3.5 text-[#164A36]" />}
+          onClick={() => inspectOrder(order)}
+        >
+          Inspect
+        </Button>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Customer Orders & Fulfillment"
-        subtitle="Review customer orders, inspect historical invoice snapshots, and execute validated status transitions."
+        title="Orders"
+        subtitle="Review customer orders, verify independent payment and order statuses, and inspect invoice snapshots."
       />
 
       {/* Filter Bar */}
-      <div className="grid grid-cols-1 gap-3 border border-[#E5E8E3] bg-white p-4 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 border border-[#E5E9E5] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
         <TextInput
           type="search"
           value={search}
@@ -173,187 +267,179 @@ export function OrdersManagementPage() {
         </SelectInput>
       </div>
 
-      {/* Orders Table */}
-      {isLoading ? (
-        <TableSkeleton rows={6} />
-      ) : isError ? (
-        <ErrorState message={extractApiError(error)} onRetry={() => refetch()} />
-      ) : orders.length === 0 ? (
-        <EmptyState
-          title="No matching orders found"
-          description="Try clearing your search or status filters."
-        />
-      ) : (
-        <div className="border border-[#E5E8E3] bg-white">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E5E8E3] bg-[#F0F2EE] text-[11px] font-semibold uppercase text-[#666E67]">
-                <tr>
-                  <th className="px-4 py-3">Order #</th>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Date (ICT)</th>
-                  <th className="px-4 py-3">Items</th>
-                  <th className="px-4 py-3">Grand Total</th>
-                  <th className="px-4 py-3">Payment</th>
-                  <th className="px-4 py-3">Order Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E5E8E3]">
-                {orders.map((order) => (
-                  <tr key={order.id} className="hover:bg-[#F7F8F6]">
-                    <td className="px-4 py-3 font-mono font-semibold text-[#164A36]">
-                      {order.order_number}
-                      {order.is_guest && (
-                        <span className="ml-1.5 bg-[#F0F2EE] px-1.5 py-0.5 font-sans text-[10px] uppercase text-[#666E67]">
-                          Guest
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-[#171A17]">{order.customer.name}</p>
-                      <p className="text-[11px] text-[#666E67]">
-                        {order.customer.phone ?? order.customer.email}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3 text-[#666E67]">
-                      {formatPhnomPenhDateTime(order.placed_at)}
-                    </td>
-                    <td className="px-4 py-3 font-medium text-[#171A17]">
-                      {order.items?.length ?? 0} item(s)
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-[#171A17]">
-                      {formatMoney(order.financials.formatted ?? order.financials.grand_total)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-col items-start gap-1">
-                        <StatusBadge status={order.payment_status} />
-                        <span className="text-[10px] uppercase text-[#666E67]">
-                          {order.payment_method.replace('_', ' ')}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={order.order_status} />
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedOrderId(order.id);
-                          setNextStatus('');
-                        }}
-                        className="inline-flex items-center gap-1.5 border border-[#E5E8E3] bg-white px-3 py-1.5 text-xs font-semibold text-[#171A17] hover:border-[#164A36]"
-                      >
-                        <Eye className="h-3.5 w-3.5 text-[#164A36]" />
-                        <span>Inspect</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <DataTable
+        data={orders}
+        columns={columns}
+        keyExtractor={(o) => o.id}
+        isLoading={isLoading}
+        isError={isError}
+        errorMessage={extractApiError(error)}
+        onRetry={() => refetch()}
+        emptyTitle="No matching orders found"
+        emptyDescription="Try clearing your search or status filters."
+        pagination={{
+          currentPage: data?.meta?.current_page ?? 1,
+          lastPage: data?.meta?.last_page ?? 1,
+          total: data?.meta?.total,
+          onPageChange: setPage,
+        }}
+        mobileCardRender={(order) => (
+          <div className="space-y-3 text-xs">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="font-mono font-medium text-[#164A36]">{order.order_number}</p>
+                <p className="mt-0.5 font-medium text-[#111111]">{order.customer.name}</p>
+                <p className="text-[11px] text-[#606760]">
+                  {formatPhnomPenhDateTime(order.placed_at)}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<Eye className="h-3.5 w-3.5 text-[#164A36]" />}
+                onClick={() => inspectOrder(order)}
+              >
+                Inspect
+              </Button>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E9E5] pt-2.5">
+              <span className="tabular-nums font-semibold text-[#111111]">
+                {formatMoney(order.financials.formatted ?? order.financials.grand_total)}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <StatusBadge status={order.payment_status} label={`Pay: ${order.payment_status}`} />
+                <StatusBadge status={order.order_status} />
+              </div>
+            </div>
           </div>
-
-          <Pagination
-            currentPage={data?.meta?.current_page ?? 1}
-            lastPage={data?.meta?.last_page ?? 1}
-            total={data?.meta?.total}
-            onPageChange={setPage}
-          />
-        </div>
-      )}
+        )}
+      />
 
       {/* Order Detail & Status Transition Drawer */}
       <Drawer
         isOpen={selectedOrderId !== null}
         onClose={() => setSelectedOrderId(null)}
         title={orderDetail ? `Order ${orderDetail.order_number}` : 'Order Inspection'}
+        subtitle="Customer, shipping, payment, delivery, and status audit snapshot"
         widthClass="max-w-2xl"
       >
         {detailLoading || !orderDetail ? (
           <TableSkeleton rows={5} />
         ) : (
           <div className="space-y-6 text-xs">
-            {/* Top Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E8E3] pb-4">
-              <div className="flex items-center gap-2">
-                <StatusBadge status={orderDetail.order_status} />
+            {/* Independent Order & Payment Status Badges */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E9E5] pb-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge
+                  status={orderDetail.order_status}
+                  label={`Order: ${orderDetail.order_status}`}
+                />
                 <StatusBadge
                   status={orderDetail.payment_status}
                   label={`Payment: ${orderDetail.payment_status}`}
                 />
               </div>
-              <button
-                type="button"
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<Printer className="h-3.5 w-3.5" />}
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 border border-[#E5E8E3] bg-white px-3 py-1.5 font-semibold text-[#171A17] hover:border-[#164A36]"
               >
-                <Printer className="h-3.5 w-3.5" />
-                <span>Print Invoice</span>
-              </button>
+                Print Invoice
+              </Button>
             </div>
 
             {/* Customer & Shipping Snapshot */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="border border-[#E5E8E3] bg-[#F7F8F6] p-4">
-                <h3 className="font-semibold uppercase tracking-wider text-[#171A17]">
-                  Customer Snapshot
+              <div className="border border-[#E5E9E5] bg-[#F7F8F7] p-4">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#606760]">
+                  Customer Information
                 </h3>
-                <p className="mt-2 font-semibold text-[#171A17]">
-                  {orderDetail.customer.name}
-                </p>
-                <p className="mt-0.5 text-[#666E67]">
+                <p className="mt-2 font-medium text-[#111111]">{orderDetail.customer.name}</p>
+                <p className="mt-0.5 text-[#606760]">
                   Phone: {orderDetail.customer.phone ?? '—'}
                 </p>
-                <p className="mt-0.5 text-[#666E67]">
+                <p className="mt-0.5 text-[#606760]">
                   Email: {orderDetail.customer.email ?? '—'}
                 </p>
               </div>
 
-              <div className="border border-[#E5E8E3] bg-[#F7F8F6] p-4">
-                <h3 className="font-semibold uppercase tracking-wider text-[#171A17]">
-                  Delivery Address Snapshot
+              <div className="border border-[#E5E9E5] bg-[#F7F8F7] p-4">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#606760]">
+                  Shipping Destination
                 </h3>
-                <p className="mt-2 font-semibold text-[#171A17]">
+                <p className="mt-2 font-medium text-[#111111]">
                   {orderDetail.shipping_address.recipient_name} (
                   {orderDetail.shipping_address.recipient_phone})
                 </p>
-                <p className="mt-0.5 text-[#666E67]">
+                <p className="mt-0.5 text-[#606760]">
                   {orderDetail.shipping_address.address_line_1},{' '}
-                  {orderDetail.shipping_address.commune}{' '}
-                  {orderDetail.shipping_address.district},{' '}
+                  {orderDetail.shipping_address.commune} {orderDetail.shipping_address.district},{' '}
                   {orderDetail.shipping_address.city_province}
                 </p>
                 {orderDetail.shipping_address.delivery_notes && (
-                  <p className="mt-1 italic text-[#666E67]">
+                  <p className="mt-1 italic text-[#606760]">
                     Note: {orderDetail.shipping_address.delivery_notes}
                   </p>
                 )}
               </div>
             </div>
 
+            {/* Payment & Delivery Details */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="border border-[#E5E9E5] bg-white p-4">
+                <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#606760]">
+                  <CreditCard className="h-3.5 w-3.5 text-[#164A36]" />
+                  <span>Payment Details</span>
+                </h3>
+                <p className="mt-2 font-medium uppercase text-[#111111]">
+                  {orderDetail.payment_method.replace('_', ' ')}
+                </p>
+                {orderDetail.payments?.[0] && (
+                  <p className="mt-0.5 font-mono text-[11px] text-[#606760]">
+                    Ref: {orderDetail.payments[0].provider_reference ?? 'Pending reference'}
+                  </p>
+                )}
+              </div>
+
+              <div className="border border-[#E5E9E5] bg-white p-4">
+                <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#606760]">
+                  <Truck className="h-3.5 w-3.5 text-[#164A36]" />
+                  <span>Delivery Details</span>
+                </h3>
+                {orderDetail.shipments && orderDetail.shipments.length > 0 ? (
+                  <>
+                    <p className="mt-2 font-medium text-[#111111]">
+                      {orderDetail.shipments[0].provider?.name ?? 'Courier Assigned'}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[11px] text-[#606760]">
+                      Tracking: {orderDetail.shipments[0].tracking_number ?? 'Pending waybill'}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-[#606760]">No courier shipment dispatched yet.</p>
+                )}
+              </div>
+            </div>
+
             {/* Order Items Snapshot */}
             <div>
-              <h3 className="mb-2 font-semibold uppercase tracking-wider text-[#171A17]">
-                Purchased Items (Historical Price Snapshot)
+              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#606760]">
+                Product List (Historical Invoice Snapshot)
               </h3>
-              <div className="divide-y divide-[#E5E8E3] border border-[#E5E8E3]">
+              <div className="divide-y divide-[#E5E9E5] border border-[#E5E9E5]">
                 {orderDetail.items.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between p-3.5"
-                  >
+                  <div key={item.id} className="flex items-center justify-between p-3.5">
                     <div>
-                      <p className="font-semibold text-[#171A17]">{item.product_name}</p>
-                      <p className="text-[#666E67]">
+                      <p className="font-medium text-[#111111]">{item.product_name}</p>
+                      <p className="text-[#606760]">
                         {item.variant_name} • SKU: <span className="font-mono">{item.sku}</span>
                       </p>
-                      <p className="text-[#666E67]">
+                      <p className="tabular-nums text-[#606760]">
                         ${item.unit_price} × {item.quantity}
                       </p>
                     </div>
-                    <span className="font-semibold text-[#171A17]">
+                    <span className="tabular-nums font-semibold text-[#111111]">
                       {formatMoney(item.line_total)}
                     </span>
                   </div>
@@ -362,28 +448,30 @@ export function OrdersManagementPage() {
             </div>
 
             {/* Financial Totals */}
-            <div className="border border-[#E5E8E3] bg-[#F7F8F6] p-4">
-              <h3 className="font-semibold uppercase tracking-wider text-[#171A17]">
-                Order Financials (Exchange Rate: {orderDetail.financials.exchange_rate})
+            <div className="border border-[#E5E9E5] bg-[#F7F8F7] p-4">
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#606760]">
+                Order Totals (Exchange Rate: {orderDetail.financials.exchange_rate})
               </h3>
-              <dl className="mt-2 space-y-1.5">
+              <dl className="mt-2.5 space-y-1.5">
                 <div className="flex justify-between">
-                  <dt className="text-[#666E67]">Subtotal</dt>
-                  <dd>${orderDetail.financials.subtotal}</dd>
+                  <dt className="text-[#606760]">Subtotal</dt>
+                  <dd className="tabular-nums">${orderDetail.financials.subtotal}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-[#666E67]">
+                  <dt className="text-[#606760]">
                     Discount {orderDetail.coupon_code ? `(${orderDetail.coupon_code})` : ''}
                   </dt>
-                  <dd className="text-[#164A36]">-${orderDetail.financials.discount_total}</dd>
+                  <dd className="tabular-nums text-[#164A36]">
+                    -${orderDetail.financials.discount_total}
+                  </dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-[#666E67]">Shipping Fee</dt>
-                  <dd>${orderDetail.financials.shipping_fee}</dd>
+                  <dt className="text-[#606760]">Shipping Fee</dt>
+                  <dd className="tabular-nums">${orderDetail.financials.shipping_fee}</dd>
                 </div>
-                <div className="flex justify-between border-t border-[#E5E8E3] pt-2 text-sm font-bold text-[#171A17]">
+                <div className="flex justify-between border-t border-[#E5E9E5] pt-2 text-sm font-semibold text-[#111111]">
                   <dt>Grand Total</dt>
-                  <dd>
+                  <dd className="tabular-nums">
                     {orderDetail.financials.formatted.formatted_usd} /{' '}
                     {orderDetail.financials.formatted.formatted_khr}
                   </dd>
@@ -393,12 +481,12 @@ export function OrdersManagementPage() {
 
             {/* Allowed Order Status Transition Control */}
             {canManageOrders && allowedNextStatuses.length > 0 && (
-              <div className="border border-[#164A36]/30 bg-white p-4">
-                <h3 className="font-semibold uppercase tracking-wider text-[#164A36]">
+              <div className="border border-[#164A36]/25 bg-white p-4">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#164A36]">
                   Transition Order Status
                 </h3>
-                <p className="mt-1 text-[11px] text-[#666E67]">
-                  Note: Payment status is managed independently in the Payments module. Online-paid orders require verified payment before packing or shipping.
+                <p className="mt-1 text-[11px] text-[#606760]">
+                  Payment status is managed independently in the Payments module. Online-paid orders require verified payment before packing or shipping.
                 </p>
 
                 <div className="mt-3 space-y-3">
@@ -421,10 +509,10 @@ export function OrdersManagementPage() {
 
                   {nextStatus === 'cancelled' && (
                     <div className="space-y-2 border border-red-200 bg-red-50 p-3">
-                      <p className="flex items-center gap-1.5 font-semibold text-red-800">
-                        <AlertTriangle className="h-4 w-4" />
+                      <p className="flex items-center gap-1.5 font-medium text-red-800">
+                        <AlertTriangle className="h-4 w-4 shrink-0" />
                         <span>
-                          Cancelling this order will release all FEFO batch reservations back to available stock.
+                          Cancelling this order releases FEFO batch reservations back to available stock.
                         </span>
                       </p>
                       <FormField
@@ -452,20 +540,16 @@ export function OrdersManagementPage() {
                     />
                   </FormField>
 
-                  <button
-                    type="button"
+                  <Button
+                    variant={nextStatus === 'cancelled' ? 'danger' : 'primary'}
                     disabled={!nextStatus || transitionMutation.isPending}
                     onClick={() => transitionMutation.mutate()}
-                    className={`h-10 w-full text-xs font-semibold uppercase tracking-wider text-white disabled:opacity-50 ${
-                      nextStatus === 'cancelled'
-                        ? 'bg-red-700 hover:bg-red-800'
-                        : 'bg-[#164A36] hover:bg-[#103D2D]'
-                    }`}
+                    className="w-full"
                   >
                     {transitionMutation.isPending
                       ? 'Updating Order...'
                       : `Confirm Transition to ${nextStatus.toUpperCase() || '...'}`}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -473,22 +557,22 @@ export function OrdersManagementPage() {
             {/* Order Status Timeline */}
             {orderDetail.status_histories && orderDetail.status_histories.length > 0 && (
               <div>
-                <h3 className="mb-2 font-semibold uppercase tracking-wider text-[#171A17]">
+                <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#606760]">
                   Order Status Audit Timeline
                 </h3>
                 <ol className="space-y-2.5 border-l-2 border-[#164A36] pl-4">
                   {orderDetail.status_histories.map((h) => (
                     <li key={h.id}>
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold uppercase text-[#171A17]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium uppercase text-[#111111]">
                           {h.from_status ? `${h.from_status} → ` : ''}
                           {h.to_status}
                         </span>
-                        <span className="text-[11px] text-[#929892]">
+                        <span className="text-[11px] text-[#858B85]">
                           {formatPhnomPenhDateTime(h.created_at)}
                         </span>
                       </div>
-                      {h.comment && <p className="text-[#666E67]">{h.comment}</p>}
+                      {h.comment && <p className="text-[#606760]">{h.comment}</p>}
                     </li>
                   ))}
                 </ol>

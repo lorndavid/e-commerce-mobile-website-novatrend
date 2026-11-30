@@ -59,11 +59,6 @@ export const en = {
     editorial1Desc: 'Lightweight humectants draw moisture into the stratum corneum without heavy occlusive grease.',
     editorial2Title: 'Daily Broad-Spectrum SPF50+ in Southeast Asia',
     editorial2Desc: 'How modern UV filters shield against hyperpigmentation with an invisible, weightless finish.',
-    newsletterTitle: 'Join the NovaTrend Private List',
-    newsletterSubtitle: 'Receive updates on fresh batch arrivals, skincare guides, and seasonal offers.',
-    newsletterPlaceholder: 'Enter your email address',
-    newsletterCta: 'Subscribe',
-    newsletterSuccess: 'Thank you for subscribing to NovaTrend updates.',
   },
   product: {
     inStock: 'In Stock',
@@ -165,7 +160,7 @@ export const en = {
     paymentBank: 'Manual Bank Transfer',
     paymentBankDesc: 'Transfer to NovaTrend bank account and upload your payment slip.',
     paymentCod: 'Cash on Delivery (COD)',
-    paymentCodDesc: 'Pay in USD or KHR upon delivery arrival.',
+    paymentCodDesc: 'Pay in USD upon delivery arrival.',
   },
   footer: {
     Tagline:

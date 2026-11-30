@@ -25,7 +25,7 @@ export function BrandDetailPage() {
 
   if (isLoading) {
     return (
-      <Container className="py-12">
+      <Container className="py-8">
         <ProductGridSkeleton count={4} />
       </Container>
     );
@@ -33,7 +33,7 @@ export function BrandDetailPage() {
 
   if (isError || !data) {
     return (
-      <Container className="py-12">
+      <Container className="py-8">
         <ErrorState message={extractApiErrorMessage(error)} onRetry={() => refetch()} />
       </Container>
     );
@@ -43,25 +43,25 @@ export function BrandDetailPage() {
   const cleanName = brand.name.replace(' (Dev Sample)', '');
 
   return (
-    <div className="py-8 sm:py-12">
+    <div className="py-5 sm:py-8">
       <PageMeta title={cleanName} description={brand.description ?? `Shop ${cleanName} in Cambodia`} />
 
       <Container>
         <Breadcrumbs items={[{ label: 'Brands', href: '/brands' }, { label: cleanName }]} />
 
         {/* Brand Cover Header */}
-        <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-8 sm:p-10">
-          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+        <div className="rounded-xl border border-[#E7EAE7] bg-[#FAFBFA] p-5 sm:p-6">
+          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
-              <span className="inline-flex items-center gap-1.5 bg-[#F1F6F3] px-3 py-1 text-[11px] font-medium uppercase tracking-[0.12em] text-[#164A36]">
-                <Globe className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1.5 bg-[#F1F6F3] px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-[#164A36]">
+                <Globe className="h-3 w-3" />
                 <span>Origin: {brand.country}</span>
               </span>
-              <h1 className="mt-3 text-3xl font-medium tracking-[-0.02em] text-[#111111] sm:text-4xl">
+              <h1 className="mt-2 text-xl font-medium tracking-[-0.02em] text-[#111111] sm:text-2xl">
                 {cleanName}
               </h1>
               {brand.description && (
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5F665F]">
+                <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#5F665F] sm:text-sm">
                   {brand.description}
                 </p>
               )}

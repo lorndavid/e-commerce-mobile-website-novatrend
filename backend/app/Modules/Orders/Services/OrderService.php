@@ -74,7 +74,25 @@ class OrderService
 
             if (! empty($validated['items'])) {
                 foreach ($validated['items'] as $row) {
-                    $vid = (int) $row['product_variant_id'];
+                    $vid = isset($row['product_variant_id']) ? (int) $row['product_variant_id'] : 0;
+                    $pid = isset($row['product_id']) ? (int) $row['product_id'] : 0;
+
+                    if ($vid > 0 && $pid > 0) {
+                        $belongs = ProductVariant::where('id', $vid)->where('product_id', $pid)->exists();
+                        if (! $belongs) {
+                            throw new DomainException("Variant #{$vid} does not belong to product #{$pid}.");
+                        }
+                    } elseif ($vid <= 0 && $pid > 0) {
+                        $resolvedVariant = ProductVariant::where('product_id', $pid)
+                            ->where('is_active', true)
+                            ->orderBy('id')
+                            ->first();
+                        if (! $resolvedVariant) {
+                            throw new DomainException("Product #{$pid} has no purchasable variant.");
+                        }
+                        $vid = $resolvedVariant->id;
+                    }
+
                     $rawItems[$vid] = ($rawItems[$vid] ?? 0) + (int) $row['quantity'];
                 }
             } else {

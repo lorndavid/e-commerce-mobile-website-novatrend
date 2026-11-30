@@ -14,6 +14,7 @@ use App\Modules\Inventory\Controllers\AdminInventoryController;
 use App\Modules\Orders\Controllers\AdminOrderController;
 use App\Modules\Orders\Controllers\OrderController;
 use App\Modules\Payments\Controllers\AdminPaymentController;
+use App\Modules\Payments\Controllers\PayWayController;
 use App\Modules\Payments\Controllers\WebhookController;
 use App\Modules\Promotions\Controllers\AdminCouponController;
 use App\Modules\Reports\Controllers\AdminReportController;
@@ -70,6 +71,8 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
 
     // Checkout & Guest/Customer Order Lookup & Tracking
     Route::post('/checkout', [OrderController::class, 'checkout'])->middleware('throttle:checkout');
+    Route::post('/payments/aba-payway/prepare', [PayWayController::class, 'prepare'])->middleware('throttle:checkout');
+    Route::post('/payments/aba-payway/verify', [PayWayController::class, 'verify'])->middleware('throttle:checkout');
     Route::get('/orders/{orderNumber}', [OrderController::class, 'show']);
     Route::get('/orders/{orderNumber}/tracking', [OrderController::class, 'tracking']);
     Route::post('/orders/{orderNumber}/payment-proof', [AdminPaymentController::class, 'uploadProof']);

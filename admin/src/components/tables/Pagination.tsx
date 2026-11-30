@@ -16,10 +16,10 @@ export function Pagination({
   if (lastPage <= 1) return null;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E5E8E3] bg-white px-4 py-3 text-xs">
-      <div className="text-[#666E67]">
-        Page <strong className="text-[#171A17]">{currentPage}</strong> of{' '}
-        <strong className="text-[#171A17]">{lastPage}</strong>
+    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E5E9E5] bg-white px-4 py-3 text-xs">
+      <div className="tabular-nums text-[#606760]">
+        Page <strong className="font-medium text-[#111111]">{currentPage}</strong> of{' '}
+        <strong className="font-medium text-[#111111]">{lastPage}</strong>
         {typeof total === 'number' && ` (${total} total records)`}
       </div>
 
@@ -29,7 +29,7 @@ export function Pagination({
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage <= 1}
           aria-label="Previous page"
-          className="inline-flex h-8 w-8 items-center justify-center border border-[#E5E8E3] bg-white text-[#171A17] hover:border-[#164A36] disabled:opacity-40"
+          className="inline-flex h-8 w-8 items-center justify-center border border-[#E5E9E5] bg-white text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F4F7F5] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -38,7 +38,7 @@ export function Pagination({
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage >= lastPage}
           aria-label="Next page"
-          className="inline-flex h-8 w-8 items-center justify-center border border-[#E5E8E3] bg-white text-[#171A17] hover:border-[#164A36] disabled:opacity-40"
+          className="inline-flex h-8 w-8 items-center justify-center border border-[#E5E9E5] bg-white text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F4F7F5] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ChevronRight className="h-4 w-4" />
         </button>

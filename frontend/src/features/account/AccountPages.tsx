@@ -31,34 +31,34 @@ export function AccountOverviewPage() {
   const recentOrders = ordersData?.orders?.slice(0, 3) ?? [];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageMeta title="My Account" />
 
-      <div className="border border-[#E7EAE7] bg-white p-6">
-        <h1 className="text-xl font-medium text-[#111111]">
+      <div className="border border-[#E7EAE7] bg-white p-5">
+        <h1 className="text-lg font-medium text-[#111111]">
           Welcome, {user?.name}
         </h1>
         <p className="mt-1 text-xs text-[#5F665F]">
           Manage your delivery addresses, track your orders, and customize your shopping preferences.
         </p>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-4">
-            <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5F665F]">
+        <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+          <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-3.5">
+            <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#5F665F]">
               Total Orders
             </span>
-            <p className="mt-1 text-2xl font-medium text-[#111111]">
+            <p className="mt-1 text-xl font-medium text-[#111111]">
               {ordersData?.meta?.total ?? recentOrders.length}
             </p>
           </div>
-          <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-4">
-            <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5F665F]">
+          <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-3.5">
+            <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#5F665F]">
               Saved Addresses
             </span>
-            <p className="mt-1 text-2xl font-medium text-[#111111]">{addresses.length}</p>
+            <p className="mt-1 text-xl font-medium text-[#111111]">{addresses.length}</p>
           </div>
-          <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-4">
-            <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5F665F]">
+          <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-3.5">
+            <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#5F665F]">
               Account Status
             </span>
             <p className="mt-1 text-sm font-medium uppercase text-[#164A36]">
@@ -69,7 +69,7 @@ export function AccountOverviewPage() {
       </div>
 
       {/* Recent Orders */}
-      <div className="border border-[#E7EAE7] bg-white p-6">
+      <div className="border border-[#E7EAE7] bg-white p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-medium uppercase tracking-[0.12em] text-[#111111]">
             Recent Orders
@@ -123,9 +123,7 @@ export function AccountOverviewPage() {
 export function AccountProfilePage() {
   const user = useAuthStore((s) => s.user);
   const language = usePreferencesStore((s) => s.language);
-  const currency = usePreferencesStore((s) => s.currency);
   const setLanguage = usePreferencesStore((s) => s.setLanguage);
-  const setCurrency = usePreferencesStore((s) => s.setCurrency);
   const pushToast = useToastStore((s) => s.pushToast);
 
   return (
@@ -177,21 +175,10 @@ export function AccountProfilePage() {
           </div>
 
           <div>
-            <label htmlFor="pref-curr" className="block text-xs font-medium text-[#5F665F]">
-              Display Currency
-            </label>
-            <select
-              id="pref-curr"
-              value={currency}
-              onChange={(e) => {
-                setCurrency(e.target.value as 'USD' | 'KHR');
-                pushToast({ type: 'success', title: 'Currency preference updated' });
-              }}
-              className="mt-1.5 h-10 w-full border border-[#E7EAE7] bg-white px-3 text-sm text-[#111111] focus:border-[#164A36] focus:outline-none"
-            >
-              <option value="USD">US Dollar (USD $)</option>
-              <option value="KHR">Cambodian Riel (KHR ៛)</option>
-            </select>
+            <span className="block text-xs font-medium text-[#5F665F]">Store Currency</span>
+            <div className="mt-1.5 flex h-10 items-center border border-[#E7EAE7] bg-[#FAFBFA] px-3 text-sm font-medium text-[#111111]">
+              US Dollar (USD $)
+            </div>
           </div>
         </div>
       </div>
@@ -366,10 +353,7 @@ export function AccountOrderDetailPage() {
             </div>
             <div className="flex justify-between border-t border-[#E7EAE7] pt-2 text-sm font-medium text-[#111111]">
               <dt>Grand Total</dt>
-              <dd>
-                {order.financials.formatted.formatted_usd} (
-                {order.financials.formatted.formatted_khr})
-              </dd>
+              <dd>{order.financials.formatted.formatted_usd}</dd>
             </div>
           </dl>
         </div>

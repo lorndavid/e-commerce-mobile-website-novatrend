@@ -33,7 +33,7 @@ export function OrderTrackingPage() {
   };
 
   return (
-    <div className="bg-white py-8 sm:py-12">
+    <div className="bg-white py-5 sm:py-8">
       <PageMeta
         title="Track Your Order"
         description="Track your NovaTrend Cambodia beauty order and courier shipment timeline."
@@ -42,9 +42,9 @@ export function OrderTrackingPage() {
       <Container>
         <Breadcrumbs items={[{ label: 'Track Order' }]} />
 
-        <div className="mx-auto max-w-3xl">
-          <div className="border border-[#E7EAE7] bg-white p-6 sm:p-8">
-            <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111]">
+        <div className="mx-auto max-w-2xl">
+          <div className="border border-[#E7EAE7] bg-white p-5 sm:p-6">
+            <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111]">
               Track Your NovaTrend Order
             </h1>
             <p className="mt-1.5 text-xs leading-relaxed text-[#5F665F]">

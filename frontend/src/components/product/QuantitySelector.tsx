@@ -16,7 +16,7 @@ export function QuantitySelector({
   const safeMax = Math.max(1, maxQuantity);
 
   return (
-    <div className="inline-flex h-11 items-center border border-[#E7EAE7] bg-white">
+    <div className="inline-flex h-10 items-center overflow-hidden rounded-lg border border-[#E7EAE7] bg-white">
       <button
         type="button"
         disabled={disabled || quantity <= 1}

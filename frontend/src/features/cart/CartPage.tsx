@@ -12,6 +12,7 @@ import { extractApiErrorMessage } from '../../services/api-client';
 import { useCurrency } from '../../hooks/useCurrency';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useToastStore } from '../../stores/toast-store';
+import { cleanCatalogLabel } from '../../utils/visuals';
 
 export function CartPage() {
   const { t } = useTranslation();
@@ -70,13 +71,13 @@ export function CartPage() {
   };
 
   return (
-    <div className="bg-white py-8 sm:py-12">
+    <div className="bg-white py-5 sm:py-8">
       <PageMeta title={t.cart.title} />
 
       <Container>
         <Breadcrumbs items={[{ label: t.cart.title }]} />
 
-        <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111] sm:text-3xl">
+        <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111] sm:text-2xl">
           {t.cart.title}
         </h1>
 
@@ -101,31 +102,31 @@ export function CartPage() {
             />
           </div>
         ) : (
-          <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
+          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Cart Items List */}
-            <div className="divide-y divide-[#E7EAE7] border border-[#E7EAE7] bg-white lg:col-span-8">
+            <div className="divide-y divide-[#E7EAE7] overflow-hidden rounded-xl border border-[#E7EAE7] bg-white lg:col-span-8">
               {items.map((item) => {
                 const product = item.variant?.product;
                 return (
                   <div
                     key={item.id}
-                    className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
                   >
                     <div className="space-y-1">
                       {product?.brand_name && (
-                        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5F665F]">
-                          {product.brand_name.replace(' (Dev Sample)', '')}
+                        <p className="text-[10px] font-medium uppercase tracking-[0.1em] text-[#5F665F]">
+                          {cleanCatalogLabel(product.brand_name)}
                         </p>
                       )}
                       {product ? (
                         <Link
                           to={`/products/${product.slug}`}
-                          className="text-base font-medium text-[#111111] transition-colors hover:text-[#164A36]"
+                          className="text-sm font-medium text-[#111111] transition-colors hover:text-[#164A36]"
                         >
-                          {product.name}
+                          {cleanCatalogLabel(product.name)}
                         </Link>
                       ) : (
-                        <p className="text-base font-medium text-[#111111]">
+                        <p className="text-sm font-medium text-[#111111]">
                           Variant #{item.product_variant_id}
                         </p>
                       )}
@@ -174,7 +175,7 @@ export function CartPage() {
 
             {/* Cart Summary Panel */}
             <aside className="lg:col-span-4">
-              <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-6">
+              <div className="rounded-xl border border-[#E7EAE7] bg-[#FAFBFA] p-5">
                 <h2 className="text-sm font-medium uppercase tracking-[0.12em] text-[#111111]">
                   {t.cart.orderSummary}
                 </h2>

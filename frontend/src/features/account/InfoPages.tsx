@@ -8,18 +8,18 @@ import { useToastStore } from '../../stores/toast-store';
 
 export function AboutPage() {
   return (
-    <div className="bg-white py-10 sm:py-14">
+    <div className="bg-white py-6 sm:py-9">
       <PageMeta
         title="About NovaTrend Cambodia"
         description="NovaTrend is Cambodia's dedicated B2C beauty and skincare retailer with climate-controlled, FEFO batch-managed inventory."
       />
       <Container>
         <Breadcrumbs items={[{ label: 'About NovaTrend' }]} />
-        <div className="mx-auto max-w-3xl space-y-6 border border-[#E7EAE7] bg-white p-8 sm:p-12">
-          <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#164A36]">
+        <div className="mx-auto max-w-2xl space-y-5 border border-[#E7EAE7] bg-white p-6 sm:p-8">
+          <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#164A36]">
             OUR STANDARD IN CAMBODIA
           </span>
-          <h1 className="text-3xl font-medium tracking-[-0.02em] text-[#111111]">
+          <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111] sm:text-2xl">
             Authentic International Beauty, Managed with Clinical Integrity.
           </h1>
           <p className="text-sm leading-relaxed text-[#5F665F]">
@@ -82,13 +82,13 @@ export function ContactPage() {
   };
 
   return (
-    <div className="bg-white py-10 sm:py-14">
+    <div className="bg-white py-6 sm:py-9">
       <PageMeta title="Contact Customer Care" />
       <Container>
         <Breadcrumbs items={[{ label: 'Contact Us' }]} />
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="border border-[#E7EAE7] bg-[#F1F6F3] p-8 lg:col-span-5">
-            <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="border border-[#E7EAE7] bg-[#F1F6F3] p-6 lg:col-span-5">
+            <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111]">
               NovaTrend Beauty Concierge
             </h1>
             <p className="mt-2 text-xs leading-relaxed text-[#5F665F]">
@@ -185,7 +185,7 @@ export function PolicyPage({ type }: PolicyPageProps) {
     terms: {
       title: 'Terms of Service',
       paragraphs: [
-        'All prices are accounted in USD ($) with real-time KHR (៛) display conversion using NovaTrend’s official exchange rate.',
+        'All storefront product prices are listed and accounted in USD ($).',
         'Product availability and promotional coupons are validated authoritatively on the server at the moment of checkout.',
         'By placing an order on NovaTrend Cambodia, you confirm that your provided delivery phone number or email is reachable for courier coordination.',
       ],
@@ -195,12 +195,12 @@ export function PolicyPage({ type }: PolicyPageProps) {
   const policy = contentMap[type];
 
   return (
-    <div className="bg-white py-10 sm:py-14">
+    <div className="bg-white py-6 sm:py-9">
       <PageMeta title={policy.title} />
       <Container>
         <Breadcrumbs items={[{ label: policy.title }]} />
-        <div className="mx-auto max-w-3xl space-y-4 border border-[#E7EAE7] bg-white p-8 sm:p-12">
-          <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111] sm:text-3xl">
+        <div className="mx-auto max-w-2xl space-y-4 border border-[#E7EAE7] bg-white p-6 sm:p-8">
+          <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111] sm:text-2xl">
             {policy.title}
           </h1>
           {policy.paragraphs.map((p, idx) => (

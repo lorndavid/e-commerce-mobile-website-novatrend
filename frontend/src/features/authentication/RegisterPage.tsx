@@ -77,11 +77,11 @@ export function RegisterPage() {
   });
 
   return (
-    <div className="bg-[#FAFBFA] py-12 sm:py-20">
+    <div className="bg-[#FAFBFA] py-8 sm:py-12">
       <PageMeta title="Create Account" />
       <Container>
-        <div className="mx-auto max-w-md border border-[#E7EAE7] bg-white p-8">
-          <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111]">
+        <div className="mx-auto max-w-sm rounded-xl border border-[#E7EAE7] bg-white p-6 shadow-sm">
+          <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111]">
             Create Your Account
           </h1>
           <p className="mt-1.5 text-xs leading-relaxed text-[#5F665F]">

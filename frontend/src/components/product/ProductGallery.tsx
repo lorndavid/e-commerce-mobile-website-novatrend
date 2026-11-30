@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Product } from '../../types/api';
-import { resolveProductImage } from '../../utils/visuals';
+import { handleImageFallback, resolveProductImage } from '../../utils/visuals';
 
 interface ProductGalleryProps {
   product: Product;
@@ -18,28 +18,34 @@ export function ProductGallery({ product, selectedVariantId }: ProductGalleryPro
   const activeImage = allImages[activeIndex] ?? allImages[0];
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="aspect-[4/5] w-full overflow-hidden border border-[#E7EAE7] bg-[#FAFBFA]">
+    <div className="flex flex-col gap-2.5">
+      <div className="aspect-square max-h-[420px] w-full overflow-hidden rounded-xl border border-[#E7EAE7] bg-[#FAFBFA]">
         <img
           src={activeImage.url}
           alt={activeImage.alt}
+          onError={handleImageFallback}
           className="h-full w-full object-cover object-center"
         />
       </div>
 
       {allImages.length > 1 && (
-        <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-5">
+        <div className="grid grid-cols-5 gap-2">
           {allImages.map((img, idx) => (
             <button
               key={img.id}
               type="button"
               onClick={() => setActiveIndex(idx)}
               aria-label={`View image ${idx + 1}`}
-              className={`aspect-square overflow-hidden border bg-[#FAFBFA] transition-colors ${
+              className={`aspect-square overflow-hidden rounded-lg border bg-[#FAFBFA] transition-colors ${
                 idx === activeIndex ? 'border-[#164A36] ring-1 ring-[#164A36]' : 'border-[#E7EAE7]'
               }`}
             >
-              <img src={img.url} alt={img.alt} className="h-full w-full object-cover" />
+              <img
+                src={img.url}
+                alt={img.alt}
+                onError={handleImageFallback}
+                className="h-full w-full object-cover"
+              />
             </button>
           ))}
         </div>

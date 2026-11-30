@@ -31,7 +31,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   ({ className = '', ...props }, ref) => (
     <input
       ref={ref}
-      className={`h-11 w-full border border-[#E7EAE7] bg-white px-3.5 text-sm text-[#111111] placeholder:text-[#858B85] transition-colors focus:border-[#164A36] focus:outline-none disabled:bg-[#FAFBFA] ${className}`}
+      className={`h-10 w-full rounded-lg border border-[#E7EAE7] bg-white px-3.5 text-sm text-[#111111] placeholder:text-[#858B85] transition-colors focus:border-[#164A36] focus:outline-none disabled:bg-[#FAFBFA] ${className}`}
       {...props}
     />
   )
@@ -42,7 +42,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   ({ className = '', children, ...props }, ref) => (
     <select
       ref={ref}
-      className={`h-11 w-full border border-[#E7EAE7] bg-white px-3.5 text-sm text-[#111111] transition-colors focus:border-[#164A36] focus:outline-none ${className}`}
+      className={`h-10 w-full rounded-lg border border-[#E7EAE7] bg-white px-3.5 text-sm text-[#111111] transition-colors focus:border-[#164A36] focus:outline-none ${className}`}
       {...props}
     >
       {children}
@@ -55,7 +55,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
   ({ className = '', ...props }, ref) => (
     <textarea
       ref={ref}
-      className={`w-full border border-[#E7EAE7] bg-white p-3.5 text-sm text-[#111111] placeholder:text-[#858B85] transition-colors focus:border-[#164A36] focus:outline-none ${className}`}
+      className={`w-full rounded-lg border border-[#E7EAE7] bg-white p-3.5 text-sm text-[#111111] placeholder:text-[#858B85] transition-colors focus:border-[#164A36] focus:outline-none ${className}`}
       {...props}
     />
   )

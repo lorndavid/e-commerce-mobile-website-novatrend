@@ -1,18 +1,19 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Edit3, Trash2, ShieldAlert } from 'lucide-react';
+import { Plus, Edit3, Trash2, ShieldAlert, Package } from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
+import { Button } from '../../components/ui/Button';
+import { ActionMenu } from '../../components/ui/ActionMenu';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { Modal } from '../../components/ui/Overlays';
+import { ConfirmDialog, Modal } from '../../components/ui/Overlays';
+import { DataTable, type DataColumn } from '../../components/tables/DataTable';
 import {
   FormField,
   SelectInput,
   TextareaInput,
   TextInput,
 } from '../../components/forms/FormControls';
-import { Pagination } from '../../components/tables/Pagination';
-import { EmptyState, ErrorState, TableSkeleton } from '../../components/feedback/FeedbackComponents';
 import {
   productApi,
   type CreateOrUpdateProductPayload,
@@ -37,6 +38,8 @@ interface EditableVariantRow {
   is_active: boolean;
 }
 
+type ProductTab = 'basics' | 'formulation' | 'variants';
+
 export function ProductsManagementPage() {
   const { formatMoney } = useAdminCurrency();
   const { hasPermission } = usePermissions();
@@ -51,7 +54,9 @@ export function ProductsManagementPage() {
   const [page, setPage] = useState(1);
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<ProductTab>('basics');
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
 
   // Form states
   const [name, setName] = useState('');
@@ -115,6 +120,7 @@ export function ProductsManagementPage() {
 
   const openCreateModal = () => {
     setEditingProduct(null);
+    setActiveTab('basics');
     setName('');
     setSlug('');
     setBrandId(brands[0]?.id ?? 1);
@@ -149,6 +155,7 @@ export function ProductsManagementPage() {
 
   const openEditModal = (product: Product) => {
     setEditingProduct(product);
+    setActiveTab('basics');
     setName(product.name);
     setSlug(product.slug);
     setBrandId(product.brand?.id ?? brands[0]?.id ?? 1);
@@ -256,6 +263,7 @@ export function ProductsManagementPage() {
     mutationFn: (id: number) => productApi.deleteProduct(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-products'] });
+      setDeleteTarget(null);
       pushToast({ type: 'info', title: 'Product archived' });
     },
     onError: (err) => {
@@ -274,27 +282,156 @@ export function ProductsManagementPage() {
 
   const products = data?.products ?? [];
 
+  const getProductSummary = (product: Product) => {
+    const totalAvailable = (product.variants ?? []).reduce(
+      (acc, v) => acc + (v.available_quantity ?? 0),
+      0
+    );
+    const prices = (product.variants ?? []).map((v) => Number(v.effective_price));
+    const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
+    const maxPrice = prices.length > 0 ? Math.max(...prices) : 0;
+    const priceLabel =
+      minPrice === maxPrice
+        ? formatMoney(minPrice.toFixed(2))
+        : `${formatMoney(minPrice.toFixed(2))} – ${formatMoney(maxPrice.toFixed(2))}`;
+    const primaryImage =
+      product.images?.find((img) => img.is_primary)?.url ?? product.images?.[0]?.url;
+
+    return { totalAvailable, priceLabel, primaryImage };
+  };
+
+  const columns: DataColumn<Product>[] = [
+    {
+      key: 'product',
+      header: 'Product',
+      render: (product) => {
+        const { primaryImage } = getProductSummary(product);
+        return (
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden border border-[#E5E9E5] bg-[#F7F8F7]">
+              {primaryImage ? (
+                <img
+                  src={primaryImage}
+                  alt={product.name}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <Package className="h-4 w-4 text-[#858B85]" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="font-medium text-[#111111]">{product.name}</p>
+              <p className="text-[11px] text-[#606760]">
+                {product.country_of_origin}
+                {product.is_featured ? ' • Featured' : ''}
+              </p>
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'brand',
+      header: 'Brand',
+      render: (product) => product.brand?.name ?? '—',
+    },
+    {
+      key: 'category',
+      header: 'Category',
+      render: (product) => (
+        <span className="text-[#606760]">{product.category?.name ?? '—'}</span>
+      ),
+    },
+    {
+      key: 'variants',
+      header: 'Variants',
+      render: (product) => (
+        <div>
+          <span className="font-medium text-[#111111]">
+            {product.variants.length} variant(s)
+          </span>
+          <p className="max-w-[180px] truncate font-mono text-[11px] text-[#858B85]">
+            {product.variants.map((v) => v.variant_name).join(', ')}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'price',
+      header: 'Price',
+      render: (product) => {
+        const { priceLabel } = getProductSummary(product);
+        return <span className="tabular-nums font-medium text-[#111111]">{priceLabel}</span>;
+      },
+    },
+    {
+      key: 'stock',
+      header: 'Stock (FEFO)',
+      render: (product) => {
+        const { totalAvailable } = getProductSummary(product);
+        return (
+          <StatusBadge
+            status={
+              totalAvailable === 0
+                ? 'out_of_stock'
+                : totalAvailable <= 5
+                ? 'low_stock'
+                : 'in_stock'
+            }
+            label={`${totalAvailable} units`}
+          />
+        );
+      },
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (product) => <StatusBadge status={product.status} />,
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      render: (product) =>
+        canManage ? (
+          <ActionMenu
+            label={`Actions for ${product.name}`}
+            items={[
+              {
+                label: 'Edit Product',
+                icon: <Edit3 className="h-3.5 w-3.5 text-[#164A36]" />,
+                onClick: () => openEditModal(product),
+              },
+              {
+                label: 'Archive Product',
+                icon: <Trash2 className="h-3.5 w-3.5" />,
+                tone: 'danger',
+                onClick: () => setDeleteTarget(product),
+              },
+            ]}
+          />
+        ) : (
+          <span className="text-[11px] text-[#858B85]">Read-only</span>
+        ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Product & Variant Catalog"
-        subtitle="Manage international skincare & cosmetics products, beauty details, and size/shade variant pricing."
+        title="Products"
+        subtitle="Manage international skincare & cosmetics catalog, formulation metadata, and variant pricing."
         actions={
           canManage && (
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="inline-flex h-10 items-center gap-2 bg-[#164A36] px-4 text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#103D2D]"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Add Product</span>
-            </button>
+            <Button onClick={openCreateModal} leftIcon={<Plus className="h-4 w-4" />}>
+              Add Product
+            </Button>
           )
         }
       />
 
-      {/* Filter Bar */}
-      <div className="grid grid-cols-1 gap-3 border border-[#E5E8E3] bg-white p-4 sm:grid-cols-4">
+      {/* Toolbar Filters */}
+      <div className="grid grid-cols-1 gap-3 border border-[#E5E9E5] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
         <TextInput
           type="search"
           value={search}
@@ -350,466 +487,446 @@ export function ProductsManagementPage() {
         </SelectInput>
       </div>
 
-      {/* Products Data Table */}
-      {isLoading ? (
-        <TableSkeleton rows={6} />
-      ) : isError ? (
-        <ErrorState message={extractApiError(error)} onRetry={() => refetch()} />
-      ) : products.length === 0 ? (
-        <EmptyState
-          title="No products found"
-          description="Create a new product or clear active catalog filters."
-        />
-      ) : (
-        <div className="border border-[#E5E8E3] bg-white">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E5E8E3] bg-[#F0F2EE] text-[11px] font-semibold uppercase text-[#666E67]">
-                <tr>
-                  <th className="px-4 py-3">Product</th>
-                  <th className="px-4 py-3">Brand</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Variants</th>
-                  <th className="px-4 py-3">Price Range</th>
-                  <th className="px-4 py-3">Available Stock (FEFO)</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E5E8E3]">
-                {products.map((product) => {
-                  const totalAvailable = (product.variants ?? []).reduce(
-                    (acc, v) => acc + (v.available_quantity ?? 0),
-                    0
-                  );
-                  const prices = (product.variants ?? []).map((v) =>
-                    Number(v.effective_price)
-                  );
-                  const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
-                  const maxPrice = prices.length > 0 ? Math.max(...prices) : 0;
+      <DataTable
+        data={products}
+        columns={columns}
+        keyExtractor={(p) => p.id}
+        isLoading={isLoading}
+        isError={isError}
+        errorMessage={extractApiError(error)}
+        onRetry={() => refetch()}
+        emptyTitle="No products found"
+        emptyDescription="Create a new product or clear active catalog filters."
+        pagination={{
+          currentPage: data?.meta?.current_page ?? 1,
+          lastPage: data?.meta?.last_page ?? 1,
+          total: data?.meta?.total,
+          onPageChange: setPage,
+        }}
+        mobileCardRender={(product) => {
+          const { totalAvailable, priceLabel, primaryImage } = getProductSummary(product);
+          return (
+            <div className="space-y-3 text-xs">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden border border-[#E5E9E5] bg-[#F7F8F7]">
+                    {primaryImage ? (
+                      <img src={primaryImage} alt={product.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <Package className="h-4 w-4 text-[#858B85]" />
+                    )}
+                  </div>
+                  <div>
+                    <p className="font-medium text-[#111111]">{product.name}</p>
+                    <p className="text-[11px] text-[#606760]">
+                      {product.brand?.name ?? '—'} • {product.category?.name ?? '—'}
+                    </p>
+                  </div>
+                </div>
+                {canManage && (
+                  <ActionMenu
+                    items={[
+                      {
+                        label: 'Edit Product',
+                        icon: <Edit3 className="h-3.5 w-3.5 text-[#164A36]" />,
+                        onClick: () => openEditModal(product),
+                      },
+                      {
+                        label: 'Archive Product',
+                        icon: <Trash2 className="h-3.5 w-3.5" />,
+                        tone: 'danger',
+                        onClick: () => setDeleteTarget(product),
+                      },
+                    ]}
+                  />
+                )}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E9E5] pt-2.5">
+                <span className="tabular-nums font-medium text-[#111111]">{priceLabel}</span>
+                <div className="flex items-center gap-2">
+                  <StatusBadge
+                    status={totalAvailable === 0 ? 'out_of_stock' : totalAvailable <= 5 ? 'low_stock' : 'in_stock'}
+                    label={`${totalAvailable} units`}
+                  />
+                  <StatusBadge status={product.status} />
+                </div>
+              </div>
+            </div>
+          );
+        }}
+      />
 
-                  return (
-                    <tr key={product.id} className="hover:bg-[#F7F8F6]">
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-[#171A17]">{product.name}</p>
-                        <p className="text-[11px] text-[#666E67]">
-                          Origin: {product.country_of_origin}
-                          {product.is_featured ? ' • Featured' : ''}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3 text-[#171A17]">
-                        {product.brand?.name ?? '—'}
-                      </td>
-                      <td className="px-4 py-3 text-[#666E67]">
-                        {product.category?.name ?? '—'}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="font-medium text-[#171A17]">
-                          {product.variants.length} variant(s)
-                        </span>
-                        <p className="text-[11px] font-mono text-[#929892]">
-                          {product.variants.map((v) => v.variant_name).join(', ')}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3 font-semibold text-[#171A17]">
-                        {minPrice === maxPrice
-                          ? formatMoney(minPrice.toFixed(2))
-                          : `${formatMoney(minPrice.toFixed(2))} – ${formatMoney(
-                              maxPrice.toFixed(2)
-                            )}`}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`font-semibold ${
-                            totalAvailable > 5
-                              ? 'text-[#164A36]'
-                              : totalAvailable > 0
-                              ? 'text-amber-700'
-                              : 'text-red-700'
-                          }`}
-                        >
-                          {totalAvailable} units
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge status={product.status} />
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {canManage ? (
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => openEditModal(product)}
-                              aria-label={`Edit ${product.name}`}
-                              className="inline-flex h-8 w-8 items-center justify-center border border-[#E5E8E3] bg-white text-[#171A17] hover:border-[#164A36]"
-                            >
-                              <Edit3 className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => deleteMutation.mutate(product.id)}
-                              aria-label={`Archive ${product.name}`}
-                              className="inline-flex h-8 w-8 items-center justify-center border border-[#E5E8E3] bg-white text-red-700 hover:border-red-700"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-[11px] text-[#929892]">Read-only</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <Pagination
-            currentPage={data?.meta?.current_page ?? 1}
-            lastPage={data?.meta?.last_page ?? 1}
-            total={data?.meta?.total}
-            onPageChange={setPage}
-          />
-        </div>
-      )}
-
-      {/* Create / Edit Product Modal */}
+      {/* Organized Multi-Tab Product Form Modal */}
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingProduct ? `Edit Product: ${editingProduct.name}` : 'Create New Beauty Product'}
+        title={editingProduct ? `Edit Product: ${editingProduct.name}` : 'Create Beauty Product'}
+        subtitle="Manage catalog metadata, formulation specification, and variant pricing."
         maxWidthClass="max-w-4xl"
       >
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-5">
           {/* Inventory Governance Notice */}
-          <div className="flex items-start gap-2.5 border border-[#164A36]/25 bg-[#F0F2EE] p-3.5 text-xs">
+          <div className="flex items-start gap-2.5 border border-[#164A36]/20 bg-[#F1F6F3] p-3.5 text-xs">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#164A36]" />
-            <p className="text-[#171A17]">
-              <strong>Inventory Governance:</strong> Product & variant forms manage catalog metadata and pricing only. Stock quantities cannot be edited directly here—all inventory changes must be recorded through{' '}
-              <Link to="/admin/purchases" className="font-semibold text-[#164A36] underline">
+            <p className="text-[#111111]">
+              <strong>Inventory Governance:</strong> Stock quantities cannot be edited directly here—record stock through{' '}
+              <Link to="/admin/purchases" className="font-medium text-[#164A36] underline">
                 Purchase Receipts
               </Link>{' '}
               or{' '}
-              <Link to="/admin/inventory/batches" className="font-semibold text-[#164A36] underline">
-                Audited Batch Adjustments
+              <Link to="/admin/inventory/batches" className="font-medium text-[#164A36] underline">
+                Batch Adjustments
               </Link>
               .
             </p>
           </div>
 
-          {/* General Product Section */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="sm:col-span-2">
-              <FormField label="Product Name" htmlFor="prod-name" required>
-                <TextInput
-                  id="prod-name"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Advanced Snail 96 Mucin Power Essence"
+          {/* Section Tabs */}
+          <div className="flex border-b border-[#E5E9E5] text-xs font-medium">
+            {[
+              { id: 'basics', label: '1. General & Media' },
+              { id: 'formulation', label: '2. Formulation Details' },
+              { id: 'variants', label: `3. Variants & Pricing (${variants.length})` },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id as ProductTab)}
+                className={`border-b-2 px-4 py-2.5 transition-colors ${
+                  activeTab === tab.id
+                    ? 'border-[#164A36] text-[#164A36]'
+                    : 'border-transparent text-[#606760] hover:text-[#111111]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {activeTab === 'basics' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <FormField label="Product Name" htmlFor="prod-name" required>
+                    <TextInput
+                      id="prod-name"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Advanced Snail 96 Mucin Power Essence"
+                    />
+                  </FormField>
+                </div>
+                <FormField label="Status" htmlFor="prod-status" required>
+                  <SelectInput
+                    id="prod-status"
+                    value={status}
+                    onChange={(e) =>
+                      setStatus(e.target.value as 'active' | 'inactive' | 'draft')
+                    }
+                  >
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                    <option value="draft">Draft</option>
+                  </SelectInput>
+                </FormField>
+
+                <FormField label="Brand" htmlFor="prod-brand" required>
+                  <SelectInput
+                    id="prod-brand"
+                    value={brandId}
+                    onChange={(e) => setBrandId(Number(e.target.value))}
+                  >
+                    {brands.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </SelectInput>
+                </FormField>
+
+                <FormField label="Category" htmlFor="prod-category" required>
+                  <SelectInput
+                    id="prod-category"
+                    value={categoryId}
+                    onChange={(e) => setCategoryId(Number(e.target.value))}
+                  >
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </SelectInput>
+                </FormField>
+
+                <FormField label="Country of Origin" htmlFor="prod-origin" required>
+                  <TextInput
+                    id="prod-origin"
+                    required
+                    value={countryOfOrigin}
+                    onChange={(e) => setCountryOfOrigin(e.target.value)}
+                  />
+                </FormField>
+
+                <FormField label="Manufacturer" htmlFor="prod-mfg">
+                  <TextInput
+                    id="prod-mfg"
+                    value={manufacturer}
+                    onChange={(e) => setManufacturer(e.target.value)}
+                  />
+                </FormField>
+
+                <div className="sm:col-span-2 flex items-center gap-3">
+                  <div className="flex-1">
+                    <FormField label="Primary Image URL" htmlFor="prod-img">
+                      <TextInput
+                        id="prod-img"
+                        value={imageUrl}
+                        onChange={(e) => setImageUrl(e.target.value)}
+                        placeholder="https://..."
+                      />
+                    </FormField>
+                  </div>
+                  {imageUrl && (
+                    <div className="mt-5 h-10 w-10 shrink-0 overflow-hidden border border-[#E5E9E5] bg-[#F7F8F7]">
+                      <img src={imageUrl} alt="Preview" className="h-full w-full object-cover" />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <FormField label="Description" htmlFor="prod-desc">
+                <TextareaInput
+                  id="prod-desc"
+                  rows={3}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
                 />
               </FormField>
-            </div>
-            <FormField label="Status" htmlFor="prod-status" required>
-              <SelectInput
-                id="prod-status"
-                value={status}
-                onChange={(e) =>
-                  setStatus(e.target.value as 'active' | 'inactive' | 'draft')
-                }
-              >
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-                <option value="draft">Draft</option>
-              </SelectInput>
-            </FormField>
 
-            <FormField label="Brand" htmlFor="prod-brand" required>
-              <SelectInput
-                id="prod-brand"
-                value={brandId}
-                onChange={(e) => setBrandId(Number(e.target.value))}
-              >
-                {brands.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </SelectInput>
-            </FormField>
-
-            <FormField label="Category" htmlFor="prod-category" required>
-              <SelectInput
-                id="prod-category"
-                value={categoryId}
-                onChange={(e) => setCategoryId(Number(e.target.value))}
-              >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </SelectInput>
-            </FormField>
-
-            <FormField label="Country of Origin" htmlFor="prod-origin" required>
-              <TextInput
-                id="prod-origin"
-                required
-                value={countryOfOrigin}
-                onChange={(e) => setCountryOfOrigin(e.target.value)}
-              />
-            </FormField>
-
-            <FormField label="Manufacturer" htmlFor="prod-mfg">
-              <TextInput
-                id="prod-mfg"
-                value={manufacturer}
-                onChange={(e) => setManufacturer(e.target.value)}
-              />
-            </FormField>
-
-            <FormField label="Image URL (Optional)" htmlFor="prod-img">
-              <TextInput
-                id="prod-img"
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="https://..."
-              />
-            </FormField>
-
-            <div className="flex items-end pb-2">
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#171A17]">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#111111]">
                 <input
                   type="checkbox"
                   checked={isFeatured}
                   onChange={(e) => setIsFeatured(e.target.checked)}
                   className="h-4 w-4 accent-[#164A36]"
                 />
-                <span>Featured Product</span>
+                <span>Highlight as Featured Product on Storefront</span>
               </label>
             </div>
-          </div>
+          )}
 
-          <FormField label="Description" htmlFor="prod-desc">
-            <TextareaInput
-              id="prod-desc"
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </FormField>
-
-          {/* Beauty Specific Section */}
-          <div className="border-t border-[#E5E8E3] pt-4">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-[#164A36]">
-              Beauty & Dermatological Specification
-            </h3>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <FormField
-                label="Skin Types (Comma separated)"
-                htmlFor="prod-skintypes"
-                hint="e.g. dry, oily, combination, sensitive, normal"
-              >
-                <TextInput
-                  id="prod-skintypes"
-                  value={skinTypesText}
-                  onChange={(e) => setSkinTypesText(e.target.value)}
-                />
-              </FormField>
-              <FormField
-                label="Skin Concerns (Comma separated)"
-                htmlFor="prod-concerns"
-                hint="e.g. dryness, redness, sun_damage"
-              >
-                <TextInput
-                  id="prod-concerns"
-                  value={skinConcernsText}
-                  onChange={(e) => setSkinConcernsText(e.target.value)}
-                />
-              </FormField>
-              <FormField label="Key Benefits (Comma separated)" htmlFor="prod-benefits">
-                <TextInput
-                  id="prod-benefits"
-                  value={benefitsText}
-                  onChange={(e) => setBenefitsText(e.target.value)}
-                />
-              </FormField>
-            </div>
-
-            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <FormField label="Full Ingredients" htmlFor="prod-ingredients">
-                <TextareaInput
-                  id="prod-ingredients"
-                  rows={2}
-                  value={ingredients}
-                  onChange={(e) => setIngredients(e.target.value)}
-                />
-              </FormField>
-              <FormField label="How to Use" htmlFor="prod-how">
-                <TextareaInput
-                  id="prod-how"
-                  rows={2}
-                  value={howToUse}
-                  onChange={(e) => setHowToUse(e.target.value)}
-                />
-              </FormField>
-              <FormField label="Precautions" htmlFor="prod-precautions">
-                <TextareaInput
-                  id="prod-precautions"
-                  rows={2}
-                  value={precautions}
-                  onChange={(e) => setPrecautions(e.target.value)}
-                />
-              </FormField>
-            </div>
-          </div>
-
-          {/* Product Variants Editor (Sizes & Shades) */}
-          <div className="border-t border-[#E5E8E3] pt-4">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#164A36]">
-                Product Variants (Separate Sizes, Shades & Pricing)
-              </h3>
-              <button
-                type="button"
-                onClick={() =>
-                  setVariants((prev) => [
-                    ...prev,
-                    {
-                      sku: `NT-VAR-${Date.now().toString().slice(-4)}`,
-                      barcode: '',
-                      variant_name: 'New Size / Shade',
-                      cost_price: '8.00',
-                      selling_price: '16.00',
-                      sale_price: '',
-                      low_stock_threshold: 5,
-                      is_active: true,
-                    },
-                  ])
-                }
-                className="inline-flex items-center gap-1 border border-[#164A36] px-2.5 py-1 text-xs font-semibold text-[#164A36] hover:bg-[#164A36] hover:text-white"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Add Variant</span>
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              {variants.map((v, idx) => (
-                <div
-                  key={idx}
-                  className="grid grid-cols-2 gap-2.5 border border-[#E5E8E3] bg-[#F7F8F6] p-3 sm:grid-cols-6"
+          {activeTab === 'formulation' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <FormField
+                  label="Skin Types (Comma separated)"
+                  htmlFor="prod-skintypes"
+                  hint="e.g. dry, oily, combination, sensitive, normal"
                 >
-                  <FormField label="Variant Name (Size/Shade)" required>
-                    <TextInput
-                      required
-                      value={v.variant_name}
-                      onChange={(e) => {
-                        const copy = [...variants];
-                        copy[idx].variant_name = e.target.value;
-                        setVariants(copy);
-                      }}
-                    />
-                  </FormField>
-                  <FormField label="Unique SKU" required>
-                    <TextInput
-                      required
-                      value={v.sku}
-                      onChange={(e) => {
-                        const copy = [...variants];
-                        copy[idx].sku = e.target.value;
-                        setVariants(copy);
-                      }}
-                    />
-                  </FormField>
-                  <FormField label="Cost (USD)" required>
-                    <TextInput
-                      type="number"
-                      step="0.01"
-                      required
-                      value={v.cost_price}
-                      onChange={(e) => {
-                        const copy = [...variants];
-                        copy[idx].cost_price = e.target.value;
-                        setVariants(copy);
-                      }}
-                    />
-                  </FormField>
-                  <FormField label="Selling Price (USD)" required>
-                    <TextInput
-                      type="number"
-                      step="0.01"
-                      required
-                      value={v.selling_price}
-                      onChange={(e) => {
-                        const copy = [...variants];
-                        copy[idx].selling_price = e.target.value;
-                        setVariants(copy);
-                      }}
-                    />
-                  </FormField>
-                  <FormField label="Sale Price (USD)">
-                    <TextInput
-                      type="number"
-                      step="0.01"
-                      value={v.sale_price}
-                      onChange={(e) => {
-                        const copy = [...variants];
-                        copy[idx].sale_price = e.target.value;
-                        setVariants(copy);
-                      }}
-                    />
-                  </FormField>
-                  <div className="flex items-end justify-between gap-2">
-                    <FormField label="Low Stock Alert">
+                  <TextInput
+                    id="prod-skintypes"
+                    value={skinTypesText}
+                    onChange={(e) => setSkinTypesText(e.target.value)}
+                  />
+                </FormField>
+                <FormField
+                  label="Skin Concerns (Comma separated)"
+                  htmlFor="prod-concerns"
+                  hint="e.g. dryness, redness, sun_damage"
+                >
+                  <TextInput
+                    id="prod-concerns"
+                    value={skinConcernsText}
+                    onChange={(e) => setSkinConcernsText(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="Key Benefits (Comma separated)" htmlFor="prod-benefits">
+                  <TextInput
+                    id="prod-benefits"
+                    value={benefitsText}
+                    onChange={(e) => setBenefitsText(e.target.value)}
+                  />
+                </FormField>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <FormField label="Full Ingredients" htmlFor="prod-ingredients">
+                  <TextareaInput
+                    id="prod-ingredients"
+                    rows={4}
+                    value={ingredients}
+                    onChange={(e) => setIngredients(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="How to Use" htmlFor="prod-how">
+                  <TextareaInput
+                    id="prod-how"
+                    rows={4}
+                    value={howToUse}
+                    onChange={(e) => setHowToUse(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="Precautions" htmlFor="prod-precautions">
+                  <TextareaInput
+                    id="prod-precautions"
+                    rows={4}
+                    value={precautions}
+                    onChange={(e) => setPrecautions(e.target.value)}
+                  />
+                </FormField>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'variants' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs text-[#606760]">
+                  Define separate SKU, size/shade label, and USD pricing per variant.
+                </p>
+                <Button
+                  size="sm"
+                  variant="soft"
+                  leftIcon={<Plus className="h-3.5 w-3.5" />}
+                  onClick={() =>
+                    setVariants((prev) => [
+                      ...prev,
+                      {
+                        sku: `NT-VAR-${Date.now().toString().slice(-4)}`,
+                        barcode: '',
+                        variant_name: 'New Size / Shade',
+                        cost_price: '8.00',
+                        selling_price: '16.00',
+                        sale_price: '',
+                        low_stock_threshold: 5,
+                        is_active: true,
+                      },
+                    ])
+                  }
+                >
+                  Add Variant
+                </Button>
+              </div>
+
+              <div className="space-y-3">
+                {variants.map((v, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-2 gap-3 border border-[#E5E9E5] bg-[#F7F8F7] p-3.5 sm:grid-cols-6"
+                  >
+                    <FormField label="Variant Name" required>
                       <TextInput
-                        type="number"
-                        value={v.low_stock_threshold}
+                        required
+                        value={v.variant_name}
                         onChange={(e) => {
                           const copy = [...variants];
-                          copy[idx].low_stock_threshold = Number(e.target.value);
+                          copy[idx].variant_name = e.target.value;
                           setVariants(copy);
                         }}
                       />
                     </FormField>
-                    {variants.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setVariants((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        aria-label="Remove variant row"
-                        className="mb-1 inline-flex h-9 w-9 shrink-0 items-center justify-center border border-[#E5E8E3] bg-white text-red-700"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
+                    <FormField label="SKU" required>
+                      <TextInput
+                        required
+                        value={v.sku}
+                        onChange={(e) => {
+                          const copy = [...variants];
+                          copy[idx].sku = e.target.value;
+                          setVariants(copy);
+                        }}
+                      />
+                    </FormField>
+                    <FormField label="Cost (USD)" required>
+                      <TextInput
+                        type="number"
+                        step="0.01"
+                        required
+                        value={v.cost_price}
+                        onChange={(e) => {
+                          const copy = [...variants];
+                          copy[idx].cost_price = e.target.value;
+                          setVariants(copy);
+                        }}
+                      />
+                    </FormField>
+                    <FormField label="Selling ($)" required>
+                      <TextInput
+                        type="number"
+                        step="0.01"
+                        required
+                        value={v.selling_price}
+                        onChange={(e) => {
+                          const copy = [...variants];
+                          copy[idx].selling_price = e.target.value;
+                          setVariants(copy);
+                        }}
+                      />
+                    </FormField>
+                    <FormField label="Sale ($)">
+                      <TextInput
+                        type="number"
+                        step="0.01"
+                        value={v.sale_price}
+                        onChange={(e) => {
+                          const copy = [...variants];
+                          copy[idx].sale_price = e.target.value;
+                          setVariants(copy);
+                        }}
+                      />
+                    </FormField>
+                    <div className="flex items-end justify-between gap-2">
+                      <FormField label="Threshold">
+                        <TextInput
+                          type="number"
+                          value={v.low_stock_threshold}
+                          onChange={(e) => {
+                            const copy = [...variants];
+                            copy[idx].low_stock_threshold = Number(e.target.value);
+                            setVariants(copy);
+                          }}
+                        />
+                      </FormField>
+                      {variants.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setVariants((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          aria-label="Remove variant row"
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-[#E5E9E5] bg-white text-red-700 hover:border-red-700"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
-          <div className="flex justify-end gap-2 border-t border-[#E5E8E3] pt-4">
-            <button
-              type="button"
-              onClick={() => setModalOpen(false)}
-              className="border border-[#E5E8E3] bg-white px-4 py-2 text-xs font-semibold uppercase"
-            >
+          <div className="flex justify-end gap-2.5 border-t border-[#E5E9E5] pt-4">
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saveMutation.isPending}
-              className="bg-[#164A36] px-6 py-2 text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#103D2D] disabled:opacity-60"
-            >
+            </Button>
+            <Button type="submit" disabled={saveMutation.isPending}>
               {saveMutation.isPending ? 'Saving...' : 'Save Product'}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+        title="Archive Product"
+        description={`Are you sure you want to archive "${deleteTarget?.name ?? ''}"? Existing order snapshots remain preserved.`}
+        confirmLabel="Archive Product"
+        tone="danger"
+        isPending={deleteMutation.isPending}
+      />
     </div>
   );
 }

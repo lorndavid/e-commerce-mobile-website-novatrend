@@ -2,15 +2,17 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Edit3, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
+import { Button } from '../../components/ui/Button';
+import { ActionMenu } from '../../components/ui/ActionMenu';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { Modal } from '../../components/ui/Overlays';
+import { ConfirmDialog, Modal } from '../../components/ui/Overlays';
+import { DataTable, type DataColumn } from '../../components/tables/DataTable';
 import {
   FormField,
   SelectInput,
   TextareaInput,
   TextInput,
 } from '../../components/forms/FormControls';
-import { EmptyState, ErrorState, TableSkeleton } from '../../components/feedback/FeedbackComponents';
 import { supplierApi } from '../../services/supplier-api';
 import { extractApiError } from '../../services/api-client';
 import { useAdminToastStore } from '../../stores/admin-toast-store';
@@ -23,6 +25,7 @@ export function SuppliersManagementPage() {
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Supplier | null>(null);
 
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
@@ -108,6 +111,7 @@ export function SuppliersManagementPage() {
     mutationFn: (id: number) => supplierApi.deleteSupplier(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-suppliers'] });
+      setDeleteTarget(null);
       pushToast({ type: 'info', title: 'Supplier deleted' });
     },
     onError: (err) => {
@@ -124,98 +128,130 @@ export function SuppliersManagementPage() {
     saveMutation.mutate();
   };
 
+  const columns: DataColumn<Supplier>[] = [
+    {
+      key: 'code',
+      header: 'Code',
+      render: (s) => <span className="font-mono font-medium text-[#164A36]">{s.code}</span>,
+    },
+    {
+      key: 'name',
+      header: 'Supplier Name',
+      render: (s) => <span className="font-medium text-[#111111]">{s.name}</span>,
+    },
+    {
+      key: 'country',
+      header: 'Country',
+      render: (s) => s.country,
+    },
+    {
+      key: 'contact_person',
+      header: 'Contact Person',
+      render: (s) => <span className="text-[#606760]">{s.contact_person ?? '—'}</span>,
+    },
+    {
+      key: 'contact',
+      header: 'Email / Phone',
+      render: (s) => (
+        <span className="text-[#606760]">
+          {s.email ?? '—'} {s.phone ? `• ${s.phone}` : ''}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (s) => <StatusBadge status={s.status} />,
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      render: (s) => (
+        <ActionMenu
+          label={`Actions for ${s.name}`}
+          items={[
+            {
+              label: 'Edit Supplier',
+              icon: <Edit3 className="h-3.5 w-3.5 text-[#164A36]" />,
+              onClick: () => openEdit(s),
+            },
+            {
+              label: 'Delete Supplier',
+              icon: <Trash2 className="h-3.5 w-3.5" />,
+              tone: 'danger',
+              onClick: () => setDeleteTarget(s),
+            },
+          ]}
+        />
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="International Beauty Suppliers"
+        title="Suppliers"
         subtitle="Manage authorized beauty distributors and suppliers for purchase receipts."
         actions={
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex h-10 items-center gap-2 bg-[#164A36] px-4 text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#103D2D]"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Supplier</span>
-          </button>
+          <Button onClick={openCreate} leftIcon={<Plus className="h-4 w-4" />}>
+            Add Supplier
+          </Button>
         }
       />
 
-      <div className="border border-[#E5E8E3] bg-white p-4">
+      <div className="border border-[#E5E9E5] bg-white p-4">
         <TextInput
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search supplier name or code..."
+          aria-label="Search suppliers"
           className="max-w-sm"
         />
       </div>
 
-      {isLoading ? (
-        <TableSkeleton rows={5} />
-      ) : isError ? (
-        <ErrorState message={extractApiError(error)} onRetry={() => refetch()} />
-      ) : suppliers.length === 0 ? (
-        <EmptyState title="No suppliers found" description="Add an international beauty supplier." />
-      ) : (
-        <div className="border border-[#E5E8E3] bg-white">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E5E8E3] bg-[#F0F2EE] text-[11px] font-semibold uppercase text-[#666E67]">
-                <tr>
-                  <th className="px-4 py-3">Code</th>
-                  <th className="px-4 py-3">Supplier Name</th>
-                  <th className="px-4 py-3">Country</th>
-                  <th className="px-4 py-3">Contact Person</th>
-                  <th className="px-4 py-3">Email / Phone</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E5E8E3]">
-                {suppliers.map((s) => (
-                  <tr key={s.id} className="hover:bg-[#F7F8F6]">
-                    <td className="px-4 py-3 font-mono font-semibold text-[#164A36]">
-                      {s.code}
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-[#171A17]">{s.name}</td>
-                    <td className="px-4 py-3 text-[#171A17]">{s.country}</td>
-                    <td className="px-4 py-3 text-[#666E67]">
-                      {s.contact_person ?? '—'}
-                    </td>
-                    <td className="px-4 py-3 text-[#666E67]">
-                      {s.email ?? '—'} {s.phone ? `• ${s.phone}` : ''}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={s.status} />
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(s)}
-                          aria-label={`Edit ${s.name}`}
-                          className="inline-flex h-8 w-8 items-center justify-center border border-[#E5E8E3] bg-white text-[#171A17] hover:border-[#164A36]"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteMutation.mutate(s.id)}
-                          aria-label={`Delete ${s.name}`}
-                          className="inline-flex h-8 w-8 items-center justify-center border border-[#E5E8E3] bg-white text-red-700 hover:border-red-700"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <DataTable
+        data={suppliers}
+        columns={columns}
+        keyExtractor={(s) => s.id}
+        isLoading={isLoading}
+        isError={isError}
+        errorMessage={extractApiError(error)}
+        onRetry={() => refetch()}
+        emptyTitle="No suppliers found"
+        emptyDescription="Add an international beauty supplier."
+        mobileCardRender={(s) => (
+          <div className="space-y-2.5 text-xs">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="font-mono font-medium text-[#164A36]">{s.code}</p>
+                <p className="font-medium text-[#111111]">{s.name}</p>
+                <p className="text-[11px] text-[#606760]">{s.country}</p>
+              </div>
+              <ActionMenu
+                items={[
+                  {
+                    label: 'Edit Supplier',
+                    icon: <Edit3 className="h-3.5 w-3.5 text-[#164A36]" />,
+                    onClick: () => openEdit(s),
+                  },
+                  {
+                    label: 'Delete Supplier',
+                    icon: <Trash2 className="h-3.5 w-3.5" />,
+                    tone: 'danger',
+                    onClick: () => setDeleteTarget(s),
+                  },
+                ]}
+              />
+            </div>
+            <div className="flex items-center justify-between border-t border-[#E5E9E5] pt-2">
+              <span className="text-[11px] text-[#606760]">{s.email ?? s.phone ?? '—'}</span>
+              <StatusBadge status={s.status} />
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      />
 
       <Modal
         isOpen={modalOpen}
@@ -297,24 +333,27 @@ export function SuppliersManagementPage() {
             />
           </FormField>
 
-          <div className="flex justify-end gap-2 pt-3">
-            <button
-              type="button"
-              onClick={() => setModalOpen(false)}
-              className="border border-[#E5E8E3] px-4 py-2 text-xs font-semibold uppercase"
-            >
+          <div className="flex justify-end gap-2.5 border-t border-[#E5E9E5] pt-4">
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saveMutation.isPending}
-              className="bg-[#164A36] px-5 py-2 text-xs font-semibold uppercase text-white"
-            >
+            </Button>
+            <Button type="submit" disabled={saveMutation.isPending}>
               Save Supplier
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+        title="Delete Supplier"
+        description={`Confirm deletion of supplier "${deleteTarget?.name ?? ''}".`}
+        confirmLabel="Delete Supplier"
+        tone="danger"
+        isPending={deleteMutation.isPending}
+      />
     </div>
   );
 }

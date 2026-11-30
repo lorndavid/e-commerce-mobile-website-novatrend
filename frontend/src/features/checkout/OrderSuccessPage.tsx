@@ -85,7 +85,7 @@ export function OrderSuccessPage() {
   }
 
   return (
-    <div className="bg-[#FAFBFA] py-10 sm:py-14">
+    <div className="bg-[#FAFBFA] py-6 sm:py-9">
       <PageMeta title={`Order Confirmed ${order.order_number}`} />
 
       <Container>
@@ -96,7 +96,9 @@ export function OrderSuccessPage() {
             </div>
             <div>
               <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#164A36]">
-                ORDER RECEIVED & STOCK RESERVED
+                {order.payment_status === 'paid'
+                  ? 'ORDER CONFIRMED & PAYMENT VERIFIED'
+                  : 'ORDER RECEIVED & STOCK RESERVED'}
               </span>
               <h1 className="mt-1 text-2xl font-medium tracking-[-0.02em] text-[#111111]">
                 Thank you, {order.customer.name}
@@ -127,8 +129,7 @@ export function OrderSuccessPage() {
             <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-3.5 text-xs">
               <span className="text-[#5F665F]">Authoritative Total</span>
               <p className="mt-1 font-medium text-[#111111]">
-                {order.financials.formatted.formatted_usd} (
-                {order.financials.formatted.formatted_khr})
+                {order.financials.formatted.formatted_usd}
               </p>
             </div>
           </div>
@@ -144,7 +145,7 @@ export function OrderSuccessPage() {
               </p>
 
               <dl className="mt-3 grid grid-cols-1 gap-2 border-t border-[#164A36]/15 pt-3 text-xs sm:grid-cols-2">
-                {payment.payment_instructions.bakong_account_id && (
+                {Boolean(payment.payment_instructions.bakong_account_id) && (
                   <div>
                     <dt className="text-[#5F665F]">Bakong KHQR Account</dt>
                     <dd className="font-mono font-medium text-[#111111]">
@@ -152,7 +153,7 @@ export function OrderSuccessPage() {
                     </dd>
                   </div>
                 )}
-                {payment.payment_instructions.account_name && (
+                {Boolean(payment.payment_instructions.account_name) && (
                   <div>
                     <dt className="text-[#5F665F]">Beneficiary Account</dt>
                     <dd className="font-medium text-[#111111]">
@@ -160,7 +161,7 @@ export function OrderSuccessPage() {
                     </dd>
                   </div>
                 )}
-                {payment.payment_instructions.tran_id && (
+                {Boolean(payment.payment_instructions.tran_id) && (
                   <div>
                     <dt className="text-[#5F665F]">Transaction Reference</dt>
                     <dd className="font-mono font-medium text-[#111111]">
@@ -169,11 +170,24 @@ export function OrderSuccessPage() {
                   </div>
                 )}
               </dl>
+
+              {order.payment_method === 'aba_payway' && order.payment_status !== 'paid' && (
+                <div className="mt-4 border-t border-[#164A36]/15 pt-3">
+                  <Link
+                    to={`/checkout?payway_return=1&order=${encodeURIComponent(order.order_number)}&tran_id=${encodeURIComponent(String(payment.provider_reference ?? payment.payment_instructions.tran_id ?? ''))}`}
+                    className="inline-flex h-9 items-center rounded-full bg-[#164A36] px-5 text-[11px] font-medium uppercase tracking-[0.1em] text-white hover:bg-[#103D2D]"
+                  >
+                    Complete or Verify ABA PayWay Payment
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 
-          {/* Optional Private Payment Proof Upload for Bank Transfer / KHQR */}
-          {order.payment_method !== 'cod' && order.payment_status !== 'paid' && (
+          {/* Optional Private Payment Proof Upload for Bank Transfer / KHQR (not ABA PayWay hosted) */}
+          {order.payment_method !== 'cod' &&
+            order.payment_method !== 'aba_payway' &&
+            order.payment_status !== 'paid' && (
             <div className="mt-6 border border-[#E7EAE7] bg-[#FAFBFA] p-5">
               <h3 className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.12em] text-[#111111]">
                 <Upload className="h-4 w-4 text-[#164A36]" />
@@ -251,11 +265,8 @@ export function OrderSuccessPage() {
                 <dd className="font-medium text-[#111111]">${order.financials.shipping_fee}</dd>
               </div>
               <div className="flex justify-between border-t border-[#E7EAE7] pt-2 text-sm font-medium text-[#111111]">
-                <dt>Grand Total (Exchange rate: {order.financials.exchange_rate})</dt>
-                <dd>
-                  {order.financials.formatted.formatted_usd} /{' '}
-                  {order.financials.formatted.formatted_khr}
-                </dd>
+                <dt>Grand Total (USD)</dt>
+                <dd>{order.financials.formatted.formatted_usd}</dd>
               </div>
             </dl>
           </div>

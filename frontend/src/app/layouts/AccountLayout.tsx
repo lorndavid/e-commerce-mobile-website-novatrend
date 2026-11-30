@@ -38,13 +38,13 @@ export function AccountLayout() {
   ];
 
   return (
-    <div className="bg-white py-8 sm:py-12">
+    <div className="bg-white py-5 sm:py-8">
       <Container>
         <Breadcrumbs items={[{ label: 'My Account' }]} />
 
-        <div className="mt-4 grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <div className="mt-3 grid grid-cols-1 gap-6 lg:grid-cols-12">
           <aside className="lg:col-span-3">
-            <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-5">
+            <div className="rounded-xl border border-[#E7EAE7] bg-[#FAFBFA] p-4">
               <div className="border-b border-[#E7EAE7] pb-4">
                 <p className="text-[11px] uppercase tracking-[0.12em] text-[#5F665F]">Signed in as</p>
                 <p className="mt-1 text-base font-medium text-[#111111]">{user.name}</p>

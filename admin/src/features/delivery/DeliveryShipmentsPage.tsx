@@ -1,17 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Truck, RefreshCw } from 'lucide-react';
+import { Plus, Truck, RefreshCw, Clock } from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
+import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Modal } from '../../components/ui/Overlays';
+import { DataTable, type DataColumn } from '../../components/tables/DataTable';
 import {
   FormField,
   SelectInput,
   TextareaInput,
   TextInput,
 } from '../../components/forms/FormControls';
-import { Pagination } from '../../components/tables/Pagination';
-import { EmptyState, ErrorState, TableSkeleton } from '../../components/feedback/FeedbackComponents';
 import { deliveryApi } from '../../services/delivery-api';
 import { orderApi } from '../../services/order-api';
 import { extractApiError } from '../../services/api-client';
@@ -137,42 +137,121 @@ export function DeliveryShipmentsPage() {
     updateStatusMutation.mutate();
   };
 
+  const openUpdate = (s: AdminShipmentRecord) => {
+    setUpdatingShipment(s);
+    setNextShipmentStatus(s.status);
+    setTrackingNumber(s.tracking_number ?? '');
+    setLocation('Phnom Penh Hub');
+    setNotes('');
+  };
+
   const shipments = data?.shipments ?? [];
+
+  const columns: DataColumn<AdminShipmentRecord>[] = [
+    {
+      key: 'order_number',
+      header: 'Order #',
+      render: (s) => (
+        <span className="font-mono font-medium text-[#164A36]">
+          {s.order?.order_number ?? `Order #${s.order_id}`}
+        </span>
+      ),
+    },
+    {
+      key: 'customer',
+      header: 'Customer',
+      render: (s) => (
+        <div>
+          <p className="font-medium text-[#111111]">{s.order?.customer_name ?? '—'}</p>
+          {s.order?.customer_phone && (
+            <p className="text-[11px] text-[#606760]">{s.order.customer_phone}</p>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'provider',
+      header: 'Delivery Provider',
+      render: (s) => s.provider?.name ?? `Provider #${s.delivery_provider_id}`,
+    },
+    {
+      key: 'tracking',
+      header: 'Tracking #',
+      render: (s) => (
+        <span className="font-mono font-medium text-[#111111]">
+          {s.tracking_number ?? 'Unassigned'}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (s) => <StatusBadge status={s.status} />,
+    },
+    {
+      key: 'last_update',
+      header: 'Last Update (ICT)',
+      render: (s) => (
+        <div className="text-[#606760]">
+          <div>
+            {s.delivered_at
+              ? `Delivered: ${formatPhnomPenhDateTime(s.delivered_at)}`
+              : s.shipped_at
+              ? `Shipped: ${formatPhnomPenhDateTime(s.shipped_at)}`
+              : 'Pending dispatch'}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      align: 'right',
+      render: (s) => (
+        <Button
+          size="sm"
+          variant="secondary"
+          leftIcon={<RefreshCw className="h-3.5 w-3.5 text-[#164A36]" />}
+          onClick={() => openUpdate(s)}
+        >
+          Update / Timeline
+        </Button>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Delivery Providers & Courier Shipments"
+        title="Delivery & Shipments"
         subtitle="Dispatch packed orders via Cambodian third-party delivery partners and record tracking milestones."
         actions={
-          <button
-            type="button"
+          <Button
             onClick={() => {
               setOrderId(eligibleOrders[0]?.id ?? 0);
               setProviderId(providers[0]?.id ?? 0);
               setTrackingNumber(`KH-TRK-${Date.now().toString().slice(-6)}`);
               setCreateModalOpen(true);
             }}
-            className="inline-flex h-10 items-center gap-2 bg-[#164A36] px-4 text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#103D2D]"
+            leftIcon={<Plus className="h-4 w-4" />}
           >
-            <Plus className="h-4 w-4" />
-            <span>Create Shipment</span>
-          </button>
+            Create Shipment
+          </Button>
         }
       />
 
       {/* Configured Cambodian Courier Partners */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {providers.map((p) => (
-          <div key={p.id} className="border border-[#E5E8E3] bg-white p-4 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#171A17]">
+          <div key={p.id} className="border border-[#E5E9E5] bg-white p-4 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-medium text-[#111111]">
                 <Truck className="h-4 w-4 text-[#164A36]" />
                 <span>{p.name}</span>
               </span>
               <StatusBadge status={p.integration_status} />
             </div>
-            <p className="mt-1.5 font-mono text-[11px] text-[#666E67]">
+            <p className="mt-1.5 font-mono text-[11px] text-[#606760]">
               Code: {p.code} • Phone: {p.contact_phone ?? '—'}
             </p>
           </div>
@@ -180,7 +259,7 @@ export function DeliveryShipmentsPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="grid grid-cols-1 gap-3 border border-[#E5E8E3] bg-white p-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 border border-[#E5E9E5] bg-white p-4 sm:grid-cols-2">
         <TextInput
           type="search"
           value={trackingSearch}
@@ -208,80 +287,47 @@ export function DeliveryShipmentsPage() {
         </SelectInput>
       </div>
 
-      {isLoading ? (
-        <TableSkeleton rows={5} />
-      ) : isError ? (
-        <ErrorState message={extractApiError(error)} onRetry={() => refetch()} />
-      ) : shipments.length === 0 ? (
-        <EmptyState
-          title="No shipments recorded yet"
-          description="Create a shipment for a confirmed order to begin courier tracking."
-        />
-      ) : (
-        <div className="border border-[#E5E8E3] bg-white">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E5E8E3] bg-[#F0F2EE] text-[11px] font-semibold uppercase text-[#666E67]">
-                <tr>
-                  <th className="px-4 py-3">Order #</th>
-                  <th className="px-4 py-3">Delivery Provider</th>
-                  <th className="px-4 py-3">Tracking Number</th>
-                  <th className="px-4 py-3">Shipped / Delivered (ICT)</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E5E8E3]">
-                {shipments.map((s) => (
-                  <tr key={s.id} className="hover:bg-[#F7F8F6]">
-                    <td className="px-4 py-3 font-mono font-semibold text-[#164A36]">
-                      {s.order?.order_number ?? `Order #${s.order_id}`}
-                    </td>
-                    <td className="px-4 py-3 font-medium text-[#171A17]">
-                      {s.provider?.name ?? `Provider #${s.delivery_provider_id}`}
-                    </td>
-                    <td className="px-4 py-3 font-mono font-semibold text-[#171A17]">
-                      {s.tracking_number ?? 'Unassigned'}
-                    </td>
-                    <td className="px-4 py-3 text-[#666E67]">
-                      <div>Shipped: {formatPhnomPenhDateTime(s.shipped_at)}</div>
-                      {s.delivered_at && (
-                        <div>Delivered: {formatPhnomPenhDateTime(s.delivered_at)}</div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={s.status} />
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUpdatingShipment(s);
-                          setNextShipmentStatus(s.status);
-                          setTrackingNumber(s.tracking_number ?? '');
-                          setLocation('Phnom Penh Hub');
-                          setNotes('');
-                        }}
-                        className="inline-flex items-center gap-1 border border-[#E5E8E3] bg-white px-3 py-1.5 font-semibold text-[#171A17] hover:border-[#164A36]"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5 text-[#164A36]" />
-                        <span>Update Status</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <DataTable
+        data={shipments}
+        columns={columns}
+        keyExtractor={(s) => s.id}
+        isLoading={isLoading}
+        isError={isError}
+        errorMessage={extractApiError(error)}
+        onRetry={() => refetch()}
+        emptyTitle="No shipments recorded yet"
+        emptyDescription="Create a shipment for a confirmed order to begin courier tracking."
+        pagination={{
+          currentPage: data?.meta?.current_page ?? 1,
+          lastPage: data?.meta?.last_page ?? 1,
+          total: data?.meta?.total,
+          onPageChange: setPage,
+        }}
+        mobileCardRender={(s) => (
+          <div className="space-y-2.5 text-xs">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="font-mono font-medium text-[#164A36]">
+                  {s.order?.order_number ?? `Order #${s.order_id}`}
+                </p>
+                <p className="mt-0.5 font-medium text-[#111111]">
+                  {s.provider?.name ?? `Provider #${s.delivery_provider_id}`}
+                </p>
+                <p className="font-mono text-[11px] text-[#606760]">
+                  {s.tracking_number ?? 'Unassigned'}
+                </p>
+              </div>
+              <Button size="sm" variant="secondary" onClick={() => openUpdate(s)}>
+                Update
+              </Button>
+            </div>
+            <div className="flex items-center justify-between border-t border-[#E5E9E5] pt-2">
+              <span className="text-[11px] text-[#606760]">{s.order?.customer_name ?? '—'}</span>
+              <StatusBadge status={s.status} />
+            </div>
           </div>
-
-          <Pagination
-            currentPage={data?.meta?.current_page ?? 1}
-            lastPage={data?.meta?.last_page ?? 1}
-            total={data?.meta?.total}
-            onPageChange={setPage}
-          />
-        </div>
-      )}
+        )}
+      />
 
       {/* Create Shipment Modal */}
       <Modal
@@ -363,103 +409,122 @@ export function DeliveryShipmentsPage() {
             />
           </FormField>
 
-          <div className="flex justify-end gap-2 pt-3">
-            <button
-              type="button"
-              onClick={() => setCreateModalOpen(false)}
-              className="border border-[#E5E8E3] px-4 py-2 text-xs font-semibold uppercase"
-            >
+          <div className="flex justify-end gap-2.5 border-t border-[#E5E9E5] pt-4">
+            <Button variant="secondary" onClick={() => setCreateModalOpen(false)}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={createShipmentMutation.isPending}
-              className="bg-[#164A36] px-5 py-2 text-xs font-semibold uppercase text-white"
-            >
+            </Button>
+            <Button type="submit" disabled={createShipmentMutation.isPending}>
               Create Shipment
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>
 
-      {/* Update Shipment Status Modal */}
+      {/* Update Shipment & View Timeline Modal */}
       <Modal
         isOpen={updatingShipment !== null}
         onClose={() => setUpdatingShipment(null)}
         title={
           updatingShipment
-            ? `Update Shipment #${updatingShipment.id} (${
+            ? `Shipment #${updatingShipment.id} (${
                 updatingShipment.order?.order_number ?? ''
               })`
             : 'Update Shipment'
         }
       >
         {updatingShipment && (
-          <form onSubmit={handleUpdateSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FormField label="New Shipment Status" htmlFor="upd-shp-status" required>
-                <SelectInput
-                  id="upd-shp-status"
-                  value={nextShipmentStatus}
-                  onChange={(e) =>
-                    setNextShipmentStatus(
-                      e.target.value as AdminShipmentRecord['status']
-                    )
-                  }
-                >
-                  <option value="assigned">Assigned</option>
-                  <option value="picked_up">Picked Up</option>
-                  <option value="in_transit">In Transit</option>
-                  <option value="out_for_delivery">Out for Delivery</option>
-                  <option value="delivered">Delivered</option>
-                  <option value="failed">Delivery Failed</option>
-                  <option value="returned">Returned to Warehouse</option>
-                </SelectInput>
-              </FormField>
+          <div className="space-y-6">
+            {updatingShipment.histories && updatingShipment.histories.length > 0 && (
+              <div>
+                <h3 className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#606760]">
+                  Shipment Tracking Timeline
+                </h3>
+                <ol className="space-y-2.5 border-l-2 border-[#164A36] pl-4 text-xs">
+                  {updatingShipment.histories.map((h) => (
+                    <li key={h.id}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-medium uppercase text-[#111111]">
+                          <Clock className="h-3 w-3 text-[#164A36]" />
+                          <span>
+                            {h.from_status ? `${h.from_status} → ` : ''}
+                            {h.to_status}
+                          </span>
+                        </span>
+                        <span className="text-[11px] text-[#858B85]">
+                          {formatPhnomPenhDateTime(h.created_at)}
+                        </span>
+                      </div>
+                      {(h.location || h.notes) && (
+                        <p className="mt-0.5 text-[11px] text-[#606760]">
+                          {h.location ? `${h.location}` : ''}
+                          {h.location && h.notes ? ' — ' : ''}
+                          {h.notes ?? ''}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
 
-              <FormField label="Tracking Number" htmlFor="upd-shp-track">
+            <form onSubmit={handleUpdateSubmit} className="space-y-4 border-t border-[#E5E9E5] pt-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField label="New Shipment Status" htmlFor="upd-shp-status" required>
+                  <SelectInput
+                    id="upd-shp-status"
+                    value={nextShipmentStatus}
+                    onChange={(e) =>
+                      setNextShipmentStatus(
+                        e.target.value as AdminShipmentRecord['status']
+                      )
+                    }
+                  >
+                    <option value="assigned">Assigned</option>
+                    <option value="picked_up">Picked Up</option>
+                    <option value="in_transit">In Transit</option>
+                    <option value="out_for_delivery">Out for Delivery</option>
+                    <option value="delivered">Delivered</option>
+                    <option value="failed">Delivery Failed</option>
+                    <option value="returned">Returned to Warehouse</option>
+                  </SelectInput>
+                </FormField>
+
+                <FormField label="Tracking Number" htmlFor="upd-shp-track">
+                  <TextInput
+                    id="upd-shp-track"
+                    value={trackingNumber}
+                    onChange={(e) => setTrackingNumber(e.target.value)}
+                  />
+                </FormField>
+              </div>
+
+              <FormField label="Current Hub / Delivery Location" htmlFor="upd-shp-loc">
                 <TextInput
-                  id="upd-shp-track"
-                  value={trackingNumber}
-                  onChange={(e) => setTrackingNumber(e.target.value)}
+                  id="upd-shp-loc"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
                 />
               </FormField>
-            </div>
 
-            <FormField label="Current Hub / Delivery Location" htmlFor="upd-shp-loc">
-              <TextInput
-                id="upd-shp-loc"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-              />
-            </FormField>
+              <FormField label="Tracking Update Note" htmlFor="upd-shp-notes">
+                <TextareaInput
+                  id="upd-shp-notes"
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </FormField>
 
-            <FormField label="Tracking Update Note" htmlFor="upd-shp-notes">
-              <TextareaInput
-                id="upd-shp-notes"
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </FormField>
-
-            <div className="flex justify-end gap-2 pt-3">
-              <button
-                type="button"
-                onClick={() => setUpdatingShipment(null)}
-                className="border border-[#E5E8E3] px-4 py-2 text-xs font-semibold uppercase"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={updateStatusMutation.isPending}
-                className="bg-[#164A36] px-5 py-2 text-xs font-semibold uppercase text-white"
-              >
-                Save Tracking Update
-              </button>
-            </div>
-          </form>
+              <div className="flex justify-end gap-2.5 pt-2">
+                <Button variant="secondary" onClick={() => setUpdatingShipment(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={updateStatusMutation.isPending}>
+                  Save Tracking Update
+                </Button>
+              </div>
+            </form>
+          </div>
         )}
       </Modal>
     </div>

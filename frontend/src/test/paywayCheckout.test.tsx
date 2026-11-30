@@ -1,0 +1,392 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { usePayWayPlugin } from '../hooks/usePayWayPlugin';
+import { PayWayHostedPanel } from '../components/checkout/PayWayHostedPanel';
+import { CheckoutPage } from '../features/checkout/CheckoutPage';
+import { cartApi } from '../services/cart-api';
+import { checkoutApi } from '../services/checkout-api';
+import type { OrderRecord, PayWayCheckoutInstructions } from '../types/api';
+
+const sampleSession: PayWayCheckoutInstructions = {
+  provider: 'ABA PayWay',
+  checkout_mode: 'hosted_plugin',
+  purchase_url: 'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase',
+  tran_id: 'NT261130120000ABCD',
+  form_fields: {
+    req_time: '20261130120000',
+    merchant_id: 'ec000002',
+    tran_id: 'NT261130120000ABCD',
+    amount: '33.00',
+    items: 'W3sibmFtZSI6IlNuYWlsIEVzc2VuY2UiLCJxdWFudGl0eSI6MiwicHJpY2UiOjE1LjV9XQ==',
+    shipping: '2.00',
+    firstname: 'Sokha',
+    lastname: 'Chan',
+    email: 'sokha@example.com',
+    phone: '+85512345678',
+    type: 'purchase',
+    payment_option: '',
+    return_url: '',
+    cancel_url: 'http://localhost:3002/checkout?payway_cancel=1',
+    continue_success_url: 'http://localhost:3002/checkout?payway_return=1',
+    return_deeplink: '',
+    currency: 'USD',
+    custom_fields: '',
+    return_params: 'NT-20261130-XYZ123',
+    payout: '',
+    lifetime: '',
+    additional_params: '',
+    google_pay_token: '',
+    skip_success_page: '0',
+    hash: 'mocked_hmac_sha512_base64_signature',
+  },
+};
+
+const sampleOrder: OrderRecord = {
+  id: 1,
+  order_number: 'NT-20261130-XYZ123',
+  user_id: null,
+  is_guest: true,
+  customer: { name: 'Sokha Chan', email: 'sokha@example.com', phone: '+85512345678' },
+  shipping_address: {
+    recipient_name: 'Sokha Chan',
+    recipient_phone: '+85512345678',
+    address_line_1: 'Street 51',
+    city_province: 'Phnom Penh',
+  },
+  financials: {
+    currency: 'USD',
+    display_currency: 'USD',
+    exchange_rate: '4100.0000',
+    subtotal: '31.00',
+    discount_total: '0.00',
+    shipping_fee: '2.00',
+    grand_total: '33.00',
+    grand_total_khr: '135300',
+    formatted: {
+      usd: '33.00',
+      khr: '135300',
+      formatted_usd: '$33.00',
+      formatted_khr: '135,300 ៛',
+      exchange_rate: '4100.0000',
+    },
+  },
+  coupon_code: null,
+  payment_method: 'aba_payway',
+  order_status: 'pending',
+  payment_status: 'unpaid',
+  customer_notes: null,
+  cancellation_reason: null,
+  placed_at: '2026-11-30T12:00:00Z',
+  confirmed_at: null,
+  shipped_at: null,
+  delivered_at: null,
+  cancelled_at: null,
+  items: [],
+  payments: [
+    {
+      id: 1,
+      payment_method: 'aba_payway',
+      provider: 'aba_payway',
+      amount: '33.00',
+      currency: 'USD',
+      status: 'unpaid',
+      provider_reference: 'NT261130120000ABCD',
+      has_proof_uploaded: false,
+      payment_instructions: sampleSession as unknown as Record<string, unknown>,
+      paid_at: null,
+      verified_at: null,
+    },
+  ],
+};
+
+function renderWithRouter(ui: React.ReactElement, initialEntry = '/checkout') {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <Routes>
+          <Route path="/checkout" element={ui} />
+          <Route path="/order-success/:orderNumber" element={<div>Order Success Screen</div>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+describe('ABA PayWay Hosted Checkout Integration Tests', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+    delete window.AbaPayway;
+    delete window.jQuery;
+  });
+
+  it('renders required #aba_merchant_request form, blank payment_option, and disables launch while plugin loads', () => {
+    const onLaunch = vi.fn();
+
+    renderWithRouter(
+      <PayWayHostedPanel
+        order={sampleOrder}
+        session={sampleSession}
+        stage="ready"
+        verificationResult={null}
+        errorMessage={null}
+        pluginStatus="loading"
+        pluginError={null}
+        onLaunchPayWay={onLaunch}
+        onVerifyStatus={vi.fn()}
+        onRetryPrepare={vi.fn()}
+        onReloadPlugin={vi.fn()}
+      />
+    );
+
+    const form = document.getElementById('aba_merchant_request') as HTMLFormElement;
+    expect(form).not.toBeNull();
+    expect(form.getAttribute('target')).toBe('aba_webservice');
+    expect(form.getAttribute('method')?.toUpperCase()).toBe('POST');
+    expect(form.getAttribute('action')).toBe(sampleSession.purchase_url);
+
+    const paymentOptionInput = form.querySelector('input[name="payment_option"]') as HTMLInputElement;
+    expect(paymentOptionInput?.value).toBe('');
+    expect(form.querySelector('input[name="api_key"]')).toBeNull();
+
+    const launchBtn = screen.getByRole('button', { name: /Loading ABA PayWay/i });
+    expect(launchBtn).toBeDisabled();
+    expect(onLaunch).not.toHaveBeenCalled();
+  });
+
+  it('renders approved, declined, cancelled, and merchant-profile error payment states', () => {
+    const { rerender } = renderWithRouter(
+      <PayWayHostedPanel
+        order={sampleOrder}
+        session={sampleSession}
+        stage="approved"
+        verificationResult={{
+          order_number: sampleOrder.order_number,
+          tran_id: sampleSession.tran_id,
+          state: 'approved',
+          payment_status: 'paid',
+          apv: 'APV9988',
+          amount: '33.00',
+          currency: 'USD',
+          message: 'Payment approved and verified with ABA PayWay.',
+        }}
+        errorMessage={null}
+        pluginStatus="ready"
+        pluginError={null}
+        onLaunchPayWay={vi.fn()}
+        onVerifyStatus={vi.fn()}
+        onRetryPrepare={vi.fn()}
+        onReloadPlugin={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/Payment Approved & Verified Server-Side/i)).toBeInTheDocument();
+    expect(screen.getByText(/Approval Code \(APV\): APV9988/i)).toBeInTheDocument();
+
+    rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <PayWayHostedPanel
+            order={sampleOrder}
+            session={sampleSession}
+            stage="declined"
+            verificationResult={null}
+            errorMessage="Card was declined by issuing bank."
+            pluginStatus="ready"
+            pluginError={null}
+            onLaunchPayWay={vi.fn()}
+            onVerifyStatus={vi.fn()}
+            onRetryPrepare={vi.fn()}
+            onReloadPlugin={vi.fn()}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByText('Payment Declined')).toBeInTheDocument();
+    expect(screen.getByText(/merchant-profile configuration with ABA PayWay support/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Prepare Fresh Session/i })).toBeInTheDocument();
+  });
+
+  it('submits product IDs/quantities, never auto-calls AbaPayway.checkout(), calls it only on user click, and verifies via Laravel', async () => {
+    const user = userEvent.setup();
+    const checkoutMock = vi.fn();
+    window.AbaPayway = { checkout: checkoutMock };
+
+    vi.spyOn(cartApi, 'getCart').mockResolvedValue({
+      id: 1,
+      user_id: null,
+      guest_token: 'guest-tok-1',
+      items_count: 1,
+      subtotal: '31.00',
+      pricing: {
+        usd: '31.00',
+        khr: '127100',
+        formatted_usd: '$31.00',
+        formatted_khr: '127,100 ៛',
+        exchange_rate: '4100.0000',
+      },
+      items: [
+        {
+          id: 10,
+          product_variant_id: 22,
+          quantity: 2,
+          unit_price: '15.50',
+          line_total: '31.00',
+          line_pricing: {
+            usd: '31.00',
+            khr: '127100',
+            formatted_usd: '$31.00',
+            formatted_khr: '127,100 ៛',
+            exchange_rate: '4100.0000',
+          },
+          available_quantity: 10,
+          has_sufficient_stock: true,
+          variant: {
+            id: 22,
+            sku: 'NT-COSRX-SNAIL96-100ML',
+            variant_name: '100ml Bottle',
+            attributes: { size: '100ml' },
+            product: { id: 5, name: 'Snail Mucin Essence', slug: 'snail-essence', brand_name: 'COSRX' },
+          },
+        },
+      ],
+    });
+
+    const submitSpy = vi.spyOn(checkoutApi, 'submitCheckout').mockResolvedValue(sampleOrder);
+    const verifySpy = vi.spyOn(checkoutApi, 'verifyPayWayPayment').mockResolvedValue({
+      order_number: sampleOrder.order_number,
+      tran_id: sampleSession.tran_id,
+      state: 'approved',
+      payment_status: 'paid',
+      apv: '776655',
+      amount: '33.00',
+      currency: 'USD',
+      message: 'Payment approved and verified with ABA PayWay.',
+    });
+
+    renderWithRouter(<CheckoutPage />);
+
+    // Cart totals render cleanly
+    await screen.findByText(/\$33\.00/);
+
+    await user.type(screen.getByLabelText(/^Full Name/i), 'Sokha Chan');
+    await user.type(screen.getByLabelText(/Email Address/i), 'sokha@example.com');
+    await user.type(screen.getByLabelText(/^Recipient Full Name/i), 'Sokha Chan');
+    await user.type(screen.getByLabelText(/Recipient Phone/i), '+85512345678');
+    await user.type(screen.getByPlaceholderText('House / Condo #, Street #'), 'Street 51');
+
+    await user.click(screen.getByRole('button', { name: /Complete Order/i }));
+
+    await waitFor(() => expect(submitSpy).toHaveBeenCalledTimes(1));
+    const submittedPayload = submitSpy.mock.calls[0][0];
+    expect(submittedPayload.items).toEqual([
+      { product_id: 5, product_variant_id: 22, quantity: 2 },
+    ]);
+    expect(submittedPayload.payment_method).toBe('aba_payway');
+
+    // Hosted panel mounts, plugin must NOT auto-invoke checkout() on render
+    const openBtn = await screen.findByRole('button', { name: /Open ABA PayWay Checkout/i });
+    expect(checkoutMock).not.toHaveBeenCalled();
+
+    // User explicitly clicks Open ABA PayWay Checkout
+    await user.click(openBtn);
+    expect(checkoutMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Awaiting Payment Completion/i)).toBeInTheDocument();
+
+    // Clicking Verify Payment Status triggers Laravel verification and transitions to approved
+    await user.click(screen.getByRole('button', { name: /Verify Payment Status/i }));
+    await waitFor(() => expect(verifySpy).toHaveBeenCalledWith({
+      order_number: sampleOrder.order_number,
+      tran_id: sampleSession.tran_id,
+      email: 'sokha@example.com',
+      phone: '+85512345678',
+    }));
+
+    expect(await screen.findByText(/Payment Approved & Verified Server-Side/i)).toBeInTheDocument();
+  });
+
+  it('never marks order paid from ?payway_return=1 query param alone without server verification', async () => {
+    sessionStorage.setItem(`novatrend_order_${sampleOrder.order_number}`, JSON.stringify(sampleOrder));
+    window.AbaPayway = { checkout: vi.fn() };
+    vi.spyOn(cartApi, 'getCart').mockResolvedValue({
+      id: 1,
+      user_id: null,
+      guest_token: null,
+      items_count: 0,
+      subtotal: '0.00',
+      pricing: {
+        usd: '0.00',
+        khr: '0',
+        formatted_usd: '$0.00',
+        formatted_khr: '0 ៛',
+        exchange_rate: '4100.0000',
+      },
+      items: [],
+    });
+
+    const verifySpy = vi.spyOn(checkoutApi, 'verifyPayWayPayment').mockResolvedValue({
+      order_number: sampleOrder.order_number,
+      tran_id: sampleSession.tran_id,
+      state: 'pending',
+      payment_status: 'pending',
+      apv: null,
+      amount: '33.00',
+      currency: 'USD',
+      message: 'Payment is still pending completion at ABA PayWay.',
+    });
+
+    renderWithRouter(
+      <CheckoutPage />,
+      `/checkout?payway_return=1&order=${sampleOrder.order_number}&tran_id=${sampleSession.tran_id}`
+    );
+
+    await waitFor(() => expect(verifySpy).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/Payment Approved & Verified Server-Side/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Awaiting Payment Completion/i)).toBeInTheDocument();
+  });
+
+  it('waits asynchronously for delayed AbaPayway initialization after checkout2-0.js loads', async () => {
+    document.getElementById('aba-payway-checkout-plugin')?.remove();
+    delete window.AbaPayway;
+
+    function PluginProbe() {
+      const { pluginStatus, pluginError } = usePayWayPlugin(true);
+      return (
+        <div>
+          <span data-testid="plugin-status">{pluginStatus}</span>
+          {pluginError && <span data-testid="plugin-error">{pluginError}</span>}
+        </div>
+      );
+    }
+
+    renderWithRouter(<PluginProbe />);
+    expect(screen.getByTestId('plugin-status').textContent).toBe('loading');
+
+    const injectedScript = await waitFor(() => {
+      const el = document.getElementById('aba-payway-checkout-plugin') as HTMLScriptElement | null;
+      expect(el).not.toBeNull();
+      return el!;
+    });
+
+    // Simulate checkout2-0.js finishing download BEFORE checkout.prod.js executes
+    injectedScript.dispatchEvent(new Event('load'));
+    expect(screen.getByTestId('plugin-status').textContent).toBe('loading');
+    expect(screen.queryByTestId('plugin-error')).toBeNull();
+
+    // Simulate deferred checkout.prod.js defining AbaPayway ~150ms later
+    setTimeout(() => {
+      window.AbaPayway = { checkout: vi.fn() };
+    }, 150);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('plugin-status').textContent).toBe('ready');
+    });
+    expect(screen.queryByTestId('plugin-error')).toBeNull();
+    injectedScript.remove();
+  });
+});

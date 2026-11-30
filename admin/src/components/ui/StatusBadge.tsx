@@ -29,7 +29,7 @@ export function StatusBadge({ status, label }: StatusBadgeProps) {
     ].includes(normalized)
   ) {
     return (
-      <span className="inline-flex items-center gap-1.5 border border-[#1E6B4B]/25 bg-[#1E6B4B]/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#164A36]">
+      <span className="inline-flex items-center gap-1.5 border border-[#164A36]/25 bg-[#F1F6F3] px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.06em] text-[#164A36]">
         <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
         <span>{displayLabel}</span>
       </span>
@@ -51,7 +51,7 @@ export function StatusBadge({ status, label }: StatusBadgeProps) {
     ].includes(normalized)
   ) {
     return (
-      <span className="inline-flex items-center gap-1.5 border border-amber-700/25 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-amber-800">
+      <span className="inline-flex items-center gap-1.5 border border-amber-700/25 bg-amber-50 px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.06em] text-amber-800">
         <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
         <span>{displayLabel}</span>
       </span>
@@ -70,7 +70,7 @@ export function StatusBadge({ status, label }: StatusBadgeProps) {
     ].includes(normalized)
   ) {
     return (
-      <span className="inline-flex items-center gap-1.5 border border-blue-700/25 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-blue-800">
+      <span className="inline-flex items-center gap-1.5 border border-sky-700/25 bg-sky-50 px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.06em] text-sky-800">
         <Truck className="h-3 w-3 shrink-0" aria-hidden="true" />
         <span>{displayLabel}</span>
       </span>
@@ -88,7 +88,7 @@ export function StatusBadge({ status, label }: StatusBadgeProps) {
     ].includes(normalized)
   ) {
     return (
-      <span className="inline-flex items-center gap-1.5 border border-red-700/25 bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-red-800">
+      <span className="inline-flex items-center gap-1.5 border border-red-700/25 bg-red-50 px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.06em] text-red-800">
         <XCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
         <span>{displayLabel}</span>
       </span>
@@ -97,7 +97,7 @@ export function StatusBadge({ status, label }: StatusBadgeProps) {
 
   if (['depleted', 'inactive', 'released', 'returned', 'refunded'].includes(normalized)) {
     return (
-      <span className="inline-flex items-center gap-1.5 border border-[#E5E8E3] bg-[#F0F2EE] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#666E67]">
+      <span className="inline-flex items-center gap-1.5 border border-[#E5E9E5] bg-[#F7F8F7] px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.06em] text-[#606760]">
         <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
         <span>{displayLabel}</span>
       </span>
@@ -105,7 +105,7 @@ export function StatusBadge({ status, label }: StatusBadgeProps) {
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 border border-[#E5E8E3] bg-[#F0F2EE] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#171A17]">
+    <span className="inline-flex items-center gap-1.5 border border-[#E5E9E5] bg-[#F7F8F7] px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.06em] text-[#111111]">
       <CircleDot className="h-3 w-3 shrink-0" aria-hidden="true" />
       <span>{displayLabel}</span>
     </span>

@@ -1,9 +1,21 @@
 import { apiClient } from './api-client';
-import type { ApiEnvelope, CustomerAddress, OrderRecord, PaymentMethodType } from '../types/api';
+import type {
+  ApiEnvelope,
+  CustomerAddress,
+  OrderRecord,
+  PaymentMethodType,
+  PayWayCheckoutInstructions,
+  PayWayVerificationResult,
+} from '../types/api';
 import { usePreferencesStore } from '../stores/preferences-store';
 
 export interface CheckoutSubmissionPayload {
   idempotency_key: string;
+  items?: {
+    product_id?: number;
+    product_variant_id: number;
+    quantity: number;
+  }[];
   customer_name: string;
   customer_email?: string;
   customer_phone?: string;
@@ -41,6 +53,30 @@ export const checkoutApi = {
           'X-Idempotency-Key': payload.idempotency_key,
         },
       }
+    );
+    return data.data;
+  },
+
+  async preparePayWayCheckout(payload: {
+    order_number: string;
+    email?: string;
+    phone?: string;
+  }): Promise<PayWayCheckoutInstructions & { order_number: string }> {
+    const { data } = await apiClient.post<
+      ApiEnvelope<PayWayCheckoutInstructions & { order_number: string }>
+    >('/payments/aba-payway/prepare', payload);
+    return data.data;
+  },
+
+  async verifyPayWayPayment(payload: {
+    order_number: string;
+    tran_id?: string;
+    email?: string;
+    phone?: string;
+  }): Promise<PayWayVerificationResult> {
+    const { data } = await apiClient.post<ApiEnvelope<PayWayVerificationResult>>(
+      '/payments/aba-payway/verify',
+      payload
     );
     return data.data;
   },

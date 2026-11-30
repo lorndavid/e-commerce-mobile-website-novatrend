@@ -10,7 +10,7 @@ import { EmptyState } from '../../components/feedback/EmptyState';
 import { wishlistApi } from '../../services/wishlist-api';
 import { useAuthStore } from '../../stores/auth-store';
 import { useToastStore } from '../../stores/toast-store';
-import { resolveProductImage } from '../../utils/visuals';
+import { cleanCatalogLabel, handleImageFallback, resolveProductImage } from '../../utils/visuals';
 import { useTranslation } from '../../hooks/useTranslation';
 
 export function WishlistPage() {
@@ -59,11 +59,11 @@ export function WishlistPage() {
   const items = wishlist?.items ?? [];
 
   return (
-    <div className="bg-white py-8 sm:py-12">
+    <div className="bg-white py-5 sm:py-8">
       <PageMeta title={t.nav.wishlist} />
       <Container>
         <Breadcrumbs items={[{ label: t.nav.wishlist }]} />
-        <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111] sm:text-3xl">
+        <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111] sm:text-2xl">
           {t.nav.wishlist}
         </h1>
 
@@ -98,30 +98,31 @@ export function WishlistPage() {
                 return (
                   <article
                     key={item.id}
-                    className="flex flex-col justify-between border border-[#E7EAE7] bg-white p-4 transition-colors hover:border-[#164A36]/40"
+                    className="flex flex-col justify-between rounded-xl border border-[#E7EAE7] bg-white p-4 transition-all duration-200 hover:border-[#164A36]/40 hover:shadow-sm"
                   >
-                    <div className="flex gap-4">
+                    <div className="flex gap-3.5">
                       <Link
                         to={`/products/${product.slug}`}
-                        className="h-24 w-20 shrink-0 overflow-hidden bg-[#FAFBFA]"
+                        className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-[#FAFBFA]"
                       >
                         <img
                           src={resolveProductImage(product, variant?.id)}
-                          alt={product.name}
+                          alt={cleanCatalogLabel(product.name)}
+                          onError={handleImageFallback}
                           className="h-full w-full object-cover"
                         />
                       </Link>
                       <div className="flex-1">
                         {product.brand && (
-                          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#5F665F]">
-                            {product.brand.name.replace(' (Dev Sample)', '')}
+                          <p className="text-[10px] font-medium uppercase tracking-[0.1em] text-[#5F665F]">
+                            {cleanCatalogLabel(product.brand.name)}
                           </p>
                         )}
                         <Link
                           to={`/products/${product.slug}`}
-                          className="mt-0.5 line-clamp-2 text-sm font-medium text-[#111111] transition-colors hover:text-[#164A36]"
+                          className="mt-0.5 line-clamp-2 text-xs font-medium text-[#111111] transition-colors hover:text-[#164A36] sm:text-sm"
                         >
-                          {product.name}
+                          {cleanCatalogLabel(product.name)}
                         </Link>
                         {variant && (
                           <p className="mt-0.5 text-xs text-[#858B85]">{variant.variant_name}</p>

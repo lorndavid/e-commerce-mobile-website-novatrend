@@ -61,11 +61,6 @@ export const km: TranslationDictionary = {
     editorial1Desc: 'ជួយផ្តល់សំណើមជ្រៅដល់ស្បែក និងជួសជុលរបាំងការពារស្បែក។',
     editorial2Title: 'សារៈសំខាន់នៃឡេការពារកម្តៅថ្ងៃ SPF50+ ប្រចាំថ្ងៃ',
     editorial2Desc: 'ការពារស្នាមជាំ និងភាពចាស់មុនវ័យដោយមិនស្អិត។',
-    newsletterTitle: 'ចុះឈ្មោះទទួលព័ត៌មានថ្មីៗ',
-    newsletterSubtitle: 'ទទួលបានដំណឹងពីទំនិញមកថ្មី និងការបញ្ចុះតម្លៃពិសេសមុនគេ។',
-    newsletterPlaceholder: 'បញ្ចូលអ៊ីមែលរបស់អ្នក',
-    newsletterCta: 'ចុះឈ្មោះ',
-    newsletterSuccess: 'សូមអរគុណសម្រាប់ការចុះឈ្មោះតាមដានព័ត៌មានពី NovaTrend។',
   },
   product: {
     inStock: 'មានក្នុងស្តុក',
@@ -167,7 +162,7 @@ export const km: TranslationDictionary = {
     paymentBank: 'ផ្ទេរប្រាក់តាមធនាគារ (បង្ហោះវិក្កយបត្រ)',
     paymentBankDesc: 'ផ្ទេរប្រាក់ទៅគណនី NovaTrend រួចបង្ហោះរូបភាពវិក្កយបត្រ។',
     paymentCod: 'ទូទាត់ប្រាក់ពេលទទួលទំនិញ (COD)',
-    paymentCodDesc: 'ទូទាត់ជាប្រាក់ដុល្លារ (USD) ឬប្រាក់រៀល (KHR) ពេលទំនិញទៅដល់។',
+    paymentCodDesc: 'ទូទាត់ជាប្រាក់ដុល្លារ (USD) ពេលទំនិញទៅដល់។',
   },
   footer: {
     Tagline:

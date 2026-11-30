@@ -1,8 +1,8 @@
 import type { AdminTranslationDict } from './en';
 
 export const km: AdminTranslationDict = {
-  appTitle: 'NOVATREND គ្រប់គ្រង',
-  appSubtitle: 'ប្រតិបត្តិការកម្ពុជា',
+  appTitle: 'NOVATREND',
+  appSubtitle: 'រដ្ឋបាល និងប្រតិបត្តិការ',
   navGroups: {
     overview: 'ទិដ្ឋភាពទូទៅ',
     catalog: 'បញ្ជីទំនិញ',

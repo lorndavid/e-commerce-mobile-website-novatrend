@@ -14,14 +14,14 @@ export function Pagination({ currentPage, lastPage, onPageChange }: PaginationPr
   return (
     <nav
       aria-label="Pagination"
-      className="mt-10 flex items-center justify-center gap-1.5 border-t border-[#E7EAE7] pt-8"
+      className="mt-8 flex items-center justify-center gap-1.5 border-t border-[#E7EAE7] pt-6"
     >
       <button
         type="button"
         onClick={() => onPageChange(currentPage - 1)}
         disabled={currentPage <= 1}
         aria-label="Previous page"
-        className="inline-flex h-10 w-10 items-center justify-center border border-[#E7EAE7] bg-white text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F4F7F5] disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E7EAE7] bg-white text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F4F7F5] disabled:cursor-not-allowed disabled:opacity-40"
       >
         <ChevronLeft className="h-4 w-4" />
       </button>
@@ -32,7 +32,7 @@ export function Pagination({ currentPage, lastPage, onPageChange }: PaginationPr
           type="button"
           onClick={() => onPageChange(p)}
           aria-current={p === currentPage ? 'page' : undefined}
-          className={`inline-flex h-10 min-w-[2.5rem] items-center justify-center border px-3 text-sm font-medium transition-colors ${
+          className={`inline-flex h-9 min-w-[2.25rem] items-center justify-center rounded-lg border px-2.5 text-xs font-medium transition-colors ${
             p === currentPage
               ? 'border-[#164A36] bg-[#164A36] text-white'
               : 'border-[#E7EAE7] bg-white text-[#111111] hover:border-[#164A36] hover:bg-[#F4F7F5]'
@@ -47,7 +47,7 @@ export function Pagination({ currentPage, lastPage, onPageChange }: PaginationPr
         onClick={() => onPageChange(currentPage + 1)}
         disabled={currentPage >= lastPage}
         aria-label="Next page"
-        className="inline-flex h-10 w-10 items-center justify-center border border-[#E7EAE7] bg-white text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F4F7F5] disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E7EAE7] bg-white text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F4F7F5] disabled:cursor-not-allowed disabled:opacity-40"
       >
         <ChevronRight className="h-4 w-4" />
       </button>

@@ -2,14 +2,15 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, UserCog, Shield } from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
+import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Modal } from '../../components/ui/Overlays';
+import { DataTable, type DataColumn } from '../../components/tables/DataTable';
 import {
   FormField,
   SelectInput,
   TextInput,
 } from '../../components/forms/FormControls';
-import { EmptyState, ErrorState, TableSkeleton } from '../../components/feedback/FeedbackComponents';
 import { staffApi } from '../../services/staff-api';
 import { extractApiError } from '../../services/api-client';
 import { useAdminToastStore } from '../../stores/admin-toast-store';
@@ -125,95 +126,123 @@ export function StaffRolesPage() {
     saveMutation.mutate();
   };
 
+  const columns: DataColumn<StaffUser>[] = [
+    {
+      key: 'name',
+      header: 'Staff Member',
+      render: (s) => <span className="font-medium text-[#111111]">{s.name}</span>,
+    },
+    {
+      key: 'contact',
+      header: 'Email / Phone',
+      render: (s) => (
+        <span className="text-[#606760]">
+          {s.email ?? '—'} {s.phone ? `• ${s.phone}` : ''}
+        </span>
+      ),
+    },
+    {
+      key: 'role',
+      header: 'Assigned Role',
+      render: (s) => (
+        <span className="border border-[#164A36]/20 bg-[#F1F6F3] px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase text-[#164A36]">
+          {s.roles?.join(', ') || 'staff'}
+        </span>
+      ),
+    },
+    {
+      key: 'permissions',
+      header: 'Permissions',
+      render: (s) => (
+        <span className="tabular-nums text-[#606760]">
+          {s.permissions?.length ?? 0} permissions
+        </span>
+      ),
+    },
+    {
+      key: 'last_login',
+      header: 'Last Login (ICT)',
+      render: (s) => (
+        <span className="text-[#606760]">{formatPhnomPenhDateTime(s.last_login_at)}</span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (s) => <StatusBadge status={s.status} />,
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      align: 'right',
+      render: (s) => (
+        <Button
+          size="sm"
+          variant="secondary"
+          leftIcon={<UserCog className="h-3.5 w-3.5 text-[#164A36]" />}
+          onClick={() => openEdit(s)}
+        >
+          Manage Role
+        </Button>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Staff Accounts & Role-Based Access Control"
+        title="Staff & Roles"
         subtitle="Manage NovaTrend staff accounts, assign operational roles, and inspect permission boundaries."
         actions={
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex h-10 items-center gap-2 bg-[#164A36] px-4 text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#103D2D]"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Staff Member</span>
-          </button>
+          <Button onClick={openCreate} leftIcon={<Plus className="h-4 w-4" />}>
+            Add Staff Member
+          </Button>
         }
       />
 
-      {/* Role Matrix Cards */}
+      {/* Role Matrix */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {ROLE_DEFINITIONS.map((r) => (
-          <div key={r.slug} className="border border-[#E5E8E3] bg-white p-4 text-xs">
-            <div className="flex items-center gap-2 font-semibold uppercase text-[#164A36]">
+          <div key={r.slug} className="border border-[#E5E9E5] bg-white p-4 text-xs">
+            <div className="flex items-center gap-2 font-medium uppercase tracking-[0.06em] text-[#164A36]">
               <Shield className="h-4 w-4" />
               <span>{r.name}</span>
             </div>
-            <p className="mt-1.5 leading-relaxed text-[#666E67]">{r.scope}</p>
+            <p className="mt-1.5 leading-relaxed text-[#606760]">{r.scope}</p>
           </div>
         ))}
       </div>
 
-      {isLoading ? (
-        <TableSkeleton rows={4} />
-      ) : isError ? (
-        <ErrorState message={extractApiError(error)} onRetry={() => refetch()} />
-      ) : staffList.length === 0 ? (
-        <EmptyState title="No staff members found" description="Create a staff account." />
-      ) : (
-        <div className="border border-[#E5E8E3] bg-white">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E5E8E3] bg-[#F0F2EE] text-[11px] font-semibold uppercase text-[#666E67]">
-                <tr>
-                  <th className="px-4 py-3">Staff Name</th>
-                  <th className="px-4 py-3">Email / Phone</th>
-                  <th className="px-4 py-3">Assigned Role</th>
-                  <th className="px-4 py-3">Permissions Count</th>
-                  <th className="px-4 py-3">Last Login (ICT)</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E5E8E3]">
-                {staffList.map((s) => (
-                  <tr key={s.id} className="hover:bg-[#F7F8F6]">
-                    <td className="px-4 py-3 font-semibold text-[#171A17]">{s.name}</td>
-                    <td className="px-4 py-3 text-[#666E67]">
-                      {s.email ?? '—'} {s.phone ? `• ${s.phone}` : ''}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="bg-[#F0F2EE] px-2.5 py-1 font-mono text-[11px] font-semibold uppercase text-[#164A36]">
-                        {s.roles?.join(', ') || 'staff'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-[#666E67]">
-                      {s.permissions?.length ?? 0} permissions
-                    </td>
-                    <td className="px-4 py-3 text-[#666E67]">
-                      {formatPhnomPenhDateTime(s.last_login_at)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={s.status} />
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(s)}
-                        className="inline-flex items-center gap-1 border border-[#E5E8E3] bg-white px-3 py-1.5 font-semibold text-[#171A17] hover:border-[#164A36]"
-                      >
-                        <UserCog className="h-3.5 w-3.5 text-[#164A36]" />
-                        <span>Manage Role</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <DataTable
+        data={staffList}
+        columns={columns}
+        keyExtractor={(s) => s.id}
+        isLoading={isLoading}
+        isError={isError}
+        errorMessage={extractApiError(error)}
+        onRetry={() => refetch()}
+        emptyTitle="No staff members found"
+        emptyDescription="Create a staff account."
+        mobileCardRender={(s) => (
+          <div className="space-y-2.5 text-xs">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="font-medium text-[#111111]">{s.name}</p>
+                <p className="text-[11px] text-[#606760]">{s.email ?? s.phone ?? '—'}</p>
+              </div>
+              <Button size="sm" variant="secondary" onClick={() => openEdit(s)}>
+                Manage Role
+              </Button>
+            </div>
+            <div className="flex items-center justify-between border-t border-[#E5E9E5] pt-2">
+              <span className="font-mono text-[11px] uppercase text-[#164A36]">
+                {s.roles?.join(', ') || 'staff'}
+              </span>
+              <StatusBadge status={s.status} />
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      />
 
       <Modal
         isOpen={modalOpen}
@@ -293,21 +322,13 @@ export function StaffRolesPage() {
             </FormField>
           </div>
 
-          <div className="flex justify-end gap-2 pt-3">
-            <button
-              type="button"
-              onClick={() => setModalOpen(false)}
-              className="border border-[#E5E8E3] px-4 py-2 text-xs font-semibold uppercase"
-            >
+          <div className="flex justify-end gap-2.5 border-t border-[#E5E9E5] pt-4">
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saveMutation.isPending}
-              className="bg-[#164A36] px-5 py-2 text-xs font-semibold uppercase text-white"
-            >
+            </Button>
+            <Button type="submit" disabled={saveMutation.isPending}>
               Save Staff Account
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>

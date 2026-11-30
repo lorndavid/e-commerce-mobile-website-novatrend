@@ -39,7 +39,7 @@ export function VariantSelector({
               role="radio"
               aria-checked={isSelected}
               onClick={() => onSelect(variant)}
-              className={`border px-3.5 py-2 text-xs font-medium transition-colors ${
+              className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors ${
                 isSelected
                   ? 'border-[#164A36] bg-[#164A36] text-white'
                   : isAvailable

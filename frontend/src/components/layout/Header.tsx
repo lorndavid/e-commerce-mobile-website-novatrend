@@ -5,14 +5,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Container } from '../common/Container';
 import { Drawer } from '../common/Drawer';
 import { useTranslation } from '../../hooks/useTranslation';
-import { useCurrency } from '../../hooks/useCurrency';
 import { useAuthStore } from '../../stores/auth-store';
 import { cartApi } from '../../services/cart-api';
 import { wishlistApi } from '../../services/wishlist-api';
 
 export function Header() {
   const { t, language, setLanguage } = useTranslation();
-  const { currency, setCurrency } = useCurrency();
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
   const location = useLocation();
@@ -68,15 +66,15 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E7EAE7] bg-white">
-      <Container className="flex h-16 items-center justify-between gap-4 lg:h-[72px]">
+    <header className="sticky top-0 z-40 border-b border-[#E7EAE7]/80 bg-white/95 backdrop-blur-md">
+      <Container className="flex h-14 items-center justify-between gap-3 lg:h-[60px]">
         {/* Left: Brand Logo */}
         <div className="flex items-center gap-2">
           <Link
             to="/"
             className="flex flex-col leading-none text-[#111111] transition-opacity hover:opacity-85"
           >
-            <span className="text-lg font-semibold tracking-[0.18em] text-[#164A36] uppercase sm:text-xl">
+            <span className="text-base font-semibold tracking-[0.16em] text-[#164A36] uppercase sm:text-lg">
               NOVATREND
             </span>
           </Link>
@@ -85,7 +83,7 @@ export function Header() {
         {/* Center: Desktop Navigation */}
         <nav
           aria-label="Main Navigation"
-          className="hidden items-center gap-5 lg:flex xl:gap-7"
+          className="hidden items-center gap-1 lg:flex xl:gap-2"
         >
           {navItems.map((item) => {
             const active = isNavItemActive(item.to);
@@ -94,37 +92,34 @@ export function Header() {
                 key={item.to}
                 to={item.to}
                 aria-current={active ? 'page' : undefined}
-                className={`group relative py-2 text-[12px] font-medium tracking-[0.05em] uppercase transition-colors duration-200 ${
-                  active ? 'text-[#164A36]' : 'text-[#111111] hover:text-[#164A36]'
+                className={`group relative rounded-full px-3 py-1.5 text-[11px] font-medium tracking-[0.05em] uppercase transition-colors duration-200 ${
+                  active
+                    ? 'bg-[#F1F6F3] text-[#164A36]'
+                    : 'text-[#111111] hover:bg-[#FAFBFA] hover:text-[#164A36]'
                 }`}
               >
                 <span>{item.label}</span>
-                <span
-                  className={`absolute bottom-0 left-0 h-[1.5px] w-full origin-left bg-[#164A36] transition-transform duration-200 ${
-                    active ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
-                  }`}
-                />
               </Link>
             );
           })}
         </nav>
 
         {/* Right: Utilities */}
-        <div className="flex items-center gap-1 sm:gap-2">
+        <div className="flex items-center gap-1 sm:gap-1.5">
           {/* Desktop Language Switch EN / KH */}
           <div
             role="group"
             aria-label="Language selector"
-            className="hidden items-center border border-[#E7EAE7] text-[11px] font-medium lg:flex"
+            className="hidden items-center overflow-hidden rounded-full border border-[#E7EAE7] bg-[#FAFBFA] p-0.5 text-[11px] font-medium lg:flex"
           >
             <button
               type="button"
               onClick={() => setLanguage('en')}
               aria-pressed={language === 'en'}
-              className={`px-2 py-1 transition-colors ${
+              className={`rounded-full px-2.5 py-0.5 transition-colors ${
                 language === 'en'
                   ? 'bg-[#164A36] text-white'
-                  : 'bg-white text-[#5F665F] hover:text-[#111111]'
+                  : 'text-[#5F665F] hover:text-[#111111]'
               }`}
             >
               EN
@@ -133,45 +128,13 @@ export function Header() {
               type="button"
               onClick={() => setLanguage('km')}
               aria-pressed={language === 'km'}
-              className={`px-2 py-1 transition-colors ${
+              className={`rounded-full px-2.5 py-0.5 transition-colors ${
                 language === 'km'
                   ? 'bg-[#164A36] text-white'
-                  : 'bg-white text-[#5F665F] hover:text-[#111111]'
+                  : 'text-[#5F665F] hover:text-[#111111]'
               }`}
             >
               ខ្មែរ
-            </button>
-          </div>
-
-          {/* Desktop Currency Switch USD / KHR */}
-          <div
-            role="group"
-            aria-label="Currency selector"
-            className="hidden items-center border border-[#E7EAE7] text-[11px] font-medium lg:flex"
-          >
-            <button
-              type="button"
-              onClick={() => setCurrency('USD')}
-              aria-pressed={currency === 'USD'}
-              className={`px-2 py-1 transition-colors ${
-                currency === 'USD'
-                  ? 'bg-[#164A36] text-white'
-                  : 'bg-white text-[#5F665F] hover:text-[#111111]'
-              }`}
-            >
-              USD
-            </button>
-            <button
-              type="button"
-              onClick={() => setCurrency('KHR')}
-              aria-pressed={currency === 'KHR'}
-              className={`px-2 py-1 transition-colors ${
-                currency === 'KHR'
-                  ? 'bg-[#164A36] text-white'
-                  : 'bg-white text-[#5F665F] hover:text-[#111111]'
-              }`}
-            >
-              KHR
             </button>
           </div>
 
@@ -180,29 +143,29 @@ export function Header() {
             type="button"
             onClick={() => setSearchOpen((prev) => !prev)}
             aria-label="Toggle search bar"
-            className="inline-flex h-10 w-10 items-center justify-center text-[#111111] transition-colors hover:text-[#164A36]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-[#F1F6F3] hover:text-[#164A36]"
           >
-            {searchOpen ? <X className="h-[18px] w-[18px]" /> : <Search className="h-[18px] w-[18px]" />}
+            {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
           </button>
 
           {/* Desktop Account Link */}
           <Link
             to={user ? '/my-account' : '/login'}
             aria-label={t.nav.account}
-            className="hidden h-10 w-10 items-center justify-center text-[#111111] transition-colors hover:text-[#164A36] lg:inline-flex"
+            className="hidden h-8 w-8 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-[#F1F6F3] hover:text-[#164A36] lg:inline-flex"
           >
-            <User className="h-[18px] w-[18px]" />
+            <User className="h-4 w-4" />
           </Link>
 
           {/* Desktop Wishlist Link */}
           <Link
             to="/wishlist"
             aria-label={t.nav.wishlist}
-            className="relative hidden h-10 w-10 items-center justify-center text-[#111111] transition-colors hover:text-[#164A36] lg:inline-flex"
+            className="relative hidden h-8 w-8 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-[#F1F6F3] hover:text-[#164A36] lg:inline-flex"
           >
-            <Heart className="h-[18px] w-[18px]" />
+            <Heart className="h-4 w-4" />
             {wishlistCount > 0 && (
-              <span className="absolute right-1.5 top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#2F7655] px-1 text-[10px] font-semibold text-white">
+              <span className="absolute right-0 top-0 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#2F7655] px-1 text-[10px] font-semibold text-white">
                 {wishlistCount}
               </span>
             )}
@@ -212,12 +175,12 @@ export function Header() {
           <Link
             to="/cart"
             aria-label={`${t.nav.cart} (${cartCount})`}
-            className="relative inline-flex h-10 w-10 items-center justify-center text-[#111111] transition-colors hover:text-[#164A36]"
+            className="relative inline-flex h-8 w-8 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-[#F1F6F3] hover:text-[#164A36]"
           >
-            <ShoppingBag className="h-[18px] w-[18px]" />
+            <ShoppingBag className="h-4 w-4" />
             <span
               data-testid="cart-badge-count"
-              className="absolute right-1 top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#164A36] px-1 text-[10px] font-semibold text-white transition-transform duration-200"
+              className="absolute right-0 top-0 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#164A36] px-1 text-[10px] font-semibold text-white transition-transform duration-200"
             >
               {cartCount}
             </span>
@@ -228,32 +191,32 @@ export function Header() {
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open navigation menu"
-            className="inline-flex h-10 w-10 items-center justify-center text-[#111111] transition-colors hover:text-[#164A36] lg:hidden"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-[#F1F6F3] hover:text-[#164A36] lg:hidden"
           >
-            <Menu className="h-5 w-5" />
+            <Menu className="h-4 w-4" />
           </button>
         </div>
       </Container>
 
       {/* Expandable Search Bar */}
       {searchOpen && (
-        <div className="border-t border-[#E7EAE7] bg-[#FAFBFA] py-3.5">
+        <div className="border-t border-[#E7EAE7] bg-[#FAFBFA] py-2.5">
           <Container>
             <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
               <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#858B85]" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#858B85]" />
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t.nav.searchPlaceholder}
                   autoFocus
-                  className="h-11 w-full border border-[#E7EAE7] bg-white pl-10 pr-4 text-sm text-[#111111] placeholder:text-[#858B85] focus:border-[#164A36] focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-[#E7EAE7] bg-white pl-9 pr-3 text-xs text-[#111111] placeholder:text-[#858B85] focus:border-[#164A36] focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
-                className="h-11 bg-[#164A36] px-6 text-xs font-medium uppercase tracking-wider text-white transition-colors hover:bg-[#103D2D]"
+                className="h-9 rounded-full bg-[#164A36] px-5 text-[11px] font-medium uppercase tracking-wider text-white transition-colors hover:bg-[#103D2D]"
               >
                 {t.shop.search}
               </button>
@@ -320,7 +283,7 @@ export function Header() {
             </Link>
           </nav>
 
-          {/* Mobile Language & Currency Controls */}
+          {/* Mobile Language Control */}
           <div className="space-y-3 border-t border-[#E7EAE7] pt-4">
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium text-[#5F665F]">Language</span>
@@ -342,30 +305,6 @@ export function Header() {
                   }`}
                 >
                   ភាសាខ្មែរ
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[#5F665F]">Currency</span>
-              <div className="flex border border-[#E7EAE7]">
-                <button
-                  type="button"
-                  onClick={() => setCurrency('USD')}
-                  className={`px-3 py-1 font-medium ${
-                    currency === 'USD' ? 'bg-[#164A36] text-white' : 'bg-white text-[#111111]'
-                  }`}
-                >
-                  USD ($)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCurrency('KHR')}
-                  className={`px-3 py-1 font-medium ${
-                    currency === 'KHR' ? 'bg-[#164A36] text-white' : 'bg-white text-[#111111]'
-                  }`}
-                >
-                  KHR (៛)
                 </button>
               </div>
             </div>

@@ -3,7 +3,6 @@ import { formatDisplayPrice } from '../utils/currency';
 import type { FormattedPricePair } from '../types/api';
 
 export function useCurrency() {
-  const currency = usePreferencesStore((s) => s.currency);
   const exchangeRate = usePreferencesStore((s) => s.exchangeRate);
   const setCurrency = usePreferencesStore((s) => s.setCurrency);
 
@@ -11,11 +10,11 @@ export function useCurrency() {
     usdAmountOrPair: string | FormattedPricePair | undefined | null,
     overrideRate?: string
   ) => {
-    return formatDisplayPrice(usdAmountOrPair, currency, overrideRate ?? exchangeRate);
+    return formatDisplayPrice(usdAmountOrPair, 'USD', overrideRate ?? exchangeRate);
   };
 
   return {
-    currency,
+    currency: 'USD' as const,
     exchangeRate,
     setCurrency,
     formatPrice,

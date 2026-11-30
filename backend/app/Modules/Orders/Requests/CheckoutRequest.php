@@ -19,7 +19,8 @@ class CheckoutRequest extends FormRequest
 
             // Optional direct items array if client submits items directly; otherwise uses active cart
             'items' => ['nullable', 'array', 'min:1'],
-            'items.*.product_variant_id' => ['required_with:items', 'integer', 'exists:product_variants,id'],
+            'items.*.product_id' => ['nullable', 'required_without:items.*.product_variant_id', 'integer', 'exists:products,id'],
+            'items.*.product_variant_id' => ['nullable', 'required_without:items.*.product_id', 'integer', 'exists:product_variants,id'],
             'items.*.quantity' => ['required_with:items', 'integer', 'min:1', 'max:50'],
 
             // Customer contact (at least one of email or phone is required)

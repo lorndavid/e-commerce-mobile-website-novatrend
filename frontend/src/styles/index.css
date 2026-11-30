@@ -41,8 +41,14 @@
     }
   }
 
+  ::selection {
+    background-color: #F1F6F3;
+    color: #164A36;
+  }
+
   :focus-visible {
-    outline: 2px solid #164A36;
+    outline: 2px solid rgba(22, 74, 54, 0.35);
     outline-offset: 2px;
+    border-radius: 6px;
   }
 }

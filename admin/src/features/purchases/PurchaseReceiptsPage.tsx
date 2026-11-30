@@ -8,7 +8,10 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
+import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { ConfirmDialog } from '../../components/ui/Overlays';
+import { Card, CardBody, CardHeader } from '../../components/ui/Card';
 import {
   FormField,
   SelectInput,
@@ -45,6 +48,7 @@ export function PurchaseReceiptsPage() {
   const [sessionReceipts, setSessionReceipts] = useState<PurchaseReceipt[]>(() =>
     purchaseApi.getRecentReceipts()
   );
+  const [confirmReceiptTarget, setConfirmReceiptTarget] = useState<PurchaseReceipt | null>(null);
 
   const defaultExpiry = (() => {
     const d = new Date();
@@ -54,7 +58,10 @@ export function PurchaseReceiptsPage() {
 
   const [supplierId, setSupplierId] = useState<number>(0);
   const [receiptNumber, setReceiptNumber] = useState(
-    () => `PR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`
+    () =>
+      `PR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(
+        100 + Math.random() * 900
+      )}`
   );
   const [referenceInvoice, setReferenceInvoice] = useState('');
   const [receivedDate, setReceivedDate] = useState(() =>
@@ -83,7 +90,6 @@ export function PurchaseReceiptsPage() {
     }))
   );
 
-  // Also fetch purchase_receive stock movements from the database to display confirmed receiving history
   const { data: movementsData } = useQuery({
     queryKey: ['admin-purchase-movements'],
     queryFn: () => inventoryApi.getMovements({ movement_type: 'purchase_receive' }),
@@ -130,7 +136,9 @@ export function PurchaseReceiptsPage() {
     onSuccess: (created) => {
       setSessionReceipts(purchaseApi.getRecentReceipts());
       setReceiptNumber(
-        `PR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`
+        `PR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(
+          100 + Math.random() * 900
+        )}`
       );
       setItems([]);
       pushToast({
@@ -152,6 +160,7 @@ export function PurchaseReceiptsPage() {
     mutationFn: (receiptId: number) => purchaseApi.confirmReceipt(receiptId),
     onSuccess: (confirmed) => {
       setSessionReceipts(purchaseApi.getRecentReceipts());
+      setConfirmReceiptTarget(null);
       queryClient.invalidateQueries({ queryKey: ['admin-batches'] });
       queryClient.invalidateQueries({ queryKey: ['admin-inventory-overview'] });
       queryClient.invalidateQueries({ queryKey: ['admin-purchase-movements'] });
@@ -163,6 +172,7 @@ export function PurchaseReceiptsPage() {
       });
     },
     onError: (err) => {
+      setConfirmReceiptTarget(null);
       pushToast({
         type: 'error',
         title: 'Confirmation failed',
@@ -181,241 +191,264 @@ export function PurchaseReceiptsPage() {
     0
   );
 
+  const draftCount = sessionReceipts.filter((r) => r.status === 'draft').length;
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Purchase Receipts & Stock Receiving"
-        subtitle="Two-stage receiving governance: Save as Draft for review, then Confirm to create FEFO batches and increase sellable stock."
+        title="Purchase Receipts"
+        subtitle="Structured FEFO stock intake: 1. Supplier → 2. Variants & Costs → 3. Batch & Expiry → 4. Draft Review → 5. Confirm Receipt."
       />
 
-      {/* Stage 1: Create Draft Purchase Receipt Form */}
-      <form
-        onSubmit={handleCreateSubmit}
-        className="space-y-5 border border-[#E5E8E3] bg-white p-6"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E8E3] pb-4">
-          <div className="flex items-center gap-2">
-            <FileSpreadsheet className="h-5 w-5 text-[#164A36]" />
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-[#171A17]">
-              New Stock Purchase Receipt (Saves as Draft)
-            </h2>
-          </div>
-          <span className="text-xs text-[#666E67]">
-            Estimated Total Cost:{' '}
-            <strong className="text-[#164A36]">
-              {formatMoney(draftSubtotal.toFixed(2))}
-            </strong>
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-          <FormField label="1. Select Supplier" htmlFor="po-supplier" required>
-            <SelectInput
-              id="po-supplier"
-              value={supplierId || suppliers[0]?.id || ''}
-              onChange={(e) => setSupplierId(Number(e.target.value))}
-            >
-              {suppliers.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </SelectInput>
-          </FormField>
-
-          <FormField label="Receipt Number" htmlFor="po-number" required>
-            <TextInput
-              id="po-number"
-              required
-              value={receiptNumber}
-              onChange={(e) => setReceiptNumber(e.target.value)}
-            />
-          </FormField>
-
-          <FormField label="Supplier Reference Invoice" htmlFor="po-invoice">
-            <TextInput
-              id="po-invoice"
-              value={referenceInvoice}
-              onChange={(e) => setReferenceInvoice(e.target.value)}
-              placeholder="e.g. INV-KR-2026-09"
-            />
-          </FormField>
-
-          <FormField label="Received Date" htmlFor="po-date" required>
-            <TextInput
-              id="po-date"
-              type="date"
-              required
-              value={receivedDate}
-              onChange={(e) => setReceivedDate(e.target.value)}
-            />
-          </FormField>
-        </div>
-
-        {/* Line Items */}
-        <div className="space-y-3 border-t border-[#E5E8E3] pt-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#171A17]">
-              2. Batch Line Items (Expiry Date Must Be in the Future)
-            </h3>
-            <button
-              type="button"
-              onClick={addLineItem}
-              className="inline-flex items-center gap-1 border border-[#164A36] px-3 py-1.5 text-xs font-semibold text-[#164A36] hover:bg-[#164A36] hover:text-white"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Add Variant Batch Line</span>
-            </button>
-          </div>
-
-          {items.length === 0 ? (
-            <div className="border border-dashed border-[#E5E8E3] bg-[#F7F8F6] p-6 text-center text-xs text-[#666E67]">
-              Click &ldquo;Add Variant Batch Line&rdquo; to enter product variants, batch numbers, expiry dates, quantities, and unit costs.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {items.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="grid grid-cols-1 gap-3 border border-[#E5E8E3] bg-[#F7F8F6] p-3.5 sm:grid-cols-12"
-                >
-                  <div className="sm:col-span-4">
-                    <FormField label="Product Variant" required>
-                      <SelectInput
-                        value={item.product_variant_id}
-                        onChange={(e) => {
-                          const copy = [...items];
-                          copy[idx].product_variant_id = Number(e.target.value);
-                          setItems(copy);
-                        }}
-                      >
-                        {allVariants.map((v) => (
-                          <option key={v.id} value={v.id}>
-                            {v.label}
-                          </option>
-                        ))}
-                      </SelectInput>
-                    </FormField>
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <FormField label="Batch Number" required>
-                      <TextInput
-                        required
-                        value={item.batch_number}
-                        onChange={(e) => {
-                          const copy = [...items];
-                          copy[idx].batch_number = e.target.value;
-                          setItems(copy);
-                        }}
-                      />
-                    </FormField>
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <FormField label="Expiry Date" required>
-                      <TextInput
-                        type="date"
-                        required
-                        value={item.expiry_date}
-                        onChange={(e) => {
-                          const copy = [...items];
-                          copy[idx].expiry_date = e.target.value;
-                          setItems(copy);
-                        }}
-                      />
-                    </FormField>
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <FormField label="Quantity" required>
-                      <TextInput
-                        type="number"
-                        min="1"
-                        required
-                        value={item.quantity}
-                        onChange={(e) => {
-                          const copy = [...items];
-                          copy[idx].quantity = Number(e.target.value);
-                          setItems(copy);
-                        }}
-                      />
-                    </FormField>
-                  </div>
-
-                  <div className="flex items-end gap-2 sm:col-span-2">
-                    <div className="flex-1">
-                      <FormField label="Unit Cost ($)" required>
-                        <TextInput
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          required
-                          value={item.unit_cost}
-                          onChange={(e) => {
-                            const copy = [...items];
-                            copy[idx].unit_cost = e.target.value;
-                            setItems(copy);
-                          }}
-                        />
-                      </FormField>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setItems((prev) => prev.filter((_, i) => i !== idx))
-                      }
-                      aria-label="Remove line"
-                      className="mb-0.5 inline-flex h-10 w-10 items-center justify-center border border-[#E5E8E3] bg-white text-red-700"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <FormField label="Receipt Notes (Optional)" htmlFor="po-notes">
-          <TextareaInput
-            id="po-notes"
-            rows={2}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Inspection notes or air-freight airwaybill reference..."
-          />
-        </FormField>
-
-        <div className="flex items-center justify-between border-t border-[#E5E8E3] pt-4">
-          <p className="flex items-center gap-1.5 text-xs text-[#666E67]">
-            <ShieldCheck className="h-4 w-4 text-[#164A36]" />
-            <span>
-              Saving a Draft receipt does not alter live inventory until confirmed by authorized staff.
-            </span>
-          </p>
-          <button
-            type="submit"
-            disabled={items.length === 0 || createDraftMutation.isPending}
-            className="h-10 bg-[#164A36] px-6 text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#103D2D] disabled:opacity-50"
+      {/* Structured Receiving Progress Guide */}
+      <div className="grid grid-cols-2 gap-2 border border-[#E5E9E5] bg-white p-3.5 text-[11px] sm:grid-cols-6">
+        {[
+          { step: '1. Supplier', done: Boolean(supplierId || suppliers.length > 0) },
+          { step: '2. Variants', done: items.length > 0 },
+          { step: '3. Qty & Cost', done: items.length > 0 },
+          { step: '4. Batch & Expiry', done: items.every((i) => i.batch_number && i.expiry_date) && items.length > 0 },
+          { step: '5. Draft Review', done: draftCount > 0 },
+          { step: '6. Confirm Receipt', done: sessionReceipts.some((r) => r.status === 'confirmed') },
+        ].map((item) => (
+          <div
+            key={item.step}
+            className={`border px-2.5 py-2 font-medium ${
+              item.done
+                ? 'border-[#164A36]/30 bg-[#F1F6F3] text-[#164A36]'
+                : 'border-[#E5E9E5] bg-[#F7F8F7] text-[#606760]'
+            }`}
           >
-            {createDraftMutation.isPending ? 'Saving Draft...' : 'Save Draft Purchase Receipt'}
-          </button>
-        </div>
-      </form>
+            {item.step}
+          </div>
+        ))}
+      </div>
+
+      {/* Stage 1: Create Draft Purchase Receipt Form */}
+      <Card>
+        <form onSubmit={handleCreateSubmit}>
+          <CardHeader
+            title="Stage 1 — Create Draft Purchase Receipt"
+            subtitle="Draft receipts require confirmation before increasing sellable stock."
+            action={
+              <span className="flex items-center gap-1.5 text-xs text-[#606760]">
+                <FileSpreadsheet className="h-4 w-4 text-[#164A36]" />
+                <span>Estimated Total:</span>
+                <strong className="tabular-nums text-[#164A36]">
+                  {formatMoney(draftSubtotal.toFixed(2))}
+                </strong>
+              </span>
+            }
+          />
+          <CardBody className="space-y-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <FormField label="1. Select Supplier" htmlFor="po-supplier" required>
+                <SelectInput
+                  id="po-supplier"
+                  value={supplierId || suppliers[0]?.id || ''}
+                  onChange={(e) => setSupplierId(Number(e.target.value))}
+                >
+                  {suppliers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </SelectInput>
+              </FormField>
+
+              <FormField label="Receipt Number" htmlFor="po-number" required>
+                <TextInput
+                  id="po-number"
+                  required
+                  value={receiptNumber}
+                  onChange={(e) => setReceiptNumber(e.target.value)}
+                />
+              </FormField>
+
+              <FormField label="Supplier Invoice Ref" htmlFor="po-invoice">
+                <TextInput
+                  id="po-invoice"
+                  value={referenceInvoice}
+                  onChange={(e) => setReferenceInvoice(e.target.value)}
+                  placeholder="e.g. INV-KR-2026-09"
+                />
+              </FormField>
+
+              <FormField label="Received Date" htmlFor="po-date" required>
+                <TextInput
+                  id="po-date"
+                  type="date"
+                  required
+                  value={receivedDate}
+                  onChange={(e) => setReceivedDate(e.target.value)}
+                />
+              </FormField>
+            </div>
+
+            {/* Batch Line Items */}
+            <div className="space-y-3 border-t border-[#E5E9E5] pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#111111]">
+                  2–4. Variants, Quantities, Costs, Batch Numbers & Future Expiry
+                </h3>
+                <Button
+                  size="sm"
+                  variant="soft"
+                  leftIcon={<Plus className="h-3.5 w-3.5" />}
+                  onClick={addLineItem}
+                >
+                  Add Variant Batch Line
+                </Button>
+              </div>
+
+              {items.length === 0 ? (
+                <div className="border border-dashed border-[#E5E9E5] bg-[#F7F8F7] p-6 text-center text-xs text-[#606760]">
+                  Click &ldquo;Add Variant Batch Line&rdquo; to enter product variants, batch numbers, expiry dates, quantities, and unit costs.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {items.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-1 gap-3 border border-[#E5E9E5] bg-[#F7F8F7] p-3.5 sm:grid-cols-12"
+                    >
+                      <div className="sm:col-span-4">
+                        <FormField label="Product Variant" required>
+                          <SelectInput
+                            value={item.product_variant_id}
+                            onChange={(e) => {
+                              const copy = [...items];
+                              copy[idx].product_variant_id = Number(e.target.value);
+                              setItems(copy);
+                            }}
+                          >
+                            {allVariants.map((v) => (
+                              <option key={v.id} value={v.id}>
+                                {v.label}
+                              </option>
+                            ))}
+                          </SelectInput>
+                        </FormField>
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <FormField label="Batch Number" required>
+                          <TextInput
+                            required
+                            value={item.batch_number}
+                            onChange={(e) => {
+                              const copy = [...items];
+                              copy[idx].batch_number = e.target.value;
+                              setItems(copy);
+                            }}
+                          />
+                        </FormField>
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <FormField label="Expiry Date" required>
+                          <TextInput
+                            type="date"
+                            required
+                            value={item.expiry_date}
+                            onChange={(e) => {
+                              const copy = [...items];
+                              copy[idx].expiry_date = e.target.value;
+                              setItems(copy);
+                            }}
+                          />
+                        </FormField>
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <FormField label="Quantity" required>
+                          <TextInput
+                            type="number"
+                            min="1"
+                            required
+                            value={item.quantity}
+                            onChange={(e) => {
+                              const copy = [...items];
+                              copy[idx].quantity = Number(e.target.value);
+                              setItems(copy);
+                            }}
+                          />
+                        </FormField>
+                      </div>
+
+                      <div className="flex items-end gap-2 sm:col-span-2">
+                        <div className="flex-1">
+                          <FormField label="Unit Cost ($)" required>
+                            <TextInput
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              required
+                              value={item.unit_cost}
+                              onChange={(e) => {
+                                const copy = [...items];
+                                copy[idx].unit_cost = e.target.value;
+                                setItems(copy);
+                              }}
+                            />
+                          </FormField>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setItems((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          aria-label="Remove line"
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-[#E5E9E5] bg-white text-red-700 hover:border-red-700"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <FormField label="Receipt Notes (Optional)" htmlFor="po-notes">
+              <TextareaInput
+                id="po-notes"
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Inspection notes or air-freight airwaybill reference..."
+              />
+            </FormField>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E9E5] pt-4">
+              <p className="flex items-center gap-1.5 text-xs text-[#606760]">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-[#164A36]" />
+                <span>
+                  Draft receipts can be reviewed below before confirming batch creation.
+                </span>
+              </p>
+              <Button
+                type="submit"
+                disabled={items.length === 0 || createDraftMutation.isPending}
+              >
+                {createDraftMutation.isPending
+                  ? 'Saving Draft...'
+                  : '5. Save Draft Purchase Receipt'}
+              </Button>
+            </div>
+          </CardBody>
+        </form>
+      </Card>
 
       {/* Stage 2: Review & Confirm Purchase Receipts */}
       {sessionReceipts.length > 0 && (
-        <div className="border border-[#E5E8E3] bg-white">
-          <div className="border-b border-[#E5E8E3] px-5 py-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-[#171A17]">
-              Created Purchase Receipts (Review & Confirm)
-            </h2>
-          </div>
-
+        <Card>
+          <CardHeader
+            title="Stage 2 — Review Draft & Confirmed Receipts"
+            subtitle="Only Confirmed receipts allocate inventory batches."
+          />
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E5E8E3] bg-[#F0F2EE] text-[11px] font-semibold uppercase text-[#666E67]">
+              <thead className="border-b border-[#E5E9E5] bg-[#F7F8F7] text-[11px] font-medium uppercase tracking-[0.06em] text-[#606760]">
                 <tr>
                   <th className="px-4 py-3">Receipt #</th>
                   <th className="px-4 py-3">Supplier</th>
@@ -426,22 +459,22 @@ export function PurchaseReceiptsPage() {
                   <th className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E8E3]">
+              <tbody className="divide-y divide-[#E5E9E5]">
                 {sessionReceipts.map((r) => (
-                  <tr key={r.id} className="hover:bg-[#F7F8F6]">
-                    <td className="px-4 py-3 font-mono font-semibold text-[#164A36]">
+                  <tr key={r.id} className="transition-colors hover:bg-[#F4F7F5]/65">
+                    <td className="px-4 py-3 font-mono font-medium text-[#164A36]">
                       {r.receipt_number}
                     </td>
-                    <td className="px-4 py-3 font-medium text-[#171A17]">
+                    <td className="px-4 py-3 font-medium text-[#111111]">
                       {r.supplier?.name ?? `Supplier #${r.supplier_id}`}
                     </td>
-                    <td className="px-4 py-3 text-[#666E67]">
+                    <td className="px-4 py-3 text-[#606760]">
                       {formatPhnomPenhDate(r.received_date)}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="tabular-nums px-4 py-3">
                       {r.items?.length ?? 0} batch line(s)
                     </td>
-                    <td className="px-4 py-3 font-semibold text-[#171A17]">
+                    <td className="tabular-nums px-4 py-3 font-semibold text-[#111111]">
                       {formatMoney(r.total_cost)}
                     </td>
                     <td className="px-4 py-3">
@@ -449,17 +482,16 @@ export function PurchaseReceiptsPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       {r.status === 'draft' && canConfirm ? (
-                        <button
-                          type="button"
+                        <Button
+                          size="sm"
                           disabled={confirmMutation.isPending}
-                          onClick={() => confirmMutation.mutate(r.id)}
-                          className="inline-flex items-center gap-1.5 bg-[#164A36] px-3 py-1.5 text-xs font-semibold uppercase text-white hover:bg-[#103D2D]"
+                          leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                          onClick={() => setConfirmReceiptTarget(r)}
                         >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>Confirm & Receive Stock</span>
-                        </button>
+                          6. Confirm & Receive
+                        </Button>
                       ) : (
-                        <span className="font-semibold text-[#164A36]">
+                        <span className="font-medium text-[#164A36]">
                           Confirmed ({formatPhnomPenhDateTime(r.confirmed_at)})
                         </span>
                       )}
@@ -469,20 +501,15 @@ export function PurchaseReceiptsPage() {
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Confirmed Stock Receiving Ledger from Database */}
-      <div className="border border-[#E5E8E3] bg-white">
-        <div className="border-b border-[#E5E8E3] px-5 py-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#171A17]">
-            Confirmed Purchase Receipt Batch Ledger (Database History)
-          </h2>
-        </div>
-
+      <Card>
+        <CardHeader title="Confirmed Purchase Receipt Batch Ledger (Database History)" />
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#E5E8E3] bg-[#F0F2EE] text-[11px] font-semibold uppercase text-[#666E67]">
+            <thead className="border-b border-[#E5E9E5] bg-[#F7F8F7] text-[11px] font-medium uppercase tracking-[0.06em] text-[#606760]">
               <tr>
                 <th className="px-4 py-3">Confirmed At (ICT)</th>
                 <th className="px-4 py-3">Receipt Reference</th>
@@ -492,36 +519,56 @@ export function PurchaseReceiptsPage() {
                 <th className="px-4 py-3">Confirmed By</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5E8E3]">
-              {(movementsData?.movements ?? []).map((m) => (
-                <tr key={m.id} className="hover:bg-[#F7F8F6]">
-                  <td className="px-4 py-3 text-[#666E67]">
-                    {formatPhnomPenhDateTime(m.created_at)}
-                  </td>
-                  <td className="px-4 py-3 font-medium text-[#171A17]">
-                    {m.reason}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="font-semibold text-[#171A17]">
-                      {m.variant?.product?.name}
-                    </span>{' '}
-                    ({m.variant?.variant_name})
-                  </td>
-                  <td className="px-4 py-3 font-mono font-semibold text-[#164A36]">
-                    {m.batch?.batch_number}
-                  </td>
-                  <td className="px-4 py-3 font-bold text-[#164A36]">
-                    +{m.quantity_change} units
-                  </td>
-                  <td className="px-4 py-3 text-[#666E67]">
-                    {m.performer?.name ?? 'Inventory Staff'}
+            <tbody className="divide-y divide-[#E5E9E5]">
+              {(movementsData?.movements ?? []).length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-[#606760]">
+                    No confirmed receiving movements recorded yet.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                (movementsData?.movements ?? []).map((m) => (
+                  <tr key={m.id} className="transition-colors hover:bg-[#F4F7F5]/65">
+                    <td className="px-4 py-3 text-[#606760]">
+                      {formatPhnomPenhDateTime(m.created_at)}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-[#111111]">{m.reason}</td>
+                    <td className="px-4 py-3">
+                      <span className="font-medium text-[#111111]">
+                        {m.variant?.product?.name}
+                      </span>{' '}
+                      <span className="text-[#606760]">({m.variant?.variant_name})</span>
+                    </td>
+                    <td className="px-4 py-3 font-mono font-medium text-[#164A36]">
+                      {m.batch?.batch_number}
+                    </td>
+                    <td className="tabular-nums px-4 py-3 font-semibold text-[#164A36]">
+                      +{m.quantity_change} units
+                    </td>
+                    <td className="px-4 py-3 text-[#606760]">
+                      {m.performer?.name ?? 'Inventory Staff'}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
-      </div>
+      </Card>
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmReceiptTarget)}
+        onClose={() => setConfirmReceiptTarget(null)}
+        onConfirm={() =>
+          confirmReceiptTarget && confirmMutation.mutate(confirmReceiptTarget.id)
+        }
+        title="Confirm Purchase Receipt & Create Batches"
+        description={`Confirm receipt ${confirmReceiptTarget?.receipt_number ?? ''} (${formatMoney(
+          confirmReceiptTarget?.total_cost ?? '0.00'
+        )})? This locks the receipt and adds sellable FEFO batch stock.`}
+        confirmLabel="Confirm & Receive Stock"
+        isPending={confirmMutation.isPending}
+      />
     </div>
   );
 }

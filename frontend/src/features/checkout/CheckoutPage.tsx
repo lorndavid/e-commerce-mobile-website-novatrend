@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -11,21 +11,31 @@ import {
   Building2,
   Banknote,
   Lock,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import { Container } from '../../components/common/Container';
 import { PageMeta } from '../../components/common/PageMeta';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { FormField, Input, Select, Textarea } from '../../components/common/FormControls';
 import { EmptyState } from '../../components/feedback/EmptyState';
+import { PayWayHostedPanel, type PayWayUiStage } from '../../components/checkout/PayWayHostedPanel';
 import { cartApi } from '../../services/cart-api';
 import { checkoutApi, type CheckoutSubmissionPayload } from '../../services/checkout-api';
+import { orderApi } from '../../services/order-api';
 import { extractApiErrorMessage } from '../../services/api-client';
 import { useAuthStore } from '../../stores/auth-store';
 import { usePreferencesStore } from '../../stores/preferences-store';
 import { useToastStore } from '../../stores/toast-store';
 import { useCurrency } from '../../hooks/useCurrency';
 import { useTranslation } from '../../hooks/useTranslation';
-import type { PaymentMethodType } from '../../types/api';
+import { usePayWayPlugin } from '../../hooks/usePayWayPlugin';
+import type {
+  OrderRecord,
+  PaymentMethodType,
+  PayWayCheckoutInstructions,
+  PayWayVerificationResult,
+} from '../../types/api';
 
 const CAMBODIA_PROVINCES = [
   'Phnom Penh',
@@ -112,17 +122,57 @@ const checkoutSchema = z
 
 type CheckoutFormValues = z.infer<typeof checkoutSchema>;
 
+function extractPayWayInstructions(order: OrderRecord | null | undefined): PayWayCheckoutInstructions | null {
+  const raw = order?.payments?.[0]?.payment_instructions;
+  if (!raw || typeof raw !== 'object') return null;
+  const candidate = raw as unknown as Partial<PayWayCheckoutInstructions>;
+  if (typeof candidate.purchase_url === 'string' && candidate.form_fields && typeof candidate.form_fields === 'object') {
+    return candidate as PayWayCheckoutInstructions;
+  }
+  return null;
+}
+
 export function CheckoutPage() {
   const { t } = useTranslation();
   const { formatPrice, currency } = useCurrency();
   const user = useAuthStore((s) => s.user);
   const pushToast = useToastStore((s) => s.pushToast);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
   const [idempotencyKey] = useState(
     () => `nt-chk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
   );
+
+  const returnOrderNumber = searchParams.get('order') ?? '';
+  const returnTranId = searchParams.get('tran_id') ?? '';
+  const isPayWayReturn = searchParams.get('payway_return') === '1' || searchParams.get('payway_cancel') === '1';
+
+  const [activePayWayOrder, setActivePayWayOrder] = useState<OrderRecord | null>(() => {
+    if (!returnOrderNumber) return null;
+    try {
+      const raw = sessionStorage.getItem(`novatrend_order_${returnOrderNumber}`);
+      return raw ? (JSON.parse(raw) as OrderRecord) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [paywaySession, setPaywaySession] = useState<PayWayCheckoutInstructions | null>(() => {
+    if (!returnOrderNumber) return null;
+    try {
+      const raw = sessionStorage.getItem(`novatrend_order_${returnOrderNumber}`);
+      const parsed = raw ? (JSON.parse(raw) as OrderRecord) : null;
+      return extractPayWayInstructions(parsed);
+    } catch {
+      return null;
+    }
+  });
+  const [paywayStage, setPaywayStage] = useState<PayWayUiStage>('ready');
+  const [paywayVerification, setPaywayVerification] = useState<PayWayVerificationResult | null>(null);
+  const [paywayErrorMessage, setPaywayErrorMessage] = useState<string | null>(null);
+  const [checkoutPrepareError, setCheckoutPrepareError] = useState<string | null>(null);
+  const verifiedReturnRef = useRef(false);
 
   const { data: cart, isLoading: cartLoading } = useQuery({
     queryKey: ['cart'],
@@ -170,13 +220,100 @@ export function CheckoutPage() {
   const selectedAddressMode = watch('use_saved_address_id');
   const selectedPaymentMethod = watch('payment_method');
 
+  const { pluginStatus, pluginError, reloadPlugin, invokeCheckout } = usePayWayPlugin(
+    selectedPaymentMethod === 'aba_payway' || Boolean(paywaySession)
+  );
+
+  const items = cart?.items ?? [];
+
+  const verifyPayWayStatus = useCallback(
+    async (orderTarget?: OrderRecord | null, tranIdTarget?: string) => {
+      const targetOrderNum = orderTarget?.order_number || activePayWayOrder?.order_number || returnOrderNumber;
+      const targetTran = tranIdTarget || paywaySession?.tran_id || returnTranId || undefined;
+      if (!targetOrderNum) return;
+
+      setPaywayStage('verifying');
+      setPaywayErrorMessage(null);
+
+      try {
+        const res = await checkoutApi.verifyPayWayPayment({
+          order_number: targetOrderNum,
+          tran_id: targetTran,
+          email: orderTarget?.customer?.email || activePayWayOrder?.customer?.email || undefined,
+          phone: orderTarget?.customer?.phone || activePayWayOrder?.customer?.phone || undefined,
+        });
+        setPaywayVerification(res);
+
+        if (res.state === 'approved') {
+          setPaywayStage('approved');
+          const baseOrder = orderTarget || activePayWayOrder;
+          if (baseOrder) {
+            const updatedOrder: OrderRecord = { ...baseOrder, payment_status: 'paid' };
+            setActivePayWayOrder(updatedOrder);
+            sessionStorage.setItem(
+              `novatrend_order_${baseOrder.order_number}`,
+              JSON.stringify(updatedOrder)
+            );
+          }
+          pushToast({ type: 'success', title: 'Payment verified and approved' });
+        } else if (res.state === 'declined') {
+          setPaywayStage('declined');
+          setPaywayErrorMessage(res.message);
+        } else if (res.state === 'cancelled') {
+          setPaywayStage('cancelled');
+          setPaywayErrorMessage(res.message);
+        } else if (searchParams.get('payway_cancel') === '1') {
+          setPaywayStage('cancelled');
+          setPaywayErrorMessage(
+            'Checkout was cancelled before payment completed. You can re-open ABA PayWay or prepare a fresh session.'
+          );
+        } else {
+          setPaywayStage('pending');
+        }
+      } catch (err) {
+        setPaywayStage('error');
+        setPaywayErrorMessage(extractApiErrorMessage(err));
+      }
+    },
+    [activePayWayOrder, paywaySession?.tran_id, pushToast, returnOrderNumber, returnTranId, searchParams]
+  );
+
+  // Never trust redirect query params alone: always ask Laravel to check PayWay server-side
+  useEffect(() => {
+    if (!isPayWayReturn || !returnOrderNumber || verifiedReturnRef.current) return;
+    verifiedReturnRef.current = true;
+
+    const verifyReturn = async () => {
+      let resolvedOrder = activePayWayOrder;
+      if (!resolvedOrder && user) {
+        try {
+          resolvedOrder = await orderApi.getOrderByNumber(returnOrderNumber);
+          setActivePayWayOrder(resolvedOrder);
+          const instr = extractPayWayInstructions(resolvedOrder);
+          if (instr) setPaywaySession(instr);
+        } catch {
+          // If unauthenticated guest reloaded without cachedOrder, verification handles authorization check cleanly
+        }
+      }
+      await verifyPayWayStatus(resolvedOrder, returnTranId || undefined);
+    };
+
+    void verifyReturn();
+  }, [activePayWayOrder, isPayWayReturn, returnOrderNumber, returnTranId, user, verifyPayWayStatus]);
+
   const checkoutMutation = useMutation({
     mutationFn: async (values: CheckoutFormValues) => {
+      setCheckoutPrepareError(null);
       const useSaved =
         user && values.use_saved_address_id && values.use_saved_address_id !== 'new';
 
       const payload: CheckoutSubmissionPayload = {
         idempotency_key: idempotencyKey,
+        items: items.map((item) => ({
+          product_id: item.variant?.product?.id,
+          product_variant_id: item.product_variant_id,
+          quantity: item.quantity,
+        })),
         customer_name: values.customer_name.trim(),
         customer_email: values.customer_email?.trim() || undefined,
         customer_phone: values.customer_phone?.trim() || undefined,
@@ -212,6 +349,33 @@ export function CheckoutPage() {
         JSON.stringify(createdOrder)
       );
       queryClient.invalidateQueries({ queryKey: ['cart'] });
+
+      if (createdOrder.payment_method === 'aba_payway') {
+        const instructions = extractPayWayInstructions(createdOrder);
+
+        if (!instructions?.form_fields?.hash) {
+          setActivePayWayOrder(createdOrder);
+          setPaywayStage('error');
+          setPaywayErrorMessage(
+            'Laravel did not return signed ABA PayWay checkout fields. Check merchant profile and server configuration.'
+          );
+          return;
+        }
+
+        setActivePayWayOrder(createdOrder);
+        setPaywaySession(instructions);
+        setPaywayStage('ready');
+        setPaywayErrorMessage(null);
+        navigate(`/checkout?order=${encodeURIComponent(createdOrder.order_number)}`, {
+          replace: true,
+        });
+        pushToast({
+          type: 'info',
+          title: `Order ${createdOrder.order_number} prepared. Click "Open ABA PayWay Checkout" to pay.`,
+        });
+        return;
+      }
+
       pushToast({
         type: 'success',
         title: `Order ${createdOrder.order_number} confirmed`,
@@ -219,17 +383,17 @@ export function CheckoutPage() {
       navigate(`/order-success/${createdOrder.order_number}`);
     },
     onError: (err) => {
+      const msg = extractApiErrorMessage(err);
+      setCheckoutPrepareError(msg);
       pushToast({
         type: 'error',
-        title: 'Checkout validation error',
-        description: extractApiErrorMessage(err),
+        title: 'Checkout preparation failed',
+        description: msg,
       });
     },
   });
 
-  const items = cart?.items ?? [];
-
-  if (!cartLoading && items.length === 0) {
+  if (!cartLoading && items.length === 0 && !activePayWayOrder && !returnOrderNumber) {
     return (
       <div className="py-12">
         <PageMeta title={t.checkout.title} />
@@ -250,6 +414,37 @@ export function CheckoutPage() {
       </div>
     );
   }
+
+  const handleLaunchPayWay = () => {
+    setPaywayErrorMessage(null);
+    const launched = invokeCheckout();
+    if (launched) {
+      setPaywayStage('pending');
+    } else {
+      setPaywayStage('error');
+      setPaywayErrorMessage(
+        pluginError || 'ABA PayWay checkout plugin failed to load. Please retry loading.'
+      );
+    }
+  };
+
+  const handleRetryPrepare = async () => {
+    if (!activePayWayOrder) return;
+    setPaywayStage('verifying');
+    setPaywayErrorMessage(null);
+    try {
+      const freshSession = await checkoutApi.preparePayWayCheckout({
+        order_number: activePayWayOrder.order_number,
+        email: activePayWayOrder.customer.email ?? undefined,
+        phone: activePayWayOrder.customer.phone ?? undefined,
+      });
+      setPaywaySession(freshSession);
+      setPaywayStage('ready');
+    } catch (err) {
+      setPaywayStage('error');
+      setPaywayErrorMessage(extractApiErrorMessage(err));
+    }
+  };
 
   const paymentOptions: {
     id: PaymentMethodType;
@@ -284,7 +479,7 @@ export function CheckoutPage() {
   ];
 
   return (
-    <div className="bg-white py-8 sm:py-12">
+    <div className="bg-white py-5 sm:py-8">
       <PageMeta title={t.checkout.title} />
 
       <Container>
@@ -295,8 +490,8 @@ export function CheckoutPage() {
           ]}
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E7EAE7] pb-5">
-          <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#111111] sm:text-3xl">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7EAE7] pb-4">
+          <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111] sm:text-2xl">
             {t.checkout.title}
           </h1>
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#164A36]">
@@ -305,6 +500,48 @@ export function CheckoutPage() {
           </span>
         </div>
 
+        {/* Preparing / Checkout Validation Error Banner */}
+        {checkoutMutation.isPending && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-5 flex items-center gap-2.5 rounded-xl border border-[#164A36]/25 bg-[#F1F6F3] px-4 py-3 text-xs font-medium text-[#164A36]"
+          >
+            <Loader2 className="h-4 w-4 animate-spin" />
+            <span>
+              Recalculating totals from catalog, reserving stock, and preparing signed checkout...
+            </span>
+          </div>
+        )}
+
+        {checkoutPrepareError && !paywaySession && (
+          <div
+            role="alert"
+            className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#B91C1C]/30 bg-[#FEF2F2] px-4 py-3 text-xs text-[#111111]"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
+            <div>
+              <p className="font-semibold text-[#B91C1C]">Unable to prepare checkout</p>
+              <p className="mt-0.5">{checkoutPrepareError}</p>
+            </div>
+          </div>
+        )}
+
+        {paywaySession && activePayWayOrder ? (
+          <PayWayHostedPanel
+            order={activePayWayOrder}
+            session={paywaySession}
+            stage={paywayStage}
+            verificationResult={paywayVerification}
+            errorMessage={paywayErrorMessage}
+            pluginStatus={pluginStatus}
+            pluginError={pluginError}
+            onLaunchPayWay={handleLaunchPayWay}
+            onVerifyStatus={() => void verifyPayWayStatus(activePayWayOrder, paywaySession.tran_id)}
+            onRetryPrepare={() => void handleRetryPrepare()}
+            onReloadPlugin={() => void reloadPlugin()}
+          />
+        ) : (
         <form
           onSubmit={handleSubmit((values) => checkoutMutation.mutate(values))}
           className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12"
@@ -628,16 +865,22 @@ export function CheckoutPage() {
                   <dt className="text-[#5F665F]">{t.cart.estimatedShipping}</dt>
                   <dd className="font-medium text-[#111111]">{formatPrice('2.00')}</dd>
                 </div>
+                <div className="flex justify-between border-t border-[#E7EAE7] pt-2.5 text-sm font-medium text-[#111111]">
+                  <dt>Estimated Total</dt>
+                  <dd>
+                    {formatPrice((Number(cart?.subtotal ?? 0) + 2).toFixed(2))}
+                  </dd>
+                </div>
                 <div className="flex justify-between">
-                  <dt className="text-[#5F665F]">Display Currency</dt>
-                  <dd className="font-medium text-[#164A36]">{currency}</dd>
+                  <dt className="text-[#5F665F]">Currency</dt>
+                  <dd className="font-medium text-[#164A36]">{currency} ($)</dd>
                 </div>
               </dl>
 
               <button
                 type="submit"
                 disabled={checkoutMutation.isPending}
-                className="mt-6 flex h-12 w-full items-center justify-center bg-[#164A36] px-6 text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D] disabled:opacity-60"
+                className="mt-6 flex h-11 w-full items-center justify-center rounded-full bg-[#164A36] px-6 text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D] disabled:opacity-60"
               >
                 {checkoutMutation.isPending ? t.checkout.placingOrder : t.checkout.placeOrder}
               </button>
@@ -649,6 +892,7 @@ export function CheckoutPage() {
             </div>
           </aside>
         </form>
+        )}
       </Container>
     </div>
   );

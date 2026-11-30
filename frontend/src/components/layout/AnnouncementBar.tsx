@@ -7,7 +7,7 @@ export function AnnouncementBar() {
 
   return (
     <div className="bg-[#164A36] text-white">
-      <Container className="flex h-9 items-center justify-between gap-4 text-[11px] tracking-[0.04em]">
+      <Container className="flex h-8 items-center justify-between gap-4 text-[11px] tracking-[0.03em]">
         <p className="truncate font-normal text-white/95">
           {t.announcement.default}
         </p>

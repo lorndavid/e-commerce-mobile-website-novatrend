@@ -23,7 +23,7 @@ export function ProductPrice({ variant, size = 'md' }: ProductPriceProps) {
 
   const sizeClass =
     size === 'lg'
-      ? 'text-xl sm:text-2xl font-semibold'
+      ? 'text-lg sm:text-xl font-semibold'
       : size === 'sm'
       ? 'text-xs font-semibold'
       : 'text-sm font-semibold';
