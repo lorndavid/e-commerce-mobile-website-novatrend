@@ -29,19 +29,25 @@
   }
 
   .font-display {
-    font-family: 'Barlow Condensed', 'Manrope', 'Inter', 'Battambang', sans-serif;
-    letter-spacing: -0.01em;
+    font-family: 'Manrope', 'Inter', 'Battambang', sans-serif;
+    letter-spacing: -0.025em;
+  }
+
+  .font-wordmark {
+    font-family: 'Barlow Condensed', 'Antonio', 'Manrope', sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.015em;
   }
 
   @keyframes ntCinemaDrift {
     0% {
-      transform: scale(1.02) translate3d(0%, 0%, 0);
+      transform: scale(1.015) translate3d(0%, 0%, 0);
     }
     50% {
-      transform: scale(1.065) translate3d(-1.2%, -0.8%, 0);
+      transform: scale(1.045) translate3d(-1%, 0.4%, 0);
     }
     100% {
-      transform: scale(1.035) translate3d(0.8%, -0.4%, 0);
+      transform: scale(1.025) translate3d(0.6%, 0.2%, 0);
     }
   }
 

@@ -258,95 +258,120 @@ export function HomePage() {
         onMouseLeave={() => setHeroParallaxXY({ x: 0, y: 0 })}
         className="relative flex min-h-[calc(100svh-89px)] w-full flex-col justify-between overflow-hidden bg-[#134431] text-white lg:h-[calc(100svh-95px)] lg:min-h-[620px]"
       >
-        {/* Full-Bleed Animated Studio Visual Layer (anchored cleanly so top hair never clips) */}
+        {/* Full-Bleed Animated Studio Visual Layer (top-anchored so full hair & headroom stay visible) */}
         <div
           data-hero-bg
           style={{
-            transform: `translate3d(${heroParallaxXY.x}px, ${heroParallaxXY.y}px, 0)`,
+            transform: `translate3d(${heroParallaxXY.x}px, ${Math.max(0, heroParallaxXY.y)}px, 0)`,
           }}
-          className="pointer-events-none absolute -inset-x-3 -top-1 -bottom-5 z-0 transition-transform duration-500 ease-out"
+          className="pointer-events-none absolute -inset-x-3 top-0 -bottom-6 z-0 transition-transform duration-500 ease-out"
         >
           <img
-            data-parallax="16"
             src={HERO_STUDIO_BANNER}
             alt="Science-Driven Skincare Tailored Just For You"
             onError={handleImageFallback}
-            className="nt-cinema-bg h-full w-full object-cover object-[72%_8%] sm:object-[66%_6%] lg:object-[60%_4%]"
+            className="nt-cinema-bg h-full w-full origin-top object-cover object-[68%_0%] sm:object-[62%_0%] lg:object-[56%_0%]"
           />
         </div>
 
-        {/* Soft Studio Shimmer Sweep + Clean Readability Veils */}
+        {/* Subtle Left & Bottom Readability Veils */}
         <div
           aria-hidden="true"
-          className="nt-light-sweep pointer-events-none absolute -inset-y-16 left-1/4 z-1 w-1/2 bg-gradient-to-r from-transparent via-white/20 to-transparent blur-2xl"
+          className="nt-light-sweep pointer-events-none absolute -inset-y-16 left-1/4 z-1 w-1/2 bg-gradient-to-r from-transparent via-white/15 to-transparent blur-2xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-1 bg-gradient-to-r from-[#0D3324]/75 via-[#164A36]/22 to-transparent sm:from-[#0D3324]/52 sm:via-transparent lg:from-[#0D3324]/36"
+          className="pointer-events-none absolute inset-0 z-1 bg-gradient-to-r from-[#0F3828]/72 via-[#164A36]/22 to-transparent sm:from-[#0F3828]/58 sm:via-transparent lg:from-[#0F3828]/46"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-1 h-40 bg-gradient-to-t from-[#0C2F21]/78 via-[#103D2D]/24 to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-1 h-32 bg-gradient-to-t from-[#0B2B1E]/75 via-[#103D2D]/20 to-transparent"
         />
 
-        {/* Full-Screen Aligned Upper & Lower-Left Editorial Content */}
-        <div className="relative z-10 mx-auto flex w-full max-w-[1680px] flex-1 flex-col justify-between px-5 pt-10 pb-3 sm:px-10 sm:pt-14 lg:px-14 lg:pt-16">
-          <div className="max-w-md space-y-5 lg:max-w-[460px]">
+        {/* Clean, Simple, Modest-Sized Left Hero Content */}
+        <Container className="relative z-10 flex flex-1 flex-col justify-center pt-8 pb-3 sm:pt-10 sm:pb-4">
+          <div className="max-w-[360px] space-y-3.5 sm:max-w-[390px]">
+            <div data-hero-stagger>
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white backdrop-blur-sm">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#A8E6C3]" />
+                <span>{t.home.heroTag}</span>
+              </span>
+            </div>
+
             <h1
               data-hero-stagger
-              className="font-display text-4xl font-bold uppercase leading-[0.93] tracking-[0.01em] text-white drop-shadow-[0_4px_20px_rgba(10,36,26,0.32)] sm:text-5xl lg:text-[62px]"
+              className="text-2xl font-semibold leading-[1.18] tracking-[-0.025em] text-white sm:text-3xl lg:text-[34px]"
             >
-              SCIENCE-DRIVEN
-              <br />
-              SKINCARE TAILORED
-              <br />
-              JUST FOR YOU
+              Science-Driven Skincare Tailored Just for You.
             </h1>
 
-            <div data-hero-stagger className="flex flex-wrap items-center gap-3 pt-1">
+            <p
+              data-hero-stagger
+              className="text-xs leading-relaxed text-white/85 sm:text-[13px]"
+            >
+              Authentic international serums and daily barrier care, batch-verified in
+              climate-controlled storage and delivered across Cambodia.
+            </p>
+
+            <div data-hero-stagger className="flex flex-wrap items-center gap-2.5 pt-0.5">
               <Link
                 to={
                   lovedProducts[0]
                     ? `/products/${lovedProducts[0].slug}`
                     : '/shop?category=skincare'
                 }
-                className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-6 text-xs font-semibold uppercase tracking-[0.1em] text-[#164A36] shadow-sm transition-all hover:bg-[#F1F6F3]"
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-semibold text-[#164A36] shadow-xs transition-all hover:bg-[#F1F6F3]"
               >
                 <span>{t.home.shopNow}</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
               <Link
-                to="/shop"
-                className="inline-flex h-10 items-center rounded-full border border-white/30 bg-white/10 px-5 text-xs font-medium uppercase tracking-[0.1em] text-white backdrop-blur-md transition-colors hover:bg-white/20"
+                to="/brands"
+                className="inline-flex h-10 items-center rounded-full border border-white/30 bg-white/10 px-5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/20"
               >
                 {t.home.exploreBrands}
               </Link>
             </div>
-          </div>
 
-          {/* Lower-Left Ingredient Callout aligned cleanly above the bottom wordmark */}
-          <div data-hero-stagger className="mt-8 max-w-[270px] space-y-1 pb-2">
-            <p className="font-display flex items-center gap-1.5 text-base font-bold uppercase tracking-[0.05em] text-white sm:text-lg">
-              <span>✳</span>
-              <span>PANTHENOL (VITAMIN B5)</span>
-            </p>
-            <p className="text-xs leading-relaxed text-[#F1F6F3]/90">
-              Soothes irritation and deeply hydrates sensitive skin.
-            </p>
+            <div
+              data-hero-stagger
+              className="border-t border-white/20 pt-3"
+            >
+              <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-white">
+                <span>✦</span>
+                <span>Panthenol (Vitamin B5)</span>
+              </p>
+              <p className="mt-0.5 text-[11.5px] leading-relaxed text-white/80">
+                Soothes irritation and deeply hydrates sensitive skin.
+              </p>
+            </div>
           </div>
-        </div>
+        </Container>
 
-        {/* Giant Full-Width Bottom Wordmark anchored cleanly along the bottom of the full-screen hero */}
+        {/* Proportional Bottom Edge-to-Edge Wordmark underneath Hero Content (never blocking the bottle) */}
         <div
           data-hero-wordmark
-          className="pointer-events-none relative z-20 w-full select-none overflow-hidden px-3 pb-2 sm:px-6 lg:pb-3"
+          className="pointer-events-none relative z-20 w-full select-none overflow-hidden px-2 pb-1 sm:px-4"
         >
-          <p
+          <svg
+            viewBox="0 0 1400 138"
+            preserveAspectRatio="xMidYMax meet"
+            className="mx-auto block h-auto max-h-[118px] w-full"
             aria-hidden="true"
-            className="font-display text-center text-[13.8vw] font-extrabold uppercase leading-[0.78] tracking-[-0.02em] text-[#F1F6F3] drop-shadow-[0_8px_28px_rgba(9,33,24,0.48)] xl:text-[13.4vw]"
           >
-            NOVATREND SKIN
-          </p>
+            <text
+              x="700"
+              y="132"
+              textAnchor="middle"
+              textLength="1384"
+              lengthAdjust="spacingAndGlyphs"
+              fill="#F1F6F3"
+              fontSize="168"
+              className="font-wordmark uppercase"
+            >
+              NOVATREND SKIN
+            </text>
+          </svg>
         </div>
       </section>
 

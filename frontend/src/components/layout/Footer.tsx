@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { Container } from '../common/Container';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useRestrainedParallax, useScrollReveal } from '../../hooks/useGsapReveal';
@@ -22,41 +22,42 @@ export function Footer() {
   useRestrainedParallax(footerRef, []);
 
   return (
-    <footer ref={footerRef} className="border-t border-[#164A36]/25 bg-[#0D3223] text-white">
-      {/* Full-Bleed Cinematic Editorial Closing Stage matching video frames 00:18 - 00:22 */}
-      <div className="relative flex min-h-[540px] flex-col justify-between overflow-hidden pt-12 sm:min-h-[620px] sm:pt-16 lg:min-h-[680px]">
-        {/* Full-Bleed Animated Studio Backdrop (Model Presenting Golden NOVATREND Serum) */}
-        <div className="pointer-events-none absolute -inset-3 z-0">
+    <footer ref={footerRef} className="border-t border-[#164A36]/25 bg-[#0A261B] text-white">
+      {/* Full-Bleed Clean Editorial Closing Stage matching reference Footer UI/UX */}
+      <div className="relative flex min-h-[540px] flex-col justify-between overflow-hidden pt-10 sm:min-h-[600px] sm:pt-14 lg:min-h-[640px]">
+        {/* Full-Bleed Top-Anchored Studio Backdrop (Full Hair & Golden Serum Bottle Visible) */}
+        <div className="pointer-events-none absolute -inset-x-3 top-0 -bottom-6 z-0">
           <img
-            data-parallax="22"
             src={FOOTER_SHOWCASE_BANNER}
             alt="NovaTrend Custom Crafted Skincare Ritual"
             loading="lazy"
             onError={handleImageFallback}
-            className="nt-cinema-bg h-full w-full object-cover object-[50%_18%]"
+            className="nt-cinema-bg h-full w-full origin-top object-cover object-[50%_4%]"
           />
         </div>
 
-        {/* Soft Studio Light Shimmer + Edge Readability Vignettes */}
+        {/* Soft Studio Light Shimmer + Clean Atmospheric Readability Veils */}
         <div
           aria-hidden="true"
-          className="nt-light-sweep pointer-events-none absolute -inset-y-16 left-1/3 z-1 w-1/3 bg-gradient-to-r from-transparent via-white/18 to-transparent blur-2xl"
+          className="nt-light-sweep pointer-events-none absolute -inset-y-16 left-1/3 z-1 w-1/3 bg-gradient-to-r from-transparent via-white/14 to-transparent blur-2xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-1 bg-[radial-gradient(circle_at_50%_36%,transparent_24%,rgba(9,32,23,0.62)_85%)]"
+          className="pointer-events-none absolute inset-0 z-1 bg-[radial-gradient(circle_at_50%_30%,transparent_26%,rgba(8,29,20,0.62)_86%)]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-1 h-56 bg-gradient-to-t from-[#081F16]/92 via-[#0D3223]/48 to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-1 h-72 bg-gradient-to-t from-[#071B13] via-[#092419]/82 to-transparent"
         />
 
         <Container className="relative z-10 flex flex-1 flex-col justify-between">
-          {/* Top Row: Follow Us on Top-Left (matching 00:18-00:19) */}
+          {/* Top Row: Follow Us */}
           <div data-reveal className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium text-[#F1F6F3]/90">Follow Us</p>
-              <div className="mt-2.5 flex items-center gap-2">
+              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#F1F6F3]/80">
+                Follow Us
+              </p>
+              <div className="mt-2 flex items-center gap-2">
                 {[
                   { label: 'f', href: '/about', title: 'Facebook' },
                   { label: 'IG', href: '/about', title: 'Instagram' },
@@ -67,7 +68,7 @@ export function Footer() {
                     key={item.label}
                     to={item.href}
                     aria-label={item.title}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-white/35 bg-white/8 text-[11px] font-semibold text-white backdrop-blur-xs transition-colors hover:border-white hover:bg-white hover:text-[#164A36]"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/28 bg-white/8 text-[11px] font-semibold text-white backdrop-blur-xs transition-colors hover:border-white hover:bg-white hover:text-[#164A36]"
                   >
                     {item.label}
                   </Link>
@@ -76,35 +77,44 @@ export function Footer() {
             </div>
           </div>
 
-          {/* Lower-Middle Split: Left Headline + Open Center Model Stage + Right Actions & We Accept */}
+          {/* Middle Split: Clean Left Copy + Open Center Portrait + Clean Right Actions & We Accept */}
           <div
             data-reveal
-            className="mt-28 grid grid-cols-1 items-end gap-8 sm:mt-36 lg:mt-44 lg:grid-cols-12"
+            className="mt-24 grid grid-cols-1 items-end gap-8 sm:mt-32 lg:mt-36 lg:grid-cols-12"
           >
-            {/* Left Column: Ritual Headline */}
-            <div className="lg:col-span-5">
-              <h2 className="font-display text-3xl font-bold uppercase leading-[0.95] tracking-wide text-white drop-shadow-[0_4px_18px_rgba(8,31,22,0.5)] sm:text-4xl lg:text-[44px]">
-                GLOW BRIGHTER WITH
-                <br />A CUSTOM CRAFTED
-                <br />
-                SKINCARE RITUAL
+            {/* Left Column: Clean Modest Ritual Headline */}
+            <div className="lg:col-span-4">
+              <h2 className="text-2xl font-semibold leading-[1.2] tracking-[-0.02em] text-white sm:text-3xl">
+                Glow Brighter With a Custom Crafted Skincare Ritual.
               </h2>
+              <p className="mt-2 max-w-xs text-xs leading-relaxed text-[#F1F6F3]/75">
+                {t.footer.Tagline}
+              </p>
             </div>
 
-            {/* Center Spacer preserving unobstructed view of model & serum bottle */}
-            <div className="hidden lg:col-span-3 lg:block" />
+            {/* Center Spacer keeping the model & serum bottle completely unobstructed */}
+            <div className="hidden lg:col-span-4 lg:block" />
 
-            {/* Right Column: Direct Catalog Link + Inline Transparent "We Accept" */}
-            <div className="space-y-5 lg:col-span-4">
-              <Link
-                to="/shop"
-                className="group flex items-center justify-between border-b border-white/55 pb-2.5 text-xs font-medium tracking-wide text-white transition-colors hover:border-white"
-              >
-                <span>Explore Complete Catalog</span>
-                <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-              </Link>
+            {/* Right Column: Quick Links + Transparent Single-Line We Accept */}
+            <div className="space-y-4 lg:col-span-4">
+              <div className="space-y-2.5">
+                <Link
+                  to="/shop"
+                  className="group flex items-center justify-between border-b border-white/35 pb-2.5 text-xs font-medium tracking-wide text-white transition-colors hover:border-white"
+                >
+                  <span>Explore Complete Catalog</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </Link>
+                <Link
+                  to="/track-order"
+                  className="group flex items-center justify-between border-b border-white/20 pb-2.5 text-xs font-medium tracking-wide text-[#F1F6F3]/85 transition-colors hover:border-white hover:text-white"
+                >
+                  <span>{t.announcement.trackOrder}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </Link>
+              </div>
 
-              <div className="flex flex-wrap items-center gap-3 bg-transparent">
+              <div className="flex flex-wrap items-center gap-3 bg-transparent pt-1">
                 <span className="whitespace-nowrap text-xs font-semibold uppercase tracking-[0.14em] text-[#F1F6F3]/90">
                   We Accept
                 </span>
@@ -124,77 +134,84 @@ export function Footer() {
             </div>
           </div>
 
-          {/* 5-Link Navigation Bar above Giant Wordmark (matching video frame 00:20 - 00:21) */}
-          <div className="mt-8 grid grid-cols-2 gap-3 border-t border-white/20 pt-5 text-xs font-medium text-[#F1F6F3] sm:grid-cols-5">
-            <Link to="/" className="inline-flex items-center gap-1 transition-colors hover:text-white">
-              <span>{t.nav.home}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-            <Link
-              to="/shop"
-              className="inline-flex items-center gap-1 transition-colors hover:text-white"
+          {/* Lower Architectural Footer Section matching reference image 2 (5-link bar with | dividers + bold NOVATREND + 3-col legal) */}
+          <div data-reveal className="mt-10 pt-4">
+            {/* 5-Link Row with subtle vertical dividers */}
+            <nav
+              aria-label="Footer Quick Links"
+              className="flex flex-wrap items-center justify-between gap-y-3 text-xs font-medium text-white/90"
             >
-              <span>{t.nav.shop}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-            <Link
-              to="/shop?category=skincare"
-              className="inline-flex items-center gap-1 transition-colors hover:text-white"
-            >
-              <span>Solutions</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-            <Link
-              to="/about"
-              className="inline-flex items-center gap-1 transition-colors hover:text-white"
-            >
-              <span>{t.footer.aboutUs}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-            <Link
-              to="/contact"
-              className="inline-flex items-center gap-1 transition-colors hover:text-white"
-            >
-              <span>{t.footer.contactUs}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </Container>
+              <Link to="/" className="inline-flex items-center gap-1 transition-colors hover:text-white">
+                <span>{t.nav.home}</span>
+                <ArrowUpRight className="h-3.5 w-3.5 opacity-85" />
+              </Link>
+              <span aria-hidden="true" className="hidden h-3.5 w-px bg-white/25 sm:inline-block" />
+              <Link
+                to="/shop"
+                className="inline-flex items-center gap-1 transition-colors hover:text-white"
+              >
+                <span>{t.nav.shop}</span>
+                <ArrowUpRight className="h-3.5 w-3.5 opacity-85" />
+              </Link>
+              <span aria-hidden="true" className="hidden h-3.5 w-px bg-white/25 sm:inline-block" />
+              <Link
+                to="/shop?category=skincare"
+                className="inline-flex items-center gap-1 transition-colors hover:text-white"
+              >
+                <span>Solutions</span>
+                <ArrowUpRight className="h-3.5 w-3.5 opacity-85" />
+              </Link>
+              <span aria-hidden="true" className="hidden h-3.5 w-px bg-white/25 sm:inline-block" />
+              <Link
+                to="/about"
+                className="inline-flex items-center gap-1 transition-colors hover:text-white"
+              >
+                <span>{t.footer.aboutUs}</span>
+                <ArrowUpRight className="h-3.5 w-3.5 opacity-85" />
+              </Link>
+              <span aria-hidden="true" className="hidden h-3.5 w-px bg-white/25 sm:inline-block" />
+              <Link
+                to="/contact"
+                className="inline-flex items-center gap-1 transition-colors hover:text-white"
+              >
+                <span>{t.footer.contactUs}</span>
+                <ArrowUpRight className="h-3.5 w-3.5 opacity-85" />
+              </Link>
+            </nav>
 
-        {/* Giant Edge-to-Edge Display Brand Wordmark matching "SOFTCARE" in video 00:20-00:21 */}
-        <div
-          data-reveal
-          className="pointer-events-none relative z-10 select-none overflow-hidden px-2 pt-2"
-        >
-          <p
-            aria-hidden="true"
-            className="font-display text-center text-[17.5vw] font-extrabold uppercase leading-[0.78] tracking-[-0.025em] text-white drop-shadow-[0_6px_24px_rgba(8,31,22,0.5)] sm:text-[15.5vw] lg:text-[196px]"
-          >
-            NOVATREND
-          </p>
-        </div>
-      </div>
+            {/* Full-Width Bold White Display Brand Wordmark ("NOVATREND") */}
+            <div className="pointer-events-none mt-3 select-none overflow-hidden">
+              <svg
+                viewBox="0 0 1200 186"
+                preserveAspectRatio="xMidYMax meet"
+                className="block h-auto max-h-[168px] w-full"
+                aria-hidden="true"
+              >
+                <text
+                  x="600"
+                  y="178"
+                  textAnchor="middle"
+                  textLength="1188"
+                  lengthAdjust="spacingAndGlyphs"
+                  fill="#FFFFFF"
+                  fontSize="224"
+                  className="font-wordmark uppercase"
+                >
+                  NOVATREND
+                </text>
+              </svg>
+            </div>
 
-      {/* Bottom Legal & Policy Strip */}
-      <div className="border-t border-white/15 bg-[#081F16] py-3.5 text-[11px] text-[#F1F6F3]/75">
-        <Container className="flex flex-col items-center justify-between gap-2 sm:flex-row">
-          <p>
-            © {new Date().getFullYear()} NovaTrend Beauty Cambodia. {t.footer.rights}
-          </p>
-          <div className="flex flex-wrap items-center gap-4">
-            <Link to="/policies/terms" className="hover:text-white">
-              {t.footer.termsOfService}
-            </Link>
-            <Link to="/policies/privacy" className="hover:text-white">
-              {t.footer.privacyPolicy}
-            </Link>
-            <Link to="/policies/shipping" className="hover:text-white">
-              {t.footer.shippingPolicy}
-            </Link>
-            <span className="inline-flex items-center gap-1 text-[#F1F6F3]">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>FEFO • USD</span>
-            </span>
+            {/* Clean 3-Column Minimal Bottom Legal Row */}
+            <div className="mt-3 flex flex-col items-center justify-between gap-2 border-t border-white/15 py-3.5 text-[11px] text-white/65 sm:flex-row">
+              <p>©{new Date().getFullYear()} NovaTrend. {t.footer.rights}</p>
+              <Link to="/policies/terms" className="transition-colors hover:text-white">
+                {t.footer.termsOfService}
+              </Link>
+              <Link to="/policies/privacy" className="transition-colors hover:text-white">
+                {t.footer.privacyPolicy}
+              </Link>
+            </div>
           </div>
         </Container>
       </div>
