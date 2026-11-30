@@ -33,10 +33,7 @@ import {
 } from '../../utils/visuals';
 import type { Product } from '../../types/api';
 
-const HERO_PORTRAIT_IMAGE =
-  'https://images.unsplash.com/photo-1616683693504-3ea7e9ad6fec?auto=format&fit=crop&w=1200&q=85';
-const HERO_SERUM_IMAGE =
-  'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=700&q=85';
+const HERO_STUDIO_BANNER = '/images/hero-novatrend-skin.jpg';
 const GLOW_PORTRAIT_IMAGE =
   'https://images.unsplash.com/photo-1596755389378-c31d21fd1273?auto=format&fit=crop&w=950&q=85';
 const BENEFITS_MAIN_IMAGE =
@@ -188,6 +185,7 @@ export function HomePage() {
 
   const [formulaIdx, setFormulaIdx] = useState(0);
   const [reviewIdx, setReviewIdx] = useState(1);
+  const [heroParallaxXY, setHeroParallaxXY] = useState({ x: 0, y: 0 });
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['home'],
@@ -245,108 +243,107 @@ export function HomePage() {
       />
 
       {/* =====================================================================
-          1. FULL-STAGE HERO (00:00 - 00:02):
-             Forest Green Atmospheric Stage + Full-Height Center-Right Model
-             + Overlapping Bottom Display Wordmark "NOVATREND SKIN"
+          1. FULL-SCREEN CINEMATIC HERO (00:00 - 00:02):
+             100svh Viewport Stage + Full-Bleed Studio Backdrop
+             + Clean Left Editorial Stack + Giant Bottom "NOVATREND SKIN"
          ===================================================================== */}
       <section
         ref={heroRef}
-        className="relative overflow-hidden bg-gradient-to-b from-[#164A36] via-[#1C5B43] to-[#103D2D] text-white"
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const nx = (e.clientX - rect.left) / rect.width - 0.5;
+          const ny = (e.clientY - rect.top) / rect.height - 0.5;
+          setHeroParallaxXY({ x: -nx * 12, y: -ny * 8 });
+        }}
+        onMouseLeave={() => setHeroParallaxXY({ x: 0, y: 0 })}
+        className="relative flex min-h-[calc(100svh-89px)] w-full flex-col justify-between overflow-hidden bg-[#134431] text-white lg:h-[calc(100svh-95px)] lg:min-h-[620px]"
       >
-        {/* Ambient Studio Light Behind Portrait */}
+        {/* Full-Bleed Animated Studio Visual Layer (anchored cleanly so top hair never clips) */}
+        <div
+          data-hero-bg
+          style={{
+            transform: `translate3d(${heroParallaxXY.x}px, ${heroParallaxXY.y}px, 0)`,
+          }}
+          className="pointer-events-none absolute -inset-x-3 -top-1 -bottom-5 z-0 transition-transform duration-500 ease-out"
+        >
+          <img
+            data-parallax="16"
+            src={HERO_STUDIO_BANNER}
+            alt="Science-Driven Skincare Tailored Just For You"
+            onError={handleImageFallback}
+            className="nt-cinema-bg h-full w-full object-cover object-[72%_8%] sm:object-[66%_6%] lg:object-[60%_4%]"
+          />
+        </div>
+
+        {/* Soft Studio Shimmer Sweep + Clean Readability Veils */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_64%_34%,rgba(241,246,243,0.28),transparent_56%)]"
+          className="nt-light-sweep pointer-events-none absolute -inset-y-16 left-1/4 z-1 w-1/2 bg-gradient-to-r from-transparent via-white/20 to-transparent blur-2xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-1 bg-gradient-to-r from-[#0D3324]/75 via-[#164A36]/22 to-transparent sm:from-[#0D3324]/52 sm:via-transparent lg:from-[#0D3324]/36"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-1 h-40 bg-gradient-to-t from-[#0C2F21]/78 via-[#103D2D]/24 to-transparent"
         />
 
-        <Container className="relative z-10 pt-10 pb-2 sm:pt-14 lg:pt-16">
-          <div className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
-            {/* Left Copy Stack matching video 00:00-00:02 */}
-            <div className="relative z-20 space-y-8 pb-6 lg:col-span-5 lg:pb-16">
-              <h1
-                data-hero-stagger
-                className="font-display text-4xl font-bold uppercase leading-[0.95] tracking-[0.01em] text-white sm:text-5xl lg:text-[56px]"
-              >
-                SCIENCE-DRIVEN
-                <br />
-                SKINCARE TAILORED
-                <br />
-                JUST FOR YOU
-              </h1>
-
-              {/* Lower-left Panthenol Callout matching video 00:00 */}
-              <div data-hero-stagger className="max-w-[260px] space-y-1.5 pt-2">
-                <p className="font-display flex items-center gap-1.5 text-base font-bold uppercase tracking-[0.05em] text-white">
-                  <span>✳</span>
-                  <span>PANTHENOL (VITAMIN B5)</span>
-                </p>
-                <p className="text-xs leading-relaxed text-[#F1F6F3]/85">
-                  Soothes irritation and deeply hydrates sensitive skin.
-                </p>
-              </div>
-            </div>
-
-            {/* Center-Right Seamless Editorial Model + Serum Bottle */}
-            <div
-              data-hero-media
-              className="relative z-10 flex items-end justify-center lg:col-span-7 lg:justify-end"
+        {/* Full-Screen Aligned Upper & Lower-Left Editorial Content */}
+        <div className="relative z-10 mx-auto flex w-full max-w-[1680px] flex-1 flex-col justify-between px-5 pt-10 pb-3 sm:px-10 sm:pt-14 lg:px-14 lg:pt-16">
+          <div className="max-w-md space-y-5 lg:max-w-[460px]">
+            <h1
+              data-hero-stagger
+              className="font-display text-4xl font-bold uppercase leading-[0.93] tracking-[0.01em] text-white drop-shadow-[0_4px_20px_rgba(10,36,26,0.32)] sm:text-5xl lg:text-[62px]"
             >
-              <div className="relative w-full max-w-[540px]">
-                <div className="relative aspect-[4/3.6] overflow-hidden rounded-t-3xl">
-                  <img
-                    src={HERO_PORTRAIT_IMAGE}
-                    alt="Science-Driven Skincare Tailored Just For You"
-                    onError={handleImageFallback}
-                    className="h-full w-full object-cover object-top"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#103D2D]/50 via-transparent to-transparent" />
-                </div>
+              SCIENCE-DRIVEN
+              <br />
+              SKINCARE TAILORED
+              <br />
+              JUST FOR YOU
+            </h1>
 
-                {/* Floating Serum Dropper Card matching the bottle held in video 00:00 */}
-                <Link
-                  to={
-                    lovedProducts[0]
-                      ? `/products/${lovedProducts[0].slug}`
-                      : '/shop?category=skincare'
-                  }
-                  className="group absolute bottom-16 left-2 z-20 flex items-center gap-3 rounded-xl border border-white/30 bg-white/95 p-2.5 text-[#111111] shadow-2xl backdrop-blur-md transition-transform duration-300 hover:-translate-y-1 sm:bottom-20 sm:left-4 sm:p-3"
-                >
-                  <img
-                    src={
-                      lovedProducts[0]
-                        ? resolveProductImage(lovedProducts[0])
-                        : HERO_SERUM_IMAGE
-                    }
-                    alt={
-                      lovedProducts[0]
-                        ? cleanCatalogLabel(lovedProducts[0].name)
-                        : 'High-End Facial Serum'
-                    }
-                    onError={handleImageFallback}
-                    className="h-14 w-12 rounded-lg bg-[#F4F6F4] object-cover"
-                  />
-                  <div className="pr-2">
-                    <span className="block text-[9px] font-bold uppercase tracking-[0.14em] text-[#5F665F]">
-                      NOVATREND
-                    </span>
-                    <span className="font-display block text-base font-extrabold uppercase leading-none text-[#111111] group-hover:text-[#164A36]">
-                      HIGH-END
-                    </span>
-                    <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-[0.08em] text-[#5F665F]">
-                      FACIAL SERUM
-                    </span>
-                  </div>
-                </Link>
-              </div>
+            <div data-hero-stagger className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                to={
+                  lovedProducts[0]
+                    ? `/products/${lovedProducts[0].slug}`
+                    : '/shop?category=skincare'
+                }
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-6 text-xs font-semibold uppercase tracking-[0.1em] text-[#164A36] shadow-sm transition-all hover:bg-[#F1F6F3]"
+              >
+                <span>{t.home.shopNow}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                to="/shop"
+                className="inline-flex h-10 items-center rounded-full border border-white/30 bg-white/10 px-5 text-xs font-medium uppercase tracking-[0.1em] text-white backdrop-blur-md transition-colors hover:bg-white/20"
+              >
+                {t.home.exploreBrands}
+              </Link>
             </div>
           </div>
-        </Container>
 
-        {/* Giant Full-Width Bottom Wordmark layered over lower hero (matching "SOFTCARE SKIN" in 00:00-00:02) */}
-        <div className="pointer-events-none relative z-20 -mt-10 select-none overflow-hidden px-2 pb-2 sm:-mt-16 lg:-mt-24">
+          {/* Lower-Left Ingredient Callout aligned cleanly above the bottom wordmark */}
+          <div data-hero-stagger className="mt-8 max-w-[270px] space-y-1 pb-2">
+            <p className="font-display flex items-center gap-1.5 text-base font-bold uppercase tracking-[0.05em] text-white sm:text-lg">
+              <span>✳</span>
+              <span>PANTHENOL (VITAMIN B5)</span>
+            </p>
+            <p className="text-xs leading-relaxed text-[#F1F6F3]/90">
+              Soothes irritation and deeply hydrates sensitive skin.
+            </p>
+          </div>
+        </div>
+
+        {/* Giant Full-Width Bottom Wordmark anchored cleanly along the bottom of the full-screen hero */}
+        <div
+          data-hero-wordmark
+          className="pointer-events-none relative z-20 w-full select-none overflow-hidden px-3 pb-2 sm:px-6 lg:pb-3"
+        >
           <p
             aria-hidden="true"
-            className="font-display text-center text-[14.2vw] font-extrabold uppercase leading-[0.8] tracking-[-0.02em] text-[#F1F6F3] drop-shadow-[0_6px_24px_rgba(16,61,45,0.45)]"
+            className="font-display text-center text-[13.8vw] font-extrabold uppercase leading-[0.78] tracking-[-0.02em] text-[#F1F6F3] drop-shadow-[0_8px_28px_rgba(9,33,24,0.48)] xl:text-[13.4vw]"
           >
             NOVATREND SKIN
           </p>

@@ -20,16 +20,30 @@ export function useHeroEntrance(ref: RefObject<HTMLElement | null>, deps: unknow
     if (!el || prefersReducedMotion()) return;
 
     const ctx = gsap.context(() => {
+      const bg = gsap.utils.toArray<HTMLElement>('[data-hero-bg]', el);
       const items = gsap.utils.toArray<HTMLElement>('[data-hero-stagger]', el);
       const media = gsap.utils.toArray<HTMLElement>('[data-hero-media]', el);
+      const wordmark = gsap.utils.toArray<HTMLElement>('[data-hero-wordmark]', el);
 
-      const tl = gsap.timeline({ defaults: { ease: 'power3.out', clearProps: 'transform,opacity,clipPath' } });
+      const tl = gsap.timeline({
+        defaults: { ease: 'power3.out', clearProps: 'transform,opacity,clipPath,filter' },
+      });
+
+      if (bg.length > 0) {
+        tl.fromTo(
+          bg,
+          { scale: 1.1, opacity: 0.72, filter: 'blur(6px)' },
+          { scale: 1, opacity: 1, filter: 'blur(0px)', duration: 1.15 },
+          0
+        );
+      }
 
       if (items.length > 0) {
         tl.fromTo(
           items,
-          { y: 18, opacity: 0 },
-          { y: 0, opacity: 1, duration: 0.65, stagger: 0.08 }
+          { y: 22, opacity: 0, filter: 'blur(4px)' },
+          { y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.72, stagger: 0.09 },
+          bg.length > 0 ? 0.12 : 0
         );
       }
 
@@ -39,6 +53,15 @@ export function useHeroEntrance(ref: RefObject<HTMLElement | null>, deps: unknow
           { scale: 1.03, opacity: 0 },
           { scale: 1, opacity: 1, duration: 0.85 },
           items.length > 0 ? '-=0.45' : 0
+        );
+      }
+
+      if (wordmark.length > 0) {
+        tl.fromTo(
+          wordmark,
+          { y: 44, opacity: 0, filter: 'blur(6px)' },
+          { y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.9 },
+          0.22
         );
       }
     }, el);

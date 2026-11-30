@@ -1,11 +1,12 @@
+import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, ShieldCheck } from 'lucide-react';
 import { Container } from '../common/Container';
 import { useTranslation } from '../../hooks/useTranslation';
+import { useRestrainedParallax, useScrollReveal } from '../../hooks/useGsapReveal';
 import { handleImageFallback } from '../../utils/visuals';
 
-const FOOTER_SHOWCASE_PORTRAIT =
-  'https://images.unsplash.com/photo-1616683693504-3ea7e9ad6fec?auto=format&fit=crop&w=1200&q=85';
+const FOOTER_SHOWCASE_BANNER = '/images/footer-novatrend-ritual.jpg';
 
 const ABA_BADGE_DATA_URL =
   'data:image/png;base64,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';
@@ -15,89 +16,96 @@ const KHQR_BADGE_DATA_URL =
 
 export function Footer() {
   const { t } = useTranslation();
+  const footerRef = useRef<HTMLElement>(null);
+
+  useScrollReveal(footerRef, []);
+  useRestrainedParallax(footerRef, []);
 
   return (
-    <footer className="border-t border-[#164A36]/20 bg-gradient-to-b from-[#164A36] via-[#123F2E] to-[#0B281D] text-white">
-      {/* Editorial Closing Stage matching video frames 00:18 - 00:21 */}
-      <div className="relative overflow-hidden pt-10 sm:pt-14">
+    <footer ref={footerRef} className="border-t border-[#164A36]/25 bg-[#0D3223] text-white">
+      {/* Full-Bleed Cinematic Editorial Closing Stage matching video frames 00:18 - 00:22 */}
+      <div className="relative flex min-h-[540px] flex-col justify-between overflow-hidden pt-12 sm:min-h-[620px] sm:pt-16 lg:min-h-[680px]">
+        {/* Full-Bleed Animated Studio Backdrop (Model Presenting Golden NOVATREND Serum) */}
+        <div className="pointer-events-none absolute -inset-3 z-0">
+          <img
+            data-parallax="22"
+            src={FOOTER_SHOWCASE_BANNER}
+            alt="NovaTrend Custom Crafted Skincare Ritual"
+            loading="lazy"
+            onError={handleImageFallback}
+            className="nt-cinema-bg h-full w-full object-cover object-[50%_18%]"
+          />
+        </div>
+
+        {/* Soft Studio Light Shimmer + Edge Readability Vignettes */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_52%_24%,rgba(241,246,243,0.18),transparent_58%)]"
+          className="nt-light-sweep pointer-events-none absolute -inset-y-16 left-1/3 z-1 w-1/3 bg-gradient-to-r from-transparent via-white/18 to-transparent blur-2xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-1 bg-[radial-gradient(circle_at_50%_36%,transparent_24%,rgba(9,32,23,0.62)_85%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-1 h-56 bg-gradient-to-t from-[#081F16]/92 via-[#0D3223]/48 to-transparent"
         />
 
-        <Container className="relative z-10">
-          <div className="grid grid-cols-1 items-end gap-8 lg:grid-cols-12">
-            {/* Left Column: Follow Us + Ritual Headline */}
-            <div className="space-y-10 lg:col-span-4 lg:pb-8">
-              <div>
-                <p className="text-xs font-medium text-[#F1F6F3]/85">Follow Us</p>
-                <div className="mt-2.5 flex items-center gap-2">
-                  {[
-                    { label: 'f', href: '/about', title: 'Facebook' },
-                    { label: 'IG', href: '/about', title: 'Instagram' },
-                    { label: 'X', href: '/about', title: 'X' },
-                    { label: 'KH', href: '/contact', title: 'Cambodia Concierge' },
-                  ].map((item) => (
-                    <Link
-                      key={item.label}
-                      to={item.href}
-                      aria-label={item.title}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/30 bg-white/5 text-[11px] font-semibold text-white transition-colors hover:border-white hover:bg-white hover:text-[#164A36]"
-                    >
-                      {item.label}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <h2 className="font-display text-3xl font-bold uppercase leading-[0.95] tracking-wide text-white sm:text-4xl lg:text-[44px]">
-                  GLOW BRIGHTER WITH
-                  <br />A CUSTOM CRAFTED
-                  <br />
-                  SKINCARE RITUAL
-                </h2>
-                <p className="mt-3 max-w-xs text-xs leading-relaxed text-[#F1F6F3]/80">
-                  {t.footer.Tagline}
-                </p>
+        <Container className="relative z-10 flex flex-1 flex-col justify-between">
+          {/* Top Row: Follow Us on Top-Left (matching 00:18-00:19) */}
+          <div data-reveal className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-[#F1F6F3]/90">Follow Us</p>
+              <div className="mt-2.5 flex items-center gap-2">
+                {[
+                  { label: 'f', href: '/about', title: 'Facebook' },
+                  { label: 'IG', href: '/about', title: 'Instagram' },
+                  { label: 'X', href: '/about', title: 'X' },
+                  { label: 'KH', href: '/contact', title: 'Cambodia Concierge' },
+                ].map((item) => (
+                  <Link
+                    key={item.label}
+                    to={item.href}
+                    aria-label={item.title}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-white/35 bg-white/8 text-[11px] font-semibold text-white backdrop-blur-xs transition-colors hover:border-white hover:bg-white hover:text-[#164A36]"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
               </div>
             </div>
+          </div>
 
-            {/* Center Column: Editorial Portrait Showcase */}
-            <div className="flex justify-center lg:col-span-4">
-              <div className="relative w-full max-w-[330px] overflow-hidden rounded-t-3xl border-x border-t border-white/20 bg-[#103D2D]/60 shadow-2xl">
-                <img
-                  src={FOOTER_SHOWCASE_PORTRAIT}
-                  alt="NovaTrend Skincare Ritual"
-                  loading="lazy"
-                  onError={handleImageFallback}
-                  className="aspect-[4/4.3] w-full object-cover object-top"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0B281D]/70 via-transparent to-transparent" />
-              </div>
+          {/* Lower-Middle Split: Left Headline + Open Center Model Stage + Right Actions & We Accept */}
+          <div
+            data-reveal
+            className="mt-28 grid grid-cols-1 items-end gap-8 sm:mt-36 lg:mt-44 lg:grid-cols-12"
+          >
+            {/* Left Column: Ritual Headline */}
+            <div className="lg:col-span-5">
+              <h2 className="font-display text-3xl font-bold uppercase leading-[0.95] tracking-wide text-white drop-shadow-[0_4px_18px_rgba(8,31,22,0.5)] sm:text-4xl lg:text-[44px]">
+                GLOW BRIGHTER WITH
+                <br />A CUSTOM CRAFTED
+                <br />
+                SKINCARE RITUAL
+              </h2>
             </div>
 
-            {/* Right Column: Direct Action Links + Payment Methods (No Newsletter/Private List) */}
-            <div className="space-y-6 lg:col-span-4 lg:pb-8">
-              <div>
-                <Link
-                  to="/shop"
-                  className="group flex items-center justify-between border-b border-white/40 pb-3 text-xs font-medium tracking-wide text-white transition-colors hover:border-white"
-                >
-                  <span>Explore Complete Catalog</span>
-                  <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </Link>
-                <Link
-                  to="/track-order"
-                  className="group mt-4 flex items-center justify-between border-b border-white/25 pb-3 text-xs font-medium tracking-wide text-[#F1F6F3]/90 transition-colors hover:border-white hover:text-white"
-                >
-                  <span>{t.announcement.trackOrder}</span>
-                  <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </Link>
-              </div>
+            {/* Center Spacer preserving unobstructed view of model & serum bottle */}
+            <div className="hidden lg:col-span-3 lg:block" />
+
+            {/* Right Column: Direct Catalog Link + Inline Transparent "We Accept" */}
+            <div className="space-y-5 lg:col-span-4">
+              <Link
+                to="/shop"
+                className="group flex items-center justify-between border-b border-white/55 pb-2.5 text-xs font-medium tracking-wide text-white transition-colors hover:border-white"
+              >
+                <span>Explore Complete Catalog</span>
+                <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </Link>
 
               <div className="flex flex-wrap items-center gap-3 bg-transparent">
-                <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F1F6F3]/90 whitespace-nowrap">
+                <span className="whitespace-nowrap text-xs font-semibold uppercase tracking-[0.14em] text-[#F1F6F3]/90">
                   We Accept
                 </span>
                 <div className="flex items-center gap-2.5">
@@ -154,10 +162,13 @@ export function Footer() {
         </Container>
 
         {/* Giant Edge-to-Edge Display Brand Wordmark matching "SOFTCARE" in video 00:20-00:21 */}
-        <div className="pointer-events-none relative z-10 select-none overflow-hidden px-2 pt-2">
+        <div
+          data-reveal
+          className="pointer-events-none relative z-10 select-none overflow-hidden px-2 pt-2"
+        >
           <p
             aria-hidden="true"
-            className="font-display text-center text-[17.5vw] font-extrabold uppercase leading-[0.78] tracking-[-0.025em] text-white sm:text-[15.5vw] lg:text-[196px]"
+            className="font-display text-center text-[17.5vw] font-extrabold uppercase leading-[0.78] tracking-[-0.025em] text-white drop-shadow-[0_6px_24px_rgba(8,31,22,0.5)] sm:text-[15.5vw] lg:text-[196px]"
           >
             NOVATREND
           </p>
