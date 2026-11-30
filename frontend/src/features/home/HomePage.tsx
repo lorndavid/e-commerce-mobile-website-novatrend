@@ -288,91 +288,75 @@ export function HomePage() {
           className="pointer-events-none absolute inset-x-0 bottom-0 z-1 h-32 bg-gradient-to-t from-[#0B2B1E]/75 via-[#103D2D]/20 to-transparent"
         />
 
-        {/* Clean, Simple, Modest-Sized Left Hero Content */}
-        <Container className="relative z-10 flex flex-1 flex-col justify-center pt-8 pb-3 sm:pt-10 sm:pb-4">
-          <div className="max-w-[360px] space-y-3.5 sm:max-w-[390px]">
-            <div data-hero-stagger>
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white backdrop-blur-sm">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#A8E6C3]" />
-                <span>{t.home.heroTag}</span>
-              </span>
+        {/* Left Hero Pattern (matching reference image) + Navbar-Width Bottom Wordmark */}
+        <Container className="relative z-10 flex flex-1 flex-col justify-between pt-8 pb-2 sm:pt-12 sm:pb-3 lg:pt-14">
+          <div className="flex flex-1 flex-col justify-between pb-6 sm:pb-8 lg:pb-10">
+            {/* Top-Left 3-Line Condensed Display Headline */}
+            <div className="max-w-[480px]">
+              <h1
+                data-hero-stagger
+                className="font-wordmark text-4xl uppercase leading-[0.95] tracking-[0.005em] text-white sm:text-5xl lg:text-[54px] xl:text-[58px]"
+              >
+                SCIENCE-DRIVEN
+                <br />
+                SKINCARE TAILORED
+                <br />
+                JUST FOR YOU
+              </h1>
             </div>
 
-            <h1
-              data-hero-stagger
-              className="text-2xl font-semibold leading-[1.18] tracking-[-0.025em] text-white sm:text-3xl lg:text-[34px]"
-            >
-              Science-Driven Skincare Tailored Just for You.
-            </h1>
-
-            <p
-              data-hero-stagger
-              className="text-xs leading-relaxed text-white/85 sm:text-[13px]"
-            >
-              Authentic international serums and daily barrier care, batch-verified in
-              climate-controlled storage and delivered across Cambodia.
-            </p>
-
-            <div data-hero-stagger className="flex flex-wrap items-center gap-2.5 pt-0.5">
-              <Link
-                to={
-                  lovedProducts[0]
-                    ? `/products/${lovedProducts[0].slug}`
-                    : '/shop?category=skincare'
-                }
-                className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-semibold text-[#164A36] shadow-xs transition-all hover:bg-[#F1F6F3]"
-              >
-                <span>{t.home.shopNow}</span>
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
-              <Link
-                to="/brands"
-                className="inline-flex h-10 items-center rounded-full border border-white/30 bg-white/10 px-5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-              >
-                {t.home.exploreBrands}
-              </Link>
-            </div>
-
-            <div
-              data-hero-stagger
-              className="border-t border-white/20 pt-3"
-            >
-              <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-white">
-                <span>✦</span>
-                <span>Panthenol (Vitamin B5)</span>
+            {/* Lower-Left 6-Spoke Asterisk + Panthenol Callout */}
+            <div data-hero-stagger className="mt-10 max-w-[240px]">
+              <p className="font-wordmark flex items-center gap-2 text-lg uppercase tracking-[0.02em] text-white sm:text-xl lg:text-[22px]">
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 text-white sm:h-[18px] sm:w-[18px]"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                >
+                  <line x1="12" y1="3" x2="12" y2="21" />
+                  <line x1="4.2" y1="7.5" x2="19.8" y2="16.5" />
+                  <line x1="19.8" y1="7.5" x2="4.2" y2="16.5" />
+                </svg>
+                <span>PANTHENOL (VITAMIN B5)</span>
               </p>
-              <p className="mt-0.5 text-[11.5px] leading-relaxed text-white/80">
-                Soothes irritation and deeply hydrates sensitive skin.
+              <p className="mt-2 text-xs leading-[1.45] text-white/88 sm:text-[13.5px]">
+                Soothes irritation and deeply
+                <br />
+                hydrates sensitive skin.
               </p>
             </div>
           </div>
-        </Container>
 
-        {/* Proportional Bottom Edge-to-Edge Wordmark underneath Hero Content (never blocking the bottle) */}
-        <div
-          data-hero-wordmark
-          className="pointer-events-none relative z-20 w-full select-none overflow-hidden px-2 pb-1 sm:px-4"
-        >
-          <svg
-            viewBox="0 0 1400 138"
-            preserveAspectRatio="xMidYMax meet"
-            className="mx-auto block h-auto max-h-[118px] w-full"
-            aria-hidden="true"
+          {/* Exact Navbar-Width Bottom Wordmark ("NOVATREND SKIN") */}
+          <div
+            data-hero-wordmark
+            className="pointer-events-none relative z-20 w-full select-none overflow-hidden"
           >
-            <text
-              x="700"
-              y="132"
-              textAnchor="middle"
-              textLength="1384"
-              lengthAdjust="spacingAndGlyphs"
-              fill="#F1F6F3"
-              fontSize="168"
-              className="font-wordmark uppercase"
+            <svg
+              viewBox="0 0 1360 154"
+              preserveAspectRatio="xMidYMax meet"
+              className="block h-auto w-full"
+              aria-hidden="true"
             >
-              NOVATREND SKIN
-            </text>
-          </svg>
-        </div>
+              <text
+                x="680"
+                y="148"
+                textAnchor="middle"
+                textLength="1352"
+                lengthAdjust="spacingAndGlyphs"
+                fill="#F1F6F3"
+                fontSize="188"
+                className="font-wordmark uppercase"
+              >
+                NOVATREND SKIN
+              </text>
+            </svg>
+          </div>
+        </Container>
       </section>
 
       {/* =====================================================================
