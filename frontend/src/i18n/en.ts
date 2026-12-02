@@ -154,7 +154,7 @@ export const en = {
     placeOrder: 'Complete Order',
     placingOrder: 'Reserving Stock & Placing Order...',
     paymentAba: 'ABA PayWay',
-    paymentAbaDesc: 'Pay securely with ABA Mobile QR or Visa/Mastercard.',
+    paymentAbaDesc: 'Pay securely through ABA PayWay hosted checkout using methods enabled on our merchant profile.',
     paymentBakong: 'Bakong / KHQR',
     paymentBakongDesc: 'Scan KHQR with Bakong or any Cambodian banking app.',
     paymentBank: 'Manual Bank Transfer',

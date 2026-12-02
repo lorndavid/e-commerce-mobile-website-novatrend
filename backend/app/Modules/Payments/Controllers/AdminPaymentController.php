@@ -7,6 +7,7 @@ use App\Http\Responses\ApiResponse;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Services\PaymentService;
+use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -46,6 +47,25 @@ class AdminPaymentController extends Controller
         );
 
         return ApiResponse::success($verified, 'Payment verification updated successfully');
+    }
+
+    public function syncPayWay(Request $request, Payment $payment, PaymentService $paymentService): JsonResponse
+    {
+        if ($payment->payment_method !== 'aba_payway') {
+            throw new DomainException('Live ABA PayWay synchronization is only supported for ABA PayWay payments.');
+        }
+
+        $order = Order::where('id', $payment->order_id)->firstOrFail();
+        $verification = $paymentService->verifyPayWayOrderStatus(
+            $order,
+            $payment->provider_reference,
+            $request->user()
+        );
+
+        return ApiResponse::success([
+            'verification' => $verification,
+            'payment' => $payment->fresh(['order', 'transactions', 'verifier']),
+        ], $verification['message']);
     }
 
     public function uploadProof(Request $request, string $orderNumber, PaymentService $paymentService): JsonResponse

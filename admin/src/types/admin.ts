@@ -467,12 +467,28 @@ export interface ActivityLogRecord {
   } | null;
 }
 
+export interface AdminPayWaySyncResponse {
+  verification: {
+    order_number: string;
+    tran_id: string;
+    state: 'approved' | 'pending' | 'cancelled' | 'declined';
+    payment_status: PaymentStatusType;
+    apv: string | null;
+    amount: string;
+    currency: string;
+    message: string;
+  };
+  payment: AdminPaymentRecord;
+}
+
 export interface DashboardSummaryData {
   summary: {
     total_revenue_usd: string;
     total_revenue_formatted: FormattedPricePair;
     total_orders: number;
     pending_orders: number;
+    pending_aba_payments_count?: number;
+    paid_aba_orders_count?: number;
     total_customers: number;
     active_products: number;
     low_stock_variants_count: number;
@@ -484,9 +500,22 @@ export interface DashboardSummaryData {
     customer_name: string;
     grand_total: string;
     currency: string;
+    payment_method?: string;
     order_status: OrderStatusType;
     payment_status: PaymentStatusType;
     placed_at: string;
+  }[];
+  recent_paid_payments?: {
+    id: number;
+    order_id: number;
+    order_number: string | null;
+    customer_name: string | null;
+    payment_method: string;
+    amount: string;
+    currency: string;
+    provider_reference: string | null;
+    apv: string | null;
+    paid_at: string | null;
   }[];
   recent_activity_logs: ActivityLogRecord[];
 }

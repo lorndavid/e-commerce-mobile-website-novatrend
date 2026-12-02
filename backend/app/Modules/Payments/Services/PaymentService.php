@@ -5,6 +5,7 @@ namespace App\Modules\Payments\Services;
 use App\Models\User;
 use App\Modules\Notifications\Jobs\SendOrderNotificationJob;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Models\OrderStatusHistory;
 use App\Modules\Payments\Contracts\PaymentGatewayInterface;
 use App\Modules\Payments\Gateways\AbaPayWayGateway;
 use App\Modules\Payments\Gateways\BakongKhqrGateway;
@@ -24,10 +25,10 @@ class PaymentService
     public function resolveGateway(string $method): PaymentGatewayInterface
     {
         return match ($method) {
-            'aba_payway' => new AbaPayWayGateway(),
-            'bakong_khqr' => new BakongKhqrGateway(),
-            'bank_transfer' => new ManualBankTransferGateway(),
-            'cod' => new CashOnDeliveryGateway(),
+            'aba_payway' => new AbaPayWayGateway,
+            'bakong_khqr' => new BakongKhqrGateway,
+            'bank_transfer' => new ManualBankTransferGateway,
+            'cod' => new CashOnDeliveryGateway,
             default => throw new DomainException("Unsupported payment method: {$method}"),
         };
     }
@@ -59,7 +60,7 @@ class PaymentService
             'order_id' => $order->id,
             'provider' => $gateway->providerName(),
             'transaction_type' => 'charge',
-            'idempotency_key' => 'init:' . $order->order_number . ':' . $payment->id,
+            'idempotency_key' => 'init:'.$order->order_number.':'.$payment->id,
             'amount' => $order->grand_total,
             'currency' => $order->currency,
             'status' => 'initiated',
@@ -97,7 +98,7 @@ class PaymentService
                 throw new DomainException('This order has already been paid.');
             }
 
-            $gateway = new AbaPayWayGateway();
+            $gateway = new AbaPayWayGateway;
             // Generate a fresh tran_id if the previous attempt was already failed/cancelled or unset
             if (! $payment->provider_reference || $payment->status === 'failed') {
                 $payment->provider_reference = $gateway->generateUniqueTranId();
@@ -131,7 +132,7 @@ class PaymentService
     /**
      * Calls ABA PayWay Check Transaction API server-side and updates payment/order state idempotently.
      */
-    public function verifyPayWayOrderStatus(Order $order, ?string $requestedTranId = null): array
+    public function verifyPayWayOrderStatus(Order $order, ?string $requestedTranId = null, ?User $actor = null): array
     {
         if ($order->payment_method !== 'aba_payway') {
             throw new DomainException('Order payment method is not ABA PayWay.');
@@ -157,10 +158,10 @@ class PaymentService
             ];
         }
 
-        $gateway = new AbaPayWayGateway();
+        $gateway = new AbaPayWayGateway;
         $verification = $gateway->checkTransaction($targetTranId);
 
-        return DB::transaction(function () use ($order, $targetTranId, $verification) {
+        return DB::transaction(function () use ($order, $targetTranId, $verification, $actor) {
             $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
             $lockedPayment = Payment::where('order_id', $lockedOrder->id)
                 ->latest('id')
@@ -168,12 +169,16 @@ class PaymentService
                 ->firstOrFail();
 
             if ($lockedPayment->status === 'paid' && $lockedOrder->payment_status === 'paid') {
+                $savedApv = is_array($lockedPayment->payment_instructions)
+                    ? ($lockedPayment->payment_instructions['apv'] ?? null)
+                    : null;
+
                 return [
                     'order_number' => $lockedOrder->order_number,
                     'tran_id' => $targetTranId,
                     'state' => 'approved',
                     'payment_status' => 'paid',
-                    'apv' => $verification['apv'],
+                    'apv' => $verification['apv'] ?? $savedApv,
                     'amount' => MoneyCalculator::normalize($lockedOrder->grand_total),
                     'currency' => strtoupper((string) $lockedOrder->currency),
                     'message' => 'Payment already verified and marked as paid.',
@@ -200,6 +205,10 @@ class PaymentService
                     );
                 }
 
+                $oldPaymentStatus = $lockedPayment->status;
+                $normalizedTotal = MoneyCalculator::normalize($lockedOrder->grand_total);
+                $apvSuffix = $verification['apv'] ? " • APV: {$verification['apv']}" : '';
+
                 $idempotencyKey = "verify:aba_payway:{$targetTranId}:approved";
                 $tx = PaymentTransaction::where('idempotency_key', $idempotencyKey)->lockForUpdate()->first();
                 if (! $tx) {
@@ -218,14 +227,49 @@ class PaymentService
                     ]);
                 }
 
+                $existingInstructions = is_array($lockedPayment->payment_instructions)
+                    ? $lockedPayment->payment_instructions
+                    : [];
+
                 $lockedPayment->update([
                     'status' => 'paid',
                     'provider_reference' => $targetTranId,
                     'paid_at' => $lockedPayment->paid_at ?? now(),
                     'verified_at' => now(),
+                    'verified_by' => $actor?->id ?? $lockedPayment->verified_by,
+                    'payment_instructions' => array_merge($existingInstructions, [
+                        'provider' => 'ABA PayWay',
+                        'tran_id' => $targetTranId,
+                        'apv' => $verification['apv'],
+                        'verified_via' => $actor ? 'admin_payway_sync' : 'aba_payway_api',
+                    ]),
                 ]);
 
                 $lockedOrder->update(['payment_status' => 'paid']);
+
+                OrderStatusHistory::create([
+                    'order_id' => $lockedOrder->id,
+                    'from_status' => $lockedOrder->order_status,
+                    'to_status' => $lockedOrder->order_status,
+                    'comment' => "ABA PayWay payment verified (\${$normalizedTotal} USD • Ref: {$targetTranId}{$apvSuffix}).",
+                    'changed_by' => $actor?->id,
+                ]);
+
+                AuditLogger::log(
+                    'payment.payway_paid',
+                    "ABA PayWay payment verified for order {$lockedOrder->order_number} (\${$normalizedTotal} USD{$apvSuffix})",
+                    $lockedPayment,
+                    ['status' => $oldPaymentStatus],
+                    [
+                        'status' => 'paid',
+                        'order_number' => $lockedOrder->order_number,
+                        'tran_id' => $targetTranId,
+                        'apv' => $verification['apv'],
+                        'amount' => $normalizedTotal,
+                        'currency' => strtoupper((string) $lockedOrder->currency),
+                    ],
+                    $actor
+                );
 
                 SendOrderNotificationJob::dispatch($lockedOrder->id, 'payment_paid')->afterCommit();
 
@@ -235,7 +279,7 @@ class PaymentService
                     'state' => 'approved',
                     'payment_status' => 'paid',
                     'apv' => $verification['apv'],
-                    'amount' => MoneyCalculator::normalize($lockedOrder->grand_total),
+                    'amount' => $normalizedTotal,
                     'currency' => strtoupper((string) $lockedOrder->currency),
                     'message' => $verification['message'],
                 ];
@@ -412,14 +456,14 @@ class PaymentService
 
             $order->update(['payment_status' => $status]);
 
-            $txId = $providerReference ?: ('MANUAL-' . $lockedPayment->id . '-' . now()->timestamp);
+            $txId = $providerReference ?: ('MANUAL-'.$lockedPayment->id.'-'.now()->timestamp);
             PaymentTransaction::create([
                 'payment_id' => $lockedPayment->id,
                 'order_id' => $order->id,
                 'provider' => $lockedPayment->provider,
                 'transaction_type' => 'manual_verify',
                 'provider_transaction_id' => $txId,
-                'idempotency_key' => 'manual:' . $txId . ':' . Str::random(6),
+                'idempotency_key' => 'manual:'.$txId.':'.Str::random(6),
                 'amount' => $lockedPayment->amount,
                 'currency' => $lockedPayment->currency,
                 'status' => $status === 'paid' ? 'succeeded' : ($status === 'failed' ? 'failed' : 'pending'),
@@ -457,7 +501,7 @@ class PaymentService
         }
 
         $safeExtension = strtolower($file->getClientOriginalExtension() ?: 'jpg');
-        $safeFilename = 'proof_' . $order->order_number . '_' . Str::uuid() . '.' . $safeExtension;
+        $safeFilename = 'proof_'.$order->order_number.'_'.Str::uuid().'.'.$safeExtension;
         $path = $file->storeAs('payment-proofs', $safeFilename, 'private');
 
         $payment->update([
@@ -473,7 +517,7 @@ class PaymentService
 
     private function processAbaPayWayCallback(array $payload, array $headers = []): PaymentTransaction
     {
-        $gateway = new AbaPayWayGateway();
+        $gateway = new AbaPayWayGateway;
         $verifiedCallback = $gateway->handleCallback($payload, $headers);
         $tranId = $verifiedCallback['tran_id'];
 
@@ -525,11 +569,22 @@ class PaymentService
 
     private function sanitizePayload(array $payload): array
     {
-        $redactedKeys = ['secret', 'api_key', 'payway_api_key', 'private_key', 'card_number', 'cvv'];
+        $redactedKeys = [
+            'secret',
+            'api_key',
+            'payway_api_key',
+            'merchant_id',
+            'payway_merchant_id',
+            'private_key',
+            'card_number',
+            'cvv',
+        ];
         $clean = [];
         foreach ($payload as $key => $value) {
             if (in_array(strtolower((string) $key), $redactedKeys, true)) {
                 $clean[$key] = '[REDACTED]';
+            } elseif (is_array($value)) {
+                $clean[$key] = $this->sanitizePayload($value);
             } else {
                 $clean[$key] = $value;
             }

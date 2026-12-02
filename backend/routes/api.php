@@ -20,6 +20,7 @@ use App\Modules\Promotions\Controllers\AdminCouponController;
 use App\Modules\Reports\Controllers\AdminReportController;
 use App\Modules\Settings\Controllers\AdminSettingController;
 use App\Modules\Settings\Controllers\OpenApiController;
+use App\Modules\Settings\Models\ActivityLog;
 use App\Modules\Shopping\Controllers\CartController;
 use App\Modules\Shopping\Controllers\WishlistController;
 use App\Modules\Suppliers\Controllers\AdminSupplierController;
@@ -72,7 +73,7 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
     // Checkout & Guest/Customer Order Lookup & Tracking
     Route::post('/checkout', [OrderController::class, 'checkout'])->middleware('throttle:checkout');
     Route::post('/payments/aba-payway/prepare', [PayWayController::class, 'prepare'])->middleware('throttle:checkout');
-    Route::post('/payments/aba-payway/verify', [PayWayController::class, 'verify'])->middleware('throttle:checkout');
+    Route::post('/payments/aba-payway/verify', [PayWayController::class, 'verify'])->middleware('throttle:payment-verify');
     Route::get('/orders/{orderNumber}', [OrderController::class, 'show']);
     Route::get('/orders/{orderNumber}/tracking', [OrderController::class, 'tracking']);
     Route::post('/orders/{orderNumber}/payment-proof', [AdminPaymentController::class, 'uploadProof']);
@@ -174,6 +175,8 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
             ->middleware('permission:payments.view,payments.verify');
         Route::post('/payments/{payment}/verify', [AdminPaymentController::class, 'verify'])
             ->middleware('permission:payments.verify');
+        Route::post('/payments/{payment}/sync-payway', [AdminPaymentController::class, 'syncPayWay'])
+            ->middleware('permission:payments.view,payments.verify');
 
         // Delivery Shipments
         Route::get('/shipments', [AdminShipmentController::class, 'index'])
@@ -194,7 +197,7 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
         // Settings
         Route::get('/admin-logs', function () {
             return ApiResponse::success(
-                \App\Modules\Settings\Models\ActivityLog::with('actor:id,name,email')->latest('id')->paginate(30),
+                ActivityLog::with('actor:id,name,email')->latest('id')->paginate(30),
                 'Activity logs retrieved'
             );
         })->middleware('permission:settings.manage');

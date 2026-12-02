@@ -1,15 +1,18 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { formatAdminMoney } from '../utils/currency';
 import { daysUntilExpiry } from '../utils/date';
 import { isAuthorizedStaffUser } from '../services/auth-api';
 import { ALLOWED_ORDER_TRANSITIONS } from '../services/order-api';
+import { dashboardApi } from '../services/dashboard-api';
+import { paymentApi } from '../services/payment-api';
 import { useAdminAuthStore } from '../stores/admin-auth-store';
 import { useAdminUiStore } from '../stores/admin-ui-store';
 import { AdminLayout, RequirePermission } from '../app/layouts/AdminLayout';
 import { AdminLoginPage } from '../features/authentication/AdminLoginPage';
+import { PaymentsManagementPage } from '../features/payments/PaymentsManagementPage';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { ErrorState, EmptyState } from '../components/feedback/FeedbackComponents';
 import type { StaffUser } from '../types/admin';
@@ -61,6 +64,30 @@ function renderWithAdminProviders(ui: React.ReactNode, initialEntries = ['/admin
 
 describe('NovaTrend Admin Console Verification Suite', () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(dashboardApi, 'getOverview').mockResolvedValue({
+      summary: {
+        total_revenue_usd: '0.00',
+        total_revenue_formatted: {
+          usd: '0.00',
+          khr: '0',
+          formatted_usd: '$0.00',
+          formatted_khr: '0 ៛',
+          exchange_rate: '4100.0000',
+        },
+        total_orders: 0,
+        pending_orders: 0,
+        pending_aba_payments_count: 0,
+        paid_aba_orders_count: 0,
+        total_customers: 0,
+        active_products: 0,
+        low_stock_variants_count: 0,
+        near_expiry_batches_count: 0,
+      },
+      recent_orders: [],
+      recent_paid_payments: [],
+      recent_activity_logs: [],
+    });
     useAdminAuthStore.setState({ user: null, accessToken: null });
     useAdminUiStore.setState({
       sidebarCollapsed: false,
@@ -177,5 +204,81 @@ describe('NovaTrend Admin Console Verification Suite', () => {
     expect(screen.getByText('No batches')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(retried).toBe(true);
+  });
+
+  it('renders ABA PayWay KHQR payments and triggers live Sync ABA verification from Admin Payments', async () => {
+    vi.restoreAllMocks();
+    useAdminAuthStore.setState({ user: orderStaffUser, accessToken: 'staff-token' });
+
+    vi.spyOn(paymentApi, 'getPayments').mockResolvedValue({
+      payments: [
+        {
+          id: 77,
+          order_id: 12,
+          payment_method: 'aba_payway',
+          provider: 'aba_payway',
+          amount: '55.00',
+          currency: 'USD',
+          status: 'pending',
+          provider_reference: 'NT261130150000KHQR',
+          paid_at: null,
+          verified_at: null,
+          order: {
+            id: 12,
+            order_number: 'NT-20261130-E2E77',
+            customer_name: 'Sophea Chan',
+            grand_total: '55.00',
+            order_status: 'pending',
+          },
+          transactions: [],
+        },
+      ],
+      meta: { current_page: 1, last_page: 1, total: 1 },
+    });
+
+    const syncSpy = vi.spyOn(paymentApi, 'syncPayWay').mockResolvedValue({
+      verification: {
+        order_number: 'NT-20261130-E2E77',
+        tran_id: 'NT261130150000KHQR',
+        state: 'approved',
+        payment_status: 'paid',
+        apv: 'APV-889900',
+        amount: '55.00',
+        currency: 'USD',
+        message: 'Payment approved and verified with ABA PayWay.',
+      },
+      payment: {
+        id: 77,
+        order_id: 12,
+        payment_method: 'aba_payway',
+        provider: 'aba_payway',
+        amount: '55.00',
+        currency: 'USD',
+        status: 'paid',
+        provider_reference: 'NT261130150000KHQR',
+        payment_instructions: { apv: 'APV-889900' },
+        paid_at: '2026-11-30T15:05:00Z',
+        verified_at: '2026-11-30T15:05:00Z',
+        order: {
+          id: 12,
+          order_number: 'NT-20261130-E2E77',
+          customer_name: 'Sophea Chan',
+          grand_total: '55.00',
+          order_status: 'pending',
+        },
+        transactions: [],
+      },
+    });
+
+    renderWithAdminProviders(<PaymentsManagementPage />, ['/admin/payments']);
+
+    const matches = await screen.findAllByText('NT-20261130-E2E77');
+    expect(matches.length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Live ABA PayWay Sync (8s)')).toBeInTheDocument();
+
+    const syncButtons = screen.getAllByRole('button', { name: /Sync ABA/i });
+    fireEvent.click(syncButtons[0]);
+
+    await waitFor(() => expect(syncSpy).toHaveBeenCalledWith(77));
   });
 });

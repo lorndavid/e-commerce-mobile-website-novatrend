@@ -9,6 +9,7 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Inventory\Services\InventoryService;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderItem;
+use App\Modules\Payments\Models\Payment;
 use App\Modules\Settings\Models\ActivityLog;
 use App\Modules\Settings\Models\Setting;
 use App\Support\Money\MoneyCalculator;
@@ -37,6 +38,7 @@ class AdminReportController extends Controller
             'customer_name',
             'grand_total',
             'currency',
+            'payment_method',
             'order_status',
             'payment_status',
             'placed_at',
@@ -47,18 +49,49 @@ class AdminReportController extends Controller
             ->take(10)
             ->get();
 
+        $pendingAbaPaymentsCount = Payment::where('payment_method', 'aba_payway')
+            ->whereIn('status', ['unpaid', 'pending'])
+            ->whereHas('order', fn ($q) => $q->whereNotIn('order_status', ['cancelled', 'returned']))
+            ->count();
+
+        $paidAbaOrdersCount = Order::where('payment_method', 'aba_payway')
+            ->where('payment_status', 'paid')
+            ->whereNotIn('order_status', ['cancelled', 'returned'])
+            ->count();
+
+        $recentPaidPayments = Payment::with('order:id,order_number,customer_name')
+            ->where('status', 'paid')
+            ->latest('paid_at')
+            ->take(5)
+            ->get()
+            ->map(fn ($p) => [
+                'id' => $p->id,
+                'order_id' => $p->order_id,
+                'order_number' => $p->order?->order_number,
+                'customer_name' => $p->order?->customer_name,
+                'payment_method' => $p->payment_method,
+                'amount' => MoneyCalculator::normalize($p->amount),
+                'currency' => $p->currency,
+                'provider_reference' => $p->provider_reference,
+                'apv' => is_array($p->payment_instructions) ? ($p->payment_instructions['apv'] ?? null) : null,
+                'paid_at' => $p->paid_at?->toIso8601String(),
+            ]);
+
         return ApiResponse::success([
             'summary' => [
                 'total_revenue_usd' => MoneyCalculator::normalize($totalRevenue),
                 'total_revenue_formatted' => MoneyCalculator::formatPair($totalRevenue, $rate),
                 'total_orders' => $totalOrders,
                 'pending_orders' => $pendingOrders,
+                'pending_aba_payments_count' => $pendingAbaPaymentsCount,
+                'paid_aba_orders_count' => $paidAbaOrdersCount,
                 'total_customers' => $totalCustomers,
                 'active_products' => $totalProducts,
                 'low_stock_variants_count' => $inventoryMetrics['low_stock_variants_count'],
                 'near_expiry_batches_count' => $inventoryMetrics['near_expiry_count'],
             ],
             'recent_orders' => $recentOrders,
+            'recent_paid_payments' => $recentPaidPayments,
             'recent_activity_logs' => $recentAuditLogs,
         ], 'Admin dashboard summary retrieved successfully');
     }

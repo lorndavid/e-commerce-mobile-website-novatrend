@@ -9,6 +9,7 @@ import { ErrorState } from '../../components/feedback/ErrorState';
 import { orderApi } from '../../services/order-api';
 import { extractApiErrorMessage } from '../../services/api-client';
 import { useToastStore } from '../../stores/toast-store';
+import { cleanCatalogLabel } from '../../utils/visuals';
 import type { OrderRecord } from '../../types/api';
 
 export function OrderSuccessPage() {
@@ -161,11 +162,19 @@ export function OrderSuccessPage() {
                     </dd>
                   </div>
                 )}
-                {Boolean(payment.payment_instructions.tran_id) && (
+                {Boolean(payment.payment_instructions.tran_id || payment.provider_reference) && (
                   <div>
-                    <dt className="text-[#5F665F]">Transaction Reference</dt>
+                    <dt className="text-[#5F665F]">ABA PayWay Reference</dt>
                     <dd className="font-mono font-medium text-[#111111]">
-                      {String(payment.payment_instructions.tran_id)}
+                      {String(payment.provider_reference ?? payment.payment_instructions.tran_id)}
+                    </dd>
+                  </div>
+                )}
+                {Boolean(payment.payment_instructions.apv) && (
+                  <div>
+                    <dt className="text-[#5F665F]">Approval Code (APV)</dt>
+                    <dd className="font-mono font-semibold text-[#164A36]">
+                      {String(payment.payment_instructions.apv)}
                     </dd>
                   </div>
                 )}
@@ -241,9 +250,11 @@ export function OrderSuccessPage() {
               {order.items.map((item) => (
                 <div key={item.id} className="flex items-center justify-between p-3.5 text-xs">
                   <div>
-                    <p className="font-medium text-[#111111]">{item.product_name}</p>
+                    <p className="font-medium text-[#111111]">
+                      {cleanCatalogLabel(item.product_name)}
+                    </p>
                     <p className="text-[#5F665F]">
-                      {item.variant_name} • SKU: {item.sku} × {item.quantity}
+                      {cleanCatalogLabel(item.variant_name)} • SKU: {item.sku} × {item.quantity}
                     </p>
                   </div>
                   <span className="font-medium text-[#111111]">${item.line_total}</span>

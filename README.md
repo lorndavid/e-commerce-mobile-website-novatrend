@@ -152,27 +152,27 @@ All responses follow the standardized envelope:
   - `POST /api/v1/orders/{orderNumber}/payment-proof` (stored on private disk)
   - `GET|POST|PATCH|DELETE /api/v1/addresses`
 - **Admin Operations (`/api/v1/admin/*`)**:
-  - `GET /api/v1/admin/dashboard`
+  - `GET /api/v1/admin/dashboard` (includes live `pending_aba_payments_count`, `paid_aba_orders_count`, and `recent_paid_payments`)
   - CRUD: `/admin/products`, `/admin/categories`, `/admin/brands`, `/admin/customers`, `/admin/suppliers`, `/admin/coupons`, `/admin/delivery-providers`
   - Orders: `GET /admin/orders`, `GET /admin/orders/{id}`, `PATCH /admin/orders/{id}/status`
   - Inventory: `GET /admin/inventory/overview`, `GET /admin/inventory/batches`, `POST /admin/inventory/adjustments`, `GET /admin/inventory/movements`, `POST /admin/purchase-receipts`, `POST /admin/purchase-receipts/{id}/confirm`
-  - Payments: `GET /admin/payments`, `POST /admin/payments/{id}/verify`
+  - Payments: `GET /admin/payments`, `POST /admin/payments/{id}/verify`, `POST /admin/payments/{id}/sync-payway` (queries ABA `check-transaction-2` live)
   - Shipments: `GET /admin/shipments`, `POST /admin/shipments`, `PATCH /admin/shipments/{id}/status`
   - Reports: `GET /admin/reports/sales`, `GET /admin/reports/inventory`, `GET /admin/reports/products`
   - Settings: `GET /admin/settings`, `PATCH /admin/settings`
 - **Webhooks & Hosted Payment Endpoints**:
-  - `POST /api/v1/payments/aba-payway/prepare` (prepares signed PayWay hosted form fields for an authorized order)
-  - `POST /api/v1/payments/aba-payway/verify` (calls PayWay `check-transaction-2` server-side and updates payment/order state idempotently)
+  - `POST /api/v1/payments/aba-payway/prepare` (returns sandbox Purchase URL, `tran_id`, and signed 24-field `form_fields` for `aba_merchant_request`)
+  - `POST /api/v1/payments/aba-payway/verify` (calls PayWay `check-transaction-2` server-side and updates payment/order/audit log idempotently)
   - `POST /api/v1/webhooks/aba-payway` (verifies `X-PAYWAY-HMAC-SHA512` and checks `check-transaction-2` server-side)
   - `POST /api/v1/webhooks/bakong`
   - `POST /api/v1/webhooks/couriers/{provider}`
 
 ---
 
-## 5B. ABA PayWay Sandbox & Local Frontend/Backend Setup
+## 5B. ABA PayWay Hosted Checkout & Local Frontend/Backend Setup
 
 1. **Backend Environment (`backend/.env.example` -> `backend/.env`)**:
-   - Configure placeholders with your ABA sandbox credentials (never put `PAYWAY_MERCHANT_ID` or `PAYWAY_API_KEY` in `frontend/.env` or Vite variables):
+   - Configure placeholders with your ABA sandbox credentials (never put `PAYWAY_MERCHANT_ID` or `PAYWAY_API_KEY` in `frontend/.env`, Vite variables, or browser storage):
      ```dotenv
      PAYWAY_MERCHANT_ID=your_payway_sandbox_merchant_id
      PAYWAY_API_KEY=your_payway_sandbox_api_key
@@ -200,10 +200,22 @@ All responses follow the standardized envelope:
 
 ---
 
-## 6. Running Automated Tests
+## 6. Running Automated Tests & Quality Checks
 
 ```bash
-docker compose exec app php artisan test
+# Backend PHP formatting & PHPUnit feature tests (uses Http::fake(), never hits live Purchase)
+docker compose exec -T app ./vendor/bin/pint --test
+docker compose exec -T app php artisan test
+
+# Storefront (frontend/) TypeScript, Vitest & production build
+npm --prefix frontend run typecheck
+npm --prefix frontend test
+npm --prefix frontend run build
+
+# Admin Console (admin/) TypeScript, Vitest & production build
+npm --prefix admin run typecheck
+npm --prefix admin test
+npm --prefix admin run build
 ```
 
 The test suite verifies:

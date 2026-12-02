@@ -31,6 +31,7 @@ import {
   ChevronDown,
   AlertTriangle,
   Clock,
+  CheckCircle2,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -133,8 +134,48 @@ export function AdminLayout() {
     queryKey: ['admin-dashboard'],
     queryFn: () => dashboardApi.getOverview(),
     enabled: canViewDashboard,
-    staleTime: 60_000,
+    staleTime: 5_000,
+    refetchInterval: 8_000,
   });
+
+  const seenPaidPaymentIdsRef = useRef<Set<number> | null>(null);
+
+  // Real-time ABA PayWay & online payment arrival detector for Admin staff
+  useEffect(() => {
+    const recentPaid = liveDashboard?.recent_paid_payments;
+    if (!recentPaid) return;
+
+    if (seenPaidPaymentIdsRef.current === null) {
+      seenPaidPaymentIdsRef.current = new Set(recentPaid.map((p) => p.id));
+      return;
+    }
+
+    let newlyPaidDetected = false;
+    for (const paid of recentPaid) {
+      if (!seenPaidPaymentIdsRef.current.has(paid.id)) {
+        seenPaidPaymentIdsRef.current.add(paid.id);
+        newlyPaidDetected = true;
+        const methodLabel =
+          paid.payment_method === 'aba_payway'
+            ? 'ABA PayWay KHQR'
+            : paid.payment_method.toUpperCase();
+        pushToast({
+          type: 'success',
+          title: `${methodLabel} Payment Received!`,
+          description: `Order ${paid.order_number ?? `#${paid.order_id}`} • $${paid.amount} ${paid.currency}${
+            paid.apv ? ` (APV: ${paid.apv})` : ''
+          }`,
+        });
+      }
+    }
+
+    if (newlyPaidDetected) {
+      queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-order-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-payments'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-sales-report'] });
+    }
+  }, [liveDashboard?.recent_paid_payments, pushToast, queryClient]);
 
   usePageEntrance(mainContentRef, [location.pathname]);
   useOverlayMotion(mobileDrawerRef, mobileDrawerOpen, 'drawer');
@@ -354,6 +395,7 @@ export function AdminLayout() {
 
   const alertCount = liveDashboard
     ? Number(liveDashboard.summary.pending_orders > 0 ? 1 : 0) +
+      Number((liveDashboard.summary.pending_aba_payments_count ?? 0) > 0 ? 1 : 0) +
       Number(liveDashboard.summary.low_stock_variants_count > 0 ? 1 : 0) +
       Number(liveDashboard.summary.near_expiry_batches_count > 0 ? 1 : 0)
     : 0;
@@ -625,12 +667,31 @@ export function AdminLayout() {
                     <p className="border-b border-[#E5E9E5] pb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#111111]">
                       Live Operational Alerts
                     </p>
-                    {alertCount === 0 ? (
+                    {alertCount === 0 && (liveDashboard?.recent_paid_payments?.length ?? 0) === 0 ? (
                       <p className="py-4 text-center text-xs text-[#606760]">
                         All monitored queues are clear.
                       </p>
                     ) : (
                       <div className="mt-2 space-y-2 text-xs">
+                        {liveDashboard &&
+                          (liveDashboard.summary.pending_aba_payments_count ?? 0) > 0 && (
+                            <Link
+                              to="/admin/payments?method=aba_payway"
+                              onClick={() => setAlertsOpen(false)}
+                              className="flex items-start gap-2.5 p-2 hover:bg-[#F4F7F5]"
+                            >
+                              <CreditCard className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#004466]" />
+                              <div>
+                                <p className="font-medium text-[#111111]">
+                                  {liveDashboard.summary.pending_aba_payments_count} Awaiting ABA
+                                  PayWay Scan
+                                </p>
+                                <p className="text-[11px] text-[#606760]">
+                                  Live KHQR session open
+                                </p>
+                              </div>
+                            </Link>
+                          )}
                         {liveDashboard && liveDashboard.summary.pending_orders > 0 && (
                           <Link
                             to="/admin/orders?status=pending"
@@ -676,6 +737,35 @@ export function AdminLayout() {
                             </div>
                           </Link>
                         )}
+
+                        {liveDashboard?.recent_paid_payments &&
+                          liveDashboard.recent_paid_payments.length > 0 && (
+                            <div className="border-t border-[#E5E9E5] pt-2">
+                              <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#164A36]">
+                                Recent Verified Payments
+                              </p>
+                              {liveDashboard.recent_paid_payments.slice(0, 3).map((paid) => (
+                                <Link
+                                  key={paid.id}
+                                  to="/admin/payments"
+                                  onClick={() => setAlertsOpen(false)}
+                                  className="flex items-start gap-2 p-2 hover:bg-[#F4F7F5]"
+                                >
+                                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#164A36]" />
+                                  <div className="min-w-0">
+                                    <p className="truncate font-medium text-[#111111]">
+                                      {paid.order_number} • ${paid.amount}
+                                    </p>
+                                    <p className="truncate font-mono text-[10px] text-[#606760]">
+                                      {paid.payment_method === 'aba_payway'
+                                        ? `ABA PayWay${paid.apv ? ` • APV ${paid.apv}` : ''}`
+                                        : paid.payment_method}
+                                    </p>
+                                  </div>
+                                </Link>
+                              ))}
+                            </div>
+                          )}
                       </div>
                     )}
                   </div>

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Modules\Catalog\Models\ProductVariant;
+use App\Modules\Payments\Models\PaymentTransaction;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -371,5 +372,160 @@ class AbaPayWayCheckoutTest extends TestCase
         $declinedResp->assertStatus(200)
             ->assertJsonPath('data.state', 'declined')
             ->assertJsonPath('data.payment_status', 'failed');
+    }
+
+    public function test_payway_prepare_endpoint_enforces_ownership_returns_signed_fields_and_never_calls_purchase_server_to_server(): void
+    {
+        Http::fake(); // Hosted-plugin flow must never call Purchase API server-to-server
+
+        $variant = ProductVariant::where('sku', 'NT-COSRX-SNAIL96-100ML')->firstOrFail();
+
+        $checkoutResp = $this->postJson('/api/v1/checkout', [
+            'customer_name' => 'Sophea Lim',
+            'customer_email' => 'sophea@example.com',
+            'customer_phone' => '+85512777666',
+            'shipping_address' => [
+                'recipient_name' => 'Sophea Lim',
+                'recipient_phone' => '+85512777666',
+                'address_line_1' => 'Street 240',
+                'city_province' => 'Phnom Penh',
+            ],
+            'payment_method' => 'aba_payway',
+            'items' => [
+                ['product_id' => $variant->product_id, 'product_variant_id' => $variant->id, 'quantity' => 2],
+            ],
+        ]);
+
+        $checkoutResp->assertStatus(201);
+        $orderNumber = $checkoutResp->json('data.order_number');
+        Http::assertNothingSent();
+
+        // Unauthorized guest without matching email/phone is rejected with 403
+        $this->postJson('/api/v1/payments/aba-payway/prepare', [
+            'order_number' => $orderNumber,
+        ])->assertStatus(403);
+
+        config()->set('services.payway.enable_payment_gate', true);
+
+        $prepareResp = $this->postJson('/api/v1/payments/aba-payway/prepare', [
+            'order_number' => $orderNumber,
+            'email' => 'sophea@example.com',
+        ]);
+
+        $prepareResp->assertStatus(200)
+            ->assertJsonPath('data.order_number', $orderNumber)
+            ->assertJsonPath('data.purchase_url', 'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase')
+            ->assertJsonPath('data.form_fields.amount', '31.00')
+            ->assertJsonPath('data.form_fields.shipping', '2.00')
+            ->assertJsonPath('data.form_fields.currency', 'USD')
+            ->assertJsonPath('data.form_fields.payment_option', '')
+            ->assertJsonPath('data.form_fields.payment_gate', '0');
+
+        Http::assertNothingSent();
+
+        $this->assertArrayNotHasKey('api_key', $prepareResp->json('data.form_fields'));
+        $this->assertStringNotContainsString('test_payway_sandbox_api_key', $prepareResp->getContent());
+
+        // Ensure transaction metadata in DB never logs merchant_id or api_key
+        $this->assertDatabaseMissing('payment_transactions', [
+            'order_id' => $checkoutResp->json('data.id'),
+            'status' => 'failed',
+        ]);
+        $tx = PaymentTransaction::where('order_id', $checkoutResp->json('data.id'))
+            ->latest('id')
+            ->firstOrFail();
+        $metaJson = (string) json_encode($tx->payload_metadata);
+        $this->assertStringNotContainsString('ec000002', $metaJson);
+        $this->assertStringNotContainsString('test_payway_sandbox_api_key', $metaJson);
+    }
+
+    public function test_end_to_end_hosted_payway_payment_updates_admin_dashboard_orders_payments_and_audit_logs(): void
+    {
+        $variant = ProductVariant::where('sku', 'NT-COSRX-SNAIL96-100ML')->firstOrFail();
+        $superAdmin = User::where('email', 'admin@novatrend.local')->firstOrFail();
+
+        // 1. Customer places ABA PayWay order (no server-to-server Purchase call)
+        $checkoutResp = $this->postJson('/api/v1/checkout', [
+            'customer_name' => 'Vicheka Sok',
+            'customer_email' => 'vicheka@example.com',
+            'customer_phone' => '+85512333444',
+            'shipping_address' => [
+                'recipient_name' => 'Vicheka Sok',
+                'recipient_phone' => '+85512333444',
+                'address_line_1' => 'Street 310, BKK1',
+                'city_province' => 'Phnom Penh',
+            ],
+            'payment_method' => 'aba_payway',
+            'items' => [
+                ['product_id' => $variant->product_id, 'product_variant_id' => $variant->id, 'quantity' => 2],
+            ],
+        ]);
+        $checkoutResp->assertStatus(201);
+        $orderId = $checkoutResp->json('data.id');
+        $orderNumber = $checkoutResp->json('data.order_number');
+        $paymentId = $checkoutResp->json('data.payments.0.id');
+        $tranId = $checkoutResp->json('data.payments.0.payment_instructions.tran_id');
+
+        Http::fake([
+            'checkout-sandbox.payway.com.kh/*' => Http::sequence()
+                ->push([
+                    'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
+                    'data' => [
+                        'payment_status_code' => 2,
+                        'payment_status' => 'PENDING',
+                        'total_amount' => 33.00,
+                        'payment_amount' => 0,
+                        'payment_currency' => '',
+                        'apv' => '',
+                    ],
+                ], 200)
+                ->push([
+                    'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
+                    'data' => [
+                        'payment_status_code' => 0,
+                        'payment_status' => 'APPROVED',
+                        'apv' => 'APV-778899',
+                        'total_amount' => 33.00,
+                        'payment_amount' => 33.00,
+                        'payment_currency' => 'USD',
+                    ],
+                ], 200),
+        ]);
+
+        // 2. Admin sees pending ABA PayWay session on Dashboard & checks live status while still PENDING
+        $dashBefore = $this->actingAs($superAdmin, 'sanctum')->getJson('/api/v1/admin/dashboard');
+        $dashBefore->assertStatus(200);
+        $this->assertGreaterThanOrEqual(1, (int) $dashBefore->json('data.summary.pending_aba_payments_count'));
+
+        $syncPending = $this->actingAs($superAdmin, 'sanctum')
+            ->postJson("/api/v1/admin/payments/{$paymentId}/sync-payway");
+        $syncPending->assertStatus(200)
+            ->assertJsonPath('data.verification.state', 'pending')
+            ->assertJsonPath('data.payment.status', 'pending');
+
+        // 3. Customer completes hosted PayWay flow -> Storefront or Admin verifies -> APPROVED
+        $syncApproved = $this->actingAs($superAdmin, 'sanctum')
+            ->postJson("/api/v1/admin/payments/{$paymentId}/sync-payway");
+        $syncApproved->assertStatus(200)
+            ->assertJsonPath('data.verification.state', 'approved')
+            ->assertJsonPath('data.verification.apv', 'APV-778899')
+            ->assertJsonPath('data.payment.status', 'paid');
+
+        // 4. Admin Dashboard reflects paid revenue, recent_paid_payments with APV, and payment.payway_paid audit log
+        $dashAfter = $this->actingAs($superAdmin, 'sanctum')->getJson('/api/v1/admin/dashboard');
+        $dashAfter->assertStatus(200);
+        $this->assertGreaterThanOrEqual(1, (int) $dashAfter->json('data.summary.paid_aba_orders_count'));
+        $this->assertSame($orderNumber, $dashAfter->json('data.recent_paid_payments.0.order_number'));
+        $this->assertSame('APV-778899', $dashAfter->json('data.recent_paid_payments.0.apv'));
+        $this->assertSame('payment.payway_paid', $dashAfter->json('data.recent_activity_logs.0.action'));
+
+        // 5. Admin Order Detail shows paid status, APV, transaction callback history, and order timeline entry
+        $adminOrder = $this->actingAs($superAdmin, 'sanctum')->getJson("/api/v1/admin/orders/{$orderId}");
+        $adminOrder->assertStatus(200)
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.payments.0.payment_instructions.apv', 'APV-778899');
+        $this->assertNotEmpty($adminOrder->json('data.payments.0.transactions'));
+        $timelineComments = collect($adminOrder->json('data.status_histories'))->pluck('comment')->implode(' | ');
+        $this->assertStringContainsString('ABA PayWay payment verified', $timelineComments);
     }
 }

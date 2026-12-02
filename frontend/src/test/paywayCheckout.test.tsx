@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePayWayPlugin } from '../hooks/usePayWayPlugin';
 import { PayWayHostedPanel } from '../components/checkout/PayWayHostedPanel';
@@ -84,7 +84,21 @@ const sampleOrder: OrderRecord = {
   shipped_at: null,
   delivered_at: null,
   cancelled_at: null,
-  items: [],
+  items: [
+    {
+      id: 501,
+      product_id: 5,
+      product_variant_id: 22,
+      product_name: 'Snail Mucin Essence [Dev Seed]',
+      brand_name: 'COSRX',
+      variant_name: '100ml Bottle',
+      sku: 'NT-COSRX-SNAIL96-100ML',
+      attributes: { size: '100ml' },
+      unit_price: '15.50',
+      quantity: 2,
+      line_total: '31.00',
+    },
+  ],
   payments: [
     {
       id: 1,
@@ -102,11 +116,17 @@ const sampleOrder: OrderRecord = {
   ],
 };
 
+function LocationProbe() {
+  const loc = useLocation();
+  return <span data-testid="router-location">{`${loc.pathname}${loc.search}`}</span>;
+}
+
 function renderWithRouter(ui: React.ReactElement, initialEntry = '/checkout') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[initialEntry]}>
+        <LocationProbe />
         <Routes>
           <Route path="/checkout" element={ui} />
           <Route path="/order-success/:orderNumber" element={<div>Order Success Screen</div>} />
@@ -212,7 +232,7 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
     expect(screen.getByRole('button', { name: /Prepare Fresh Session/i })).toBeInTheDocument();
   });
 
-  it('submits product IDs/quantities, never auto-calls AbaPayway.checkout(), calls it only on user click, and verifies via Laravel', async () => {
+  it('renders only ABA PayWay and COD, stays on /checkout, strips merchant_id from sessionStorage, invokes AbaPayway.checkout() only on click, and verifies via Laravel', async () => {
     const user = userEvent.setup();
     const checkoutMock = vi.fn();
     window.AbaPayway = { checkout: checkoutMock };
@@ -251,7 +271,12 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
             sku: 'NT-COSRX-SNAIL96-100ML',
             variant_name: '100ml Bottle',
             attributes: { size: '100ml' },
-            product: { id: 5, name: 'Snail Mucin Essence', slug: 'snail-essence', brand_name: 'COSRX' },
+            product: {
+              id: 5,
+              name: 'Snail Mucin Essence [Dev Seed]',
+              slug: 'snail-essence',
+              brand_name: 'COSRX',
+            },
           },
         },
       ],
@@ -271,8 +296,16 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
 
     renderWithRouter(<CheckoutPage />);
 
-    // Cart totals render cleanly
+    // Cart totals render cleanly & [Dev Seed] tag is stripped in Order Review
     await screen.findByText(/\$33\.00/);
+    expect(screen.getByText('Snail Mucin Essence')).toBeInTheDocument();
+    expect(screen.queryByText(/\[Dev Seed\]/i)).not.toBeInTheDocument();
+
+    // Only ABA PayWay & Cash on Delivery (COD) exist in 4. PAYMENT METHOD
+    expect(screen.getByText('ABA PayWay')).toBeInTheDocument();
+    expect(screen.getByText('Cash on Delivery (COD)')).toBeInTheDocument();
+    expect(screen.queryByText(/Bakong \/ KHQR/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Manual Bank Transfer/i)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/^Full Name/i), 'Sokha Chan');
     await user.type(screen.getByLabelText(/Email Address/i), 'sokha@example.com');
@@ -289,8 +322,19 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
     ]);
     expect(submittedPayload.payment_method).toBe('aba_payway');
 
-    // Hosted panel mounts, plugin must NOT auto-invoke checkout() on render
+    // Stays cleanly on /checkout without navigating away
     const openBtn = await screen.findByRole('button', { name: /Open ABA PayWay Checkout/i });
+    expect(screen.getByTestId('router-location').textContent).toBe('/checkout');
+
+    // Never writes merchant_id / form_fields into sessionStorage
+    const cachedRaw = sessionStorage.getItem(`novatrend_order_${sampleOrder.order_number}`) ?? '';
+    expect(cachedRaw).not.toContain('ec000002');
+    expect(cachedRaw).not.toContain('form_fields');
+
+    // Hosted panel mounts #aba_merchant_request without auto-invoking checkout() on render
+    const form = document.getElementById('aba_merchant_request') as HTMLFormElement;
+    expect(form).not.toBeNull();
+    expect(form.getAttribute('target')).toBe('aba_webservice');
     expect(checkoutMock).not.toHaveBeenCalled();
 
     // User explicitly clicks Open ABA PayWay Checkout
@@ -298,14 +342,16 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
     expect(checkoutMock).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Awaiting Payment Completion/i)).toBeInTheDocument();
 
-    // Clicking Verify Payment Status triggers Laravel verification and transitions to approved
+    // Clicking Verify Payment Status verifies with Laravel and updates state cleanly
     await user.click(screen.getByRole('button', { name: /Verify Payment Status/i }));
-    await waitFor(() => expect(verifySpy).toHaveBeenCalledWith({
-      order_number: sampleOrder.order_number,
-      tran_id: sampleSession.tran_id,
-      email: 'sokha@example.com',
-      phone: '+85512345678',
-    }));
+    await waitFor(() =>
+      expect(verifySpy).toHaveBeenCalledWith({
+        order_number: sampleOrder.order_number,
+        tran_id: sampleSession.tran_id,
+        email: 'sokha@example.com',
+        phone: '+85512345678',
+      })
+    );
 
     expect(await screen.findByText(/Payment Approved & Verified Server-Side/i)).toBeInTheDocument();
   });

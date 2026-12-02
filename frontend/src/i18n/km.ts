@@ -156,7 +156,7 @@ export const km: TranslationDictionary = {
     placeOrder: 'បញ្ជាក់ការកម្មង់',
     placingOrder: 'កំពុងកក់ស្តុក និងបង្កើតការកម្មង់...',
     paymentAba: 'ABA PayWay',
-    paymentAbaDesc: 'ទូទាត់តាម ABA Mobile QR ឬកាត Visa/Mastercard។',
+    paymentAbaDesc: 'ទូទាត់ដោយសុវត្ថិភាពតាមរយៈ ABA PayWay Checkout ដោយប្រើមធ្យោបាយទូទាត់ដែលបានបើកដំណើរការ។',
     paymentBakong: 'Bakong / KHQR',
     paymentBakongDesc: 'ស្កេន KHQR ជាមួយកម្មវិធីធនាគារនៅកម្ពុជា។',
     paymentBank: 'ផ្ទេរប្រាក់តាមធនាគារ (បង្ហោះវិក្កយបត្រ)',

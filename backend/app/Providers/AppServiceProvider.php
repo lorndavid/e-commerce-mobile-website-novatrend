@@ -38,5 +38,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('checkout', function (Request $request) {
             return Limit::perMinute(15)->by($request->user()?->id ?: $request->ip());
         });
+
+        RateLimiter::for('payment-verify', function (Request $request) {
+            return Limit::perMinute(45)->by($request->user()?->id ?: $request->ip());
+        });
     }
 }

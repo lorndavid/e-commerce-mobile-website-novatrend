@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, Printer, AlertTriangle, Truck, CreditCard } from 'lucide-react';
+import { Eye, Printer, AlertTriangle, Truck, CreditCard, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
 import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -15,6 +15,7 @@ import {
 } from '../../components/forms/FormControls';
 import { TableSkeleton } from '../../components/feedback/FeedbackComponents';
 import { ALLOWED_ORDER_TRANSITIONS, orderApi } from '../../services/order-api';
+import { paymentApi } from '../../services/payment-api';
 import { extractApiError } from '../../services/api-client';
 import { useAdminCurrency } from '../../hooks/useAdminCurrency';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -56,12 +57,39 @@ export function OrdersManagementPage() {
         payment_method: paymentMethodFilter || undefined,
         page,
       }),
+    refetchInterval: 8_000,
   });
 
   const { data: orderDetail, isLoading: detailLoading } = useQuery({
     queryKey: ['admin-order-detail', selectedOrderId],
     queryFn: () => orderApi.getOrder(selectedOrderId!),
     enabled: selectedOrderId !== null,
+    refetchInterval: 8_000,
+  });
+
+  const syncPayWayMutation = useMutation({
+    mutationFn: (paymentId: number) => paymentApi.syncPayWay(paymentId),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-order-detail', selectedOrderId] });
+      queryClient.invalidateQueries({ queryKey: ['admin-payments'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+      pushToast({
+        type: res.verification.state === 'approved' ? 'success' : 'info',
+        title:
+          res.verification.state === 'approved'
+            ? `ABA PayWay Verified PAID${res.verification.apv ? ` (APV: ${res.verification.apv})` : ''}`
+            : `ABA PayWay Status: ${res.verification.state.toUpperCase()}`,
+        description: res.verification.message,
+      });
+    },
+    onError: (err) => {
+      pushToast({
+        type: 'error',
+        title: 'ABA PayWay sync failed',
+        description: extractApiError(err),
+      });
+    },
   });
 
   const transitionMutation = useMutation({
@@ -261,8 +289,6 @@ export function OrdersManagementPage() {
         >
           <option value="">All Payment Methods</option>
           <option value="aba_payway">ABA PayWay</option>
-          <option value="bakong_khqr">Bakong KHQR</option>
-          <option value="bank_transfer">Bank Transfer</option>
           <option value="cod">Cash on Delivery (COD)</option>
         </SelectInput>
       </div>
@@ -388,17 +414,64 @@ export function OrdersManagementPage() {
             {/* Payment & Delivery Details */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="border border-[#E5E9E5] bg-white p-4">
-                <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#606760]">
-                  <CreditCard className="h-3.5 w-3.5 text-[#164A36]" />
-                  <span>Payment Details</span>
-                </h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#606760]">
+                    <CreditCard className="h-3.5 w-3.5 text-[#164A36]" />
+                    <span>Payment Details</span>
+                  </h3>
+                  {orderDetail.payment_method === 'aba_payway' && (
+                    <span className="inline-flex items-center rounded bg-[#004466] px-1.5 py-0.5 text-[9px] font-extrabold tracking-[0.06em] text-white">
+                      ABA<span className="text-[#E1232E]">&apos;</span>
+                      <span className="ml-0.5 text-[#00B2E3]">PAYWAY</span>
+                    </span>
+                  )}
+                </div>
+
                 <p className="mt-2 font-medium uppercase text-[#111111]">
                   {orderDetail.payment_method.replace('_', ' ')}
                 </p>
+
                 {orderDetail.payments?.[0] && (
-                  <p className="mt-0.5 font-mono text-[11px] text-[#606760]">
-                    Ref: {orderDetail.payments[0].provider_reference ?? 'Pending reference'}
-                  </p>
+                  <>
+                    <p className="mt-0.5 font-mono text-[11px] text-[#606760]">
+                      Ref: {orderDetail.payments[0].provider_reference ?? 'Pending reference'}
+                    </p>
+                    {Boolean(
+                      orderDetail.payments[0].payment_instructions &&
+                        typeof orderDetail.payments[0].payment_instructions.apv === 'string' &&
+                        orderDetail.payments[0].payment_instructions.apv
+                    ) && (
+                      <p className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#164A36]">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>
+                          APV: {String(orderDetail.payments[0].payment_instructions?.apv)}
+                        </span>
+                      </p>
+                    )}
+
+                    {orderDetail.payment_method === 'aba_payway' &&
+                      orderDetail.payment_status !== 'paid' && (
+                        <div className="mt-3">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={syncPayWayMutation.isPending}
+                            leftIcon={
+                              <RefreshCw
+                                className={`h-3 w-3 text-[#004466] ${
+                                  syncPayWayMutation.isPending ? 'animate-spin' : ''
+                                }`}
+                              />
+                            }
+                            onClick={() => syncPayWayMutation.mutate(orderDetail.payments![0].id)}
+                          >
+                            {syncPayWayMutation.isPending
+                              ? 'Checking ABA...'
+                              : 'Sync ABA PayWay Status'}
+                          </Button>
+                        </div>
+                      )}
+                  </>
                 )}
               </div>
 
@@ -431,9 +504,12 @@ export function OrdersManagementPage() {
                 {orderDetail.items.map((item) => (
                   <div key={item.id} className="flex items-center justify-between p-3.5">
                     <div>
-                      <p className="font-medium text-[#111111]">{item.product_name}</p>
+                      <p className="font-medium text-[#111111]">
+                        {item.product_name.replace(/\s*\[Dev Seed\]/gi, '')}
+                      </p>
                       <p className="text-[#606760]">
-                        {item.variant_name} • SKU: <span className="font-mono">{item.sku}</span>
+                        {item.variant_name.replace(/\s*\[Dev Seed\]/gi, '')} • SKU:{' '}
+                        <span className="font-mono">{item.sku}</span>
                       </p>
                       <p className="tabular-nums text-[#606760]">
                         ${item.unit_price} × {item.quantity}

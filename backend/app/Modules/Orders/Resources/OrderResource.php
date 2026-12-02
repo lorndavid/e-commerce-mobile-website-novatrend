@@ -71,6 +71,19 @@ class OrderResource extends JsonResource
                     'payment_instructions' => $p->payment_instructions,
                     'paid_at' => $p->paid_at?->toIso8601String(),
                     'verified_at' => $p->verified_at?->toIso8601String(),
+                    'transactions' => $p->relationLoaded('transactions')
+                        ? $p->transactions->map(fn ($tx) => [
+                            'id' => $tx->id,
+                            'transaction_type' => $tx->transaction_type,
+                            'provider_transaction_id' => $tx->provider_transaction_id,
+                            'amount' => MoneyCalculator::normalize($tx->amount),
+                            'currency' => $tx->currency,
+                            'status' => $tx->status,
+                            'failure_reason' => $tx->failure_reason,
+                            'verified_at' => $tx->verified_at?->toIso8601String(),
+                            'created_at' => $tx->created_at?->toIso8601String(),
+                        ])
+                        : [],
                 ]);
             }),
             'shipments' => $this->whenLoaded('shipments', function () {

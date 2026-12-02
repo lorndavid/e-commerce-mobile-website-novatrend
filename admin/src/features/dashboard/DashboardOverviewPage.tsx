@@ -78,6 +78,7 @@ export function DashboardOverviewPage() {
   } = useQuery({
     queryKey: ['admin-dashboard'],
     queryFn: () => dashboardApi.getOverview(),
+    refetchInterval: 8_000,
   });
 
   const canViewReports = hasAnyPermission(['reports.view']);
@@ -439,7 +440,16 @@ export function DashboardOverviewPage() {
                         {formatMoney(ord.grand_total)}
                       </td>
                       <td className="px-4 py-3">
-                        <StatusBadge status={ord.payment_status} />
+                        <div className="flex flex-col items-start gap-1">
+                          <StatusBadge status={ord.payment_status} />
+                          {ord.payment_method && (
+                            <span className="text-[10px] font-medium uppercase tracking-wider text-[#606760]">
+                              {ord.payment_method === 'aba_payway'
+                                ? 'ABA PayWay'
+                                : ord.payment_method}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         <StatusBadge status={ord.order_status} />

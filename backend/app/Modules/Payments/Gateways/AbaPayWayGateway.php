@@ -73,7 +73,33 @@ class AbaPayWayGateway implements PaymentGatewayInterface
     public function createPayment(Order $order, Payment $payment): array
     {
         $config = $this->ensureConfigured();
+        $tranId = $payment->provider_reference ?: $this->generateUniqueTranId();
+        $formFields = $this->buildSignedPurchaseFields($order, $config, $tranId, '');
 
+        // Only append payment_gate=0 when merchant profile enables separate QR Payment API; never add to HMAC
+        if ((bool) config('services.payway.enable_payment_gate', false)) {
+            $formFields['payment_gate'] = '0';
+        }
+
+        return [
+            'provider' => 'ABA PayWay',
+            'checkout_mode' => 'hosted_plugin',
+            'purchase_url' => $config['purchase_url'],
+            'tran_id' => $tranId,
+            'form_fields' => $formFields,
+            'instructions' => 'Review your order summary and click "Open ABA PayWay Checkout" to authorize payment securely.',
+        ];
+    }
+
+    /**
+     * Constructs and signs the exact 24 Purchase API fields in documented order.
+     */
+    private function buildSignedPurchaseFields(
+        Order $order,
+        array $config,
+        string $tranId,
+        string $paymentOption
+    ): array {
         $currency = strtoupper((string) $order->currency);
         if ($currency !== 'USD') {
             throw new DomainException(
@@ -91,7 +117,6 @@ class AbaPayWayGateway implements PaymentGatewayInterface
             throw new DomainException('ABA PayWay transaction amount must be greater than 0.00.');
         }
 
-        $tranId = $payment->provider_reference ?: $this->generateUniqueTranId();
         $reqTime = now('UTC')->format('YmdHis');
 
         $itemsPayload = $order->items->map(fn ($item) => [
@@ -131,18 +156,6 @@ class AbaPayWayGateway implements PaymentGatewayInterface
             ? $configuredCancelUrl
             : "{$frontendBase}/checkout?payway_cancel=1&order=".urlencode($order->order_number).'&tran_id='.urlencode($tranId);
 
-        $type = 'purchase';
-        $paymentOption = ''; // Blank lets PayWay present methods enabled on the merchant profile
-        $returnDeeplink = '';
-        $customFields = '';
-        $returnParams = (string) $order->order_number;
-        $payout = '';
-        $lifetime = '';
-        $additionalParams = '';
-        $googlePayToken = '';
-        $skipSuccessPage = '0';
-
-        // Exact 24-field concatenation order per ABA PayWay Purchase API documentation
         $signedFields = [
             'req_time' => $reqTime,
             'merchant_id' => $config['merchant_id'],
@@ -154,20 +167,20 @@ class AbaPayWayGateway implements PaymentGatewayInterface
             'lastname' => $lastname,
             'email' => $email,
             'phone' => $phone,
-            'type' => $type,
+            'type' => 'purchase',
             'payment_option' => $paymentOption,
             'return_url' => $returnUrl,
             'cancel_url' => $cancelUrl,
             'continue_success_url' => $continueSuccessUrl,
-            'return_deeplink' => $returnDeeplink,
+            'return_deeplink' => '',
             'currency' => $currency,
-            'custom_fields' => $customFields,
-            'return_params' => $returnParams,
-            'payout' => $payout,
-            'lifetime' => $lifetime,
-            'additional_params' => $additionalParams,
-            'google_pay_token' => $googlePayToken,
-            'skip_success_page' => $skipSuccessPage,
+            'custom_fields' => '',
+            'return_params' => (string) $order->order_number,
+            'payout' => '',
+            'lifetime' => '',
+            'additional_params' => '',
+            'google_pay_token' => '',
+            'skip_success_page' => '0',
         ];
 
         $b4hash = implode('', array_values($signedFields));
@@ -176,19 +189,7 @@ class AbaPayWayGateway implements PaymentGatewayInterface
         $formFields = $signedFields;
         $formFields['hash'] = $hash;
 
-        // Only append payment_gate=0 when merchant profile enables separate QR Payment API; never add to HMAC
-        if ((bool) config('services.payway.enable_payment_gate', false)) {
-            $formFields['payment_gate'] = '0';
-        }
-
-        return [
-            'provider' => 'ABA PayWay',
-            'checkout_mode' => 'hosted_plugin',
-            'purchase_url' => $config['purchase_url'],
-            'tran_id' => $tranId,
-            'form_fields' => $formFields,
-            'instructions' => 'Review your order summary and click "Open ABA PayWay Checkout" to authorize payment securely.',
-        ];
+        return $formFields;
     }
 
     /**
@@ -269,12 +270,15 @@ class AbaPayWayGateway implements PaymentGatewayInterface
         $rawAmount = $data['total_amount'] ?? $data['payment_amount'] ?? null;
         $normalizedAmount = $rawAmount !== null ? MoneyCalculator::normalize((string) $rawAmount) : null;
 
+        $apvClean = isset($data['apv']) ? trim((string) $data['apv']) : '';
+        $currencyClean = isset($data['payment_currency']) ? strtoupper(trim((string) $data['payment_currency'])) : '';
+
         return [
             'state' => $state,
             'tran_id' => (string) ($statusBlock['tran_id'] ?? $data['tran_id'] ?? $tranId),
-            'apv' => isset($data['apv']) ? (string) $data['apv'] : null,
+            'apv' => $apvClean !== '' ? $apvClean : null,
             'amount' => $normalizedAmount,
-            'currency' => isset($data['payment_currency']) ? strtoupper((string) $data['payment_currency']) : null,
+            'currency' => $currencyClean !== '' ? $currencyClean : null,
             'payment_status' => $paymentStatusRaw !== '' ? $paymentStatusRaw : strtoupper($state),
             'payment_status_code' => $paymentStatusCode,
             'message' => $this->buildStateMessage($state),

@@ -1,5 +1,10 @@
 import { apiClient } from './api-client';
-import type { AdminPaymentRecord, ApiEnvelope, PaginationMeta } from '../types/admin';
+import type {
+  AdminPaymentRecord,
+  AdminPayWaySyncResponse,
+  ApiEnvelope,
+  PaginationMeta,
+} from '../types/admin';
 
 export const paymentApi = {
   async getPayments(
@@ -29,6 +34,13 @@ export const paymentApi = {
     const { data } = await apiClient.post<ApiEnvelope<AdminPaymentRecord>>(
       `/admin/payments/${paymentId}/verify`,
       payload
+    );
+    return data.data;
+  },
+
+  async syncPayWay(paymentId: number): Promise<AdminPayWaySyncResponse> {
+    const { data } = await apiClient.post<ApiEnvelope<AdminPayWaySyncResponse>>(
+      `/admin/payments/${paymentId}/sync-payway`
     );
     return data.data;
   },

@@ -11,9 +11,8 @@ return [
     'default_expiry_warning_days' => (int) env('DEFAULT_EXPIRY_WARNING_DAYS', 90),
     'payments' => [
         'aba_payway' => [
-            'merchant_id' => env('ABA_PAYWAY_MERCHANT_ID', 'novatrend_sandbox_merchant'),
-            'api_url' => env('ABA_PAYWAY_API_URL', 'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase'),
-            'webhook_secret' => env('ABA_PAYWAY_WEBHOOK_SECRET', 'sandbox_aba_webhook_hmac_secret_change_me'),
+            'merchant_id' => env('PAYWAY_MERCHANT_ID', ''),
+            'api_url' => env('PAYWAY_PURCHASE_URL', 'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase'),
         ],
         'bakong_khqr' => [
             'merchant_id' => env('BAKONG_KHQR_MERCHANT_ID', 'novatrend@bakong'),

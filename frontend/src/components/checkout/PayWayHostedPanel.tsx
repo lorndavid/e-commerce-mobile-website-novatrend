@@ -33,6 +33,7 @@ interface PayWayHostedPanelProps {
   errorMessage: string | null;
   pluginStatus: PayWayPluginStatus;
   pluginError: string | null;
+  compact?: boolean;
   onLaunchPayWay: () => void;
   onVerifyStatus: () => void;
   onRetryPrepare: () => void;
@@ -47,6 +48,7 @@ export function PayWayHostedPanel({
   errorMessage,
   pluginStatus,
   pluginError,
+  compact = false,
   onLaunchPayWay,
   onVerifyStatus,
   onRetryPrepare,
@@ -59,7 +61,11 @@ export function PayWayHostedPanel({
   return (
     <section
       aria-label="ABA PayWay Hosted Checkout"
-      className="mx-auto mt-6 max-w-2xl rounded-xl border border-[#E7EAE7] bg-white p-5 sm:p-7"
+      className={
+        compact
+          ? 'mt-5 overflow-hidden rounded-2xl border border-[#E7EAE7] bg-white p-4 shadow-[0_14px_32px_-20px_rgba(17,17,17,0.22)] sm:p-5'
+          : 'mx-auto mt-6 max-w-2xl rounded-xl border border-[#E7EAE7] bg-white p-5 sm:p-7'
+      }
     >
       {/* Signed POST form targeted at aba_webservice; checkout2-0.js injects the visible modal/iframe */}
       <form
