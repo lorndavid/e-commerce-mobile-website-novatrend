@@ -21,7 +21,7 @@ class AdminSupplierController extends Controller
         }
 
         if ($request->filled('search')) {
-            $term = '%' . $request->string('search')->toString() . '%';
+            $term = '%'.$request->string('search')->toString().'%';
             $query->where(fn ($q) => $q->where('name', 'like', $term)->orWhere('code', 'like', $term));
         }
 

@@ -87,7 +87,7 @@ class AdminProductController extends Controller
         $product = DB::transaction(function () use ($validated, $request) {
             $slug = $validated['slug'] ?? Str::slug($validated['name']);
             if (Product::withTrashed()->where('slug', $slug)->exists()) {
-                $slug .= '-' . Str::lower(Str::random(4));
+                $slug .= '-'.Str::lower(Str::random(4));
             }
 
             $product = Product::create([
@@ -142,7 +142,7 @@ class AdminProductController extends Controller
 
             if ($request->hasFile('image_files')) {
                 foreach ($request->file('image_files') as $index => $file) {
-                    $filename = Str::uuid() . '.' . $file->getClientOriginalExtension();
+                    $filename = Str::uuid().'.'.$file->getClientOriginalExtension();
                     $storedPath = $file->storeAs('products', $filename, 'public');
                     $product->images()->create([
                         'path' => $storedPath,

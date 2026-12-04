@@ -6,10 +6,10 @@ import {
   CreditCard,
   Loader2,
   RefreshCw,
-  ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import type { PayWayPluginStatus } from '../../hooks/usePayWayPlugin';
+import { AbaPayWayBadgeIcon } from './AbaPayWayTrustBadges';
 import type {
   OrderRecord,
   PayWayCheckoutInstructions,
@@ -34,6 +34,7 @@ interface PayWayHostedPanelProps {
   pluginStatus: PayWayPluginStatus;
   pluginError: string | null;
   compact?: boolean;
+  hideLaunchPrompt?: boolean;
   onLaunchPayWay: () => void;
   onVerifyStatus: () => void;
   onRetryPrepare: () => void;
@@ -49,6 +50,7 @@ export function PayWayHostedPanel({
   pluginStatus,
   pluginError,
   compact = false,
+  hideLaunchPrompt = false,
   onLaunchPayWay,
   onVerifyStatus,
   onRetryPrepare,
@@ -56,74 +58,87 @@ export function PayWayHostedPanel({
 }: PayWayHostedPanelProps) {
   const isTerminalPaid = stage === 'approved';
   const isProblem = stage === 'cancelled' || stage === 'declined' || stage === 'error';
-  const isSandbox = session.purchase_url.includes('checkout-sandbox.payway.com.kh');
+
+  const requestForm = (
+    <form
+      id="aba_merchant_request"
+      target="aba_webservice"
+      method="POST"
+      action={session.purchase_url}
+      className="hidden"
+    >
+      {Object.entries(session.form_fields).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value ?? ''} />
+      ))}
+    </form>
+  );
+
+  // Seamless 1-click launch mode on checkout: mount the signed #aba_merchant_request form
+  // without showing an intermediate "Ready to pay / Open ABA PayWay" card before the modal pops up.
+  if (hideLaunchPrompt && !isTerminalPaid && !isProblem && pluginStatus !== 'error') {
+    return (
+      <div aria-live="polite" className="mt-5">
+        {requestForm}
+        <button
+          type="button"
+          disabled
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#005A7C] px-6 text-xs font-semibold uppercase tracking-[0.1em] text-white opacity-90 shadow-sm"
+        >
+          <Loader2 className="h-4 w-4 animate-spin" />
+          <span>Opening ABA PayWay...</span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <section
       aria-label="ABA PayWay Hosted Checkout"
       className={
         compact
-          ? 'mt-5 overflow-hidden rounded-2xl border border-[#E7EAE7] bg-white p-4 shadow-[0_14px_32px_-20px_rgba(17,17,17,0.22)] sm:p-5'
-          : 'mx-auto mt-6 max-w-2xl rounded-xl border border-[#E7EAE7] bg-white p-5 sm:p-7'
+          ? 'mt-5 space-y-3 border-t border-[#E7EAE7] pt-4'
+          : 'mx-auto mt-6 max-w-xl overflow-hidden rounded-2xl border border-[#DCE4EC] bg-white p-5 shadow-[0_12px_28px_-18px_rgba(0,90,124,0.18)] sm:p-6'
       }
     >
-      {/* Signed POST form targeted at aba_webservice; checkout2-0.js injects the visible modal/iframe */}
-      <form
-        id="aba_merchant_request"
-        target="aba_webservice"
-        method="POST"
-        action={session.purchase_url}
-      >
-        {Object.entries(session.form_fields).map(([name, value]) => (
-          <input key={name} type="hidden" name={name} value={value ?? ''} />
-        ))}
-      </form>
+      {/* Signed POST form targeted at aba_webservice; checkout2-0.js injects the hosted window */}
+      {requestForm}
 
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E7EAE7] pb-4">
-        <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F1F6F3] px-3 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#164A36]">
-            <ShieldCheck className="h-3 w-3" />
-            <span>ABA PayWay Sandbox Checkout</span>
-          </span>
-          <h2 className="mt-2 text-lg font-medium text-[#111111] sm:text-xl">
-            Complete Payment for Order {order.order_number}
-          </h2>
-          <p className="mt-0.5 text-xs text-[#5F665F]">
-            Transaction Reference:{' '}
-            <strong className="font-mono text-[#111111]">{session.tran_id}</strong>
-          </p>
-        </div>
+      {!compact && (
+        <div className="flex items-center justify-between gap-3 border-b border-[#EEF2F6] pb-3.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <AbaPayWayBadgeIcon className="h-10 w-10" />
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-bold text-[#0F172A]">ABA PayWay</h2>
+              <p className="truncate font-mono text-[11px] text-[#64748B]">
+                {order.order_number}
+              </p>
+            </div>
+          </div>
 
-        <div className="rounded-lg border border-[#E7EAE7] bg-[#FAFBFA] px-3.5 py-2 text-right">
-          <span className="block text-[10px] uppercase tracking-[0.1em] text-[#5F665F]">
-            Authoritative Server Total
-          </span>
-          <span className="text-base font-semibold text-[#111111]">
+          <span className="shrink-0 text-sm font-bold text-[#0F172A]">
             ${order.financials.grand_total} {order.financials.currency}
           </span>
         </div>
-      </div>
+      )}
 
-      {/* Plugin Status Indicator */}
-      <div
-        aria-live="polite"
-        className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E7EAE7] bg-[#FAFBFA] px-3.5 py-2.5 text-xs"
-      >
-        {pluginStatus === 'loading' && (
-          <span className="inline-flex items-center gap-2 text-[#5F665F]">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#164A36]" />
-            <span>Loading official ABA PayWay checkout plugin...</span>
-          </span>
+      {/* Explicit Status Feedback */}
+      <div aria-live="polite" className={compact ? 'space-y-3' : 'mt-3.5 space-y-3'}>
+        {!compact && pluginStatus === 'loading' && !isTerminalPaid && (
+          <div className="flex items-center gap-2 rounded-xl bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#475569]">
+            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#005A7C]" />
+            <span>Loading official ABA PayWay checkout...</span>
+          </div>
         )}
-        {pluginStatus === 'ready' && (
-          <span className="inline-flex items-center gap-2 text-[#164A36]">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            <span>ABA PayWay plugin ready. Click below when you are ready to pay.</span>
-          </span>
+
+        {!compact && pluginStatus === 'ready' && stage === 'ready' && (
+          <div className="flex items-center gap-2 rounded-xl bg-[#F4FAFC] px-3.5 py-2.5 text-xs font-medium text-[#005A7C]">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+            <span>Ready to pay with ABA PayWay.</span>
+          </div>
         )}
-        {pluginStatus === 'error' && (
-          <div className="flex w-full flex-wrap items-center justify-between gap-2 text-[#B91C1C]">
+
+        {pluginStatus === 'error' && !isTerminalPaid && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#B91C1C]/25 bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#B91C1C]">
             <span className="inline-flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{pluginError || 'Failed to load ABA PayWay plugin.'}</span>
@@ -133,109 +148,96 @@ export function PayWayHostedPanel({
               onClick={onReloadPlugin}
               className="rounded-full border border-[#B91C1C]/40 bg-white px-3 py-1 text-[11px] font-medium text-[#B91C1C] hover:bg-[#FEF2F2]"
             >
-              Retry Plugin Load
+              Retry
             </button>
           </div>
         )}
-      </div>
 
-      {/* Explicit Payment State Presentations */}
-      {isTerminalPaid && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="mt-5 rounded-xl border border-[#164A36]/30 bg-[#F1F6F3] p-5"
-        >
-          <div className="flex items-start gap-3">
-            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#164A36]" />
-            <div className="flex-1 text-xs leading-relaxed">
-              <p className="text-sm font-semibold text-[#164A36]">
-                Payment Approved & Verified Server-Side
-              </p>
-              <p className="mt-1 text-[#111111]">
-                {verificationResult?.message ||
-                  'Your payment has been confirmed via ABA PayWay Check Transaction verification.'}
-              </p>
-              {verificationResult?.apv && (
-                <p className="mt-1 font-mono text-[11px] text-[#5F665F]">
-                  Approval Code (APV): {verificationResult.apv}
+        {isTerminalPaid && (
+          <div
+            role="status"
+            className="rounded-xl border border-[#164A36]/25 bg-[#F1F6F3] p-4 text-xs"
+          >
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#164A36]" />
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-[#164A36]">
+                  Payment Approved &amp; Verified Server-Side
                 </p>
-              )}
-              <div className="mt-4 flex flex-wrap gap-2.5">
+                {verificationResult?.apv && (
+                  <p className="mt-1 font-mono text-[11px] text-[#475569]">
+                    Approval Code (APV): {verificationResult.apv}
+                  </p>
+                )}
                 <Link
                   to={`/order-success/${order.order_number}`}
-                  className="inline-flex h-9 items-center rounded-full bg-[#164A36] px-5 text-[11px] font-medium uppercase tracking-[0.1em] text-white hover:bg-[#103D2D]"
+                  className="mt-3.5 inline-flex h-9 items-center rounded-full bg-[#164A36] px-5 text-[11px] font-semibold uppercase tracking-[0.08em] text-white hover:bg-[#103D2D]"
                 >
-                  View Order Confirmation
+                  View Order Receipt
                 </Link>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {(stage === 'pending' || stage === 'verifying') && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="mt-5 rounded-xl border border-[#E7EAE7] bg-[#FAFBFA] p-4 text-xs text-[#111111]"
-        >
-          <div className="flex items-start gap-2.5">
-            {stage === 'verifying' ? (
-              <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-[#164A36]" />
-            ) : (
-              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#164A36]" />
-            )}
-            <div>
-              <p className="font-medium text-[#111111]">
+        {(stage === 'pending' || stage === 'verifying') && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-2 rounded-xl border border-[#DCE8EE] bg-[#F4FAFC] px-3.5 py-2.5 text-xs text-[#0F172A]"
+          >
+            <span className="flex items-center gap-2">
+              {stage === 'verifying' ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#005A7C]" />
+              ) : (
+                <Clock className="h-4 w-4 shrink-0 text-[#005A7C]" />
+              )}
+              <span>
                 {stage === 'verifying'
-                  ? 'Verifying payment status with Laravel & ABA PayWay...'
-                  : 'Awaiting Payment Completion'}
-              </p>
-              <p className="mt-1 text-[#5F665F]">
-                Complete payment in the ABA PayWay checkout window, then click Verify Payment Status to confirm server-side.
-              </p>
+                  ? 'Verifying payment with ABA PayWay...'
+                  : 'Awaiting payment completion in ABA PayWay'}
+              </span>
+            </span>
+            {compact && (
+              <span className="shrink-0 font-mono text-[10px] font-medium text-[#5F665F]">
+                {order.order_number}
+              </span>
+            )}
+          </div>
+        )}
+
+        {isProblem && (
+          <div
+            role="alert"
+            className="rounded-xl border border-[#B91C1C]/25 bg-[#FEF2F2] p-3.5 text-xs text-[#111111]"
+          >
+            <div className="flex items-start gap-2.5">
+              <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
+              <div className="space-y-1">
+                <p className="font-semibold text-[#B91C1C]">
+                  {stage === 'cancelled'
+                    ? 'Payment Cancelled'
+                    : stage === 'declined'
+                    ? 'Payment Declined'
+                    : 'Payment Verification Error'}
+                </p>
+                <p>{errorMessage || verificationResult?.message || 'Payment not completed.'}</p>
+                <p className="text-[11px] text-[#5F665F]">
+                  Check merchant-profile configuration with ABA PayWay support if a method or currency is unavailable.
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
-      {isProblem && (
-        <div
-          role="alert"
-          className="mt-5 rounded-xl border border-[#B91C1C]/30 bg-[#FEF2F2] p-4 text-xs text-[#111111]"
-        >
-          <div className="flex items-start gap-2.5">
-            <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
-            <div className="space-y-1.5">
-              <p className="font-semibold text-[#B91C1C]">
-                {stage === 'cancelled'
-                  ? 'Payment Cancelled'
-                  : stage === 'declined'
-                  ? 'Payment Declined'
-                  : 'Payment Verification / Gateway Error'}
-              </p>
-              <p className="text-[#111111]">
-                {errorMessage ||
-                  verificationResult?.message ||
-                  'The payment could not be completed.'}
-              </p>
-              <p className="text-[11px] text-[#5F665F]">
-                If a payment method (KHQR, Card, ABA Pay) or currency (USD/KHR) is unavailable or rejected, confirm your merchant-profile configuration with ABA PayWay support.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Explicit User Actions (Never auto-submitted on page load) */}
+      {/* Clean Explicit Actions */}
       {!isTerminalPaid && (
-        <div className="mt-5 flex flex-wrap items-center gap-3">
+        <div className="mt-4 space-y-2">
           <button
             type="button"
             disabled={pluginStatus !== 'ready' || stage === 'verifying'}
             onClick={onLaunchPayWay}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#164A36] px-6 text-xs font-medium uppercase tracking-[0.1em] text-white transition-colors hover:bg-[#103D2D] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[#005A7C] px-5 text-xs font-semibold uppercase tracking-[0.08em] text-white shadow-sm transition-colors hover:bg-[#004661] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <CreditCard className="h-4 w-4" />
             <span>
@@ -247,42 +249,28 @@ export function PayWayHostedPanel({
             </span>
           </button>
 
-          <button
-            type="button"
-            disabled={stage === 'verifying'}
-            onClick={onVerifyStatus}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#164A36] bg-white px-5 text-xs font-medium uppercase tracking-[0.1em] text-[#164A36] transition-colors hover:bg-[#F1F6F3] disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${stage === 'verifying' ? 'animate-spin' : ''}`} />
-            <span>Verify Payment Status</span>
-          </button>
-
-          {(stage === 'cancelled' || stage === 'declined' || stage === 'error') && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={onRetryPrepare}
-              className="inline-flex h-10 items-center justify-center rounded-full border border-[#E7EAE7] bg-[#FAFBFA] px-4 text-xs font-medium text-[#111111] hover:border-[#164A36]"
+              disabled={stage === 'verifying'}
+              onClick={onVerifyStatus}
+              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white px-4 text-xs font-medium text-[#0F172A] transition-colors hover:bg-[#F8FAFC] disabled:opacity-50"
             >
-              Prepare Fresh Session
+              <RefreshCw className={`h-3.5 w-3.5 ${stage === 'verifying' ? 'animate-spin' : ''}`} />
+              <span>Verify Payment Status</span>
             </button>
-          )}
-        </div>
-      )}
 
-      {isSandbox && !isTerminalPaid && (
-        <details className="mt-5 rounded-lg border border-[#E7EAE7] bg-[#FAFBFA] px-4 py-3 text-xs text-[#5F665F]">
-          <summary className="cursor-pointer font-medium text-[#111111]">
-            ABA PayWay Sandbox Card &amp; Hosted Flow Guide
-          </summary>
-          <ol className="mt-2 list-inside list-decimal space-y-1 text-[11px] leading-relaxed">
-            <li>Click &ldquo;Open ABA PayWay Checkout&rdquo; above to launch the ABA modal popup.</li>
-            <li>Select &ldquo;Visa/Master Debit Card&rdquo; (or ABA KHQR / ABA Pay) inside the hosted window.</li>
-            <li>
-              Enter an official ABA sandbox test card (Success Mastercard: <code className="font-mono text-[#111111]">5156 8399 3770 6777</code>, Exp <code className="font-mono text-[#111111]">01/30</code>, CVV <code className="font-mono text-[#111111]">993</code>; Visa 3DS: <code className="font-mono text-[#111111]">4286 0900 0000 0206</code>, Exp <code className="font-mono text-[#111111]">04/30</code>, CVV <code className="font-mono text-[#111111]">777</code>; Declined Visa: <code className="font-mono text-[#111111]">4156 8399 3770 6777</code>).
-            </li>
-            <li>After completion or popup close, status is verified server-side with Laravel before marking your order paid.</li>
-          </ol>
-        </details>
+            {isProblem && (
+              <button
+                type="button"
+                onClick={onRetryPrepare}
+                className="inline-flex h-9 items-center justify-center rounded-full border border-[#CBD5E1] bg-[#F8FAFC] px-4 text-xs font-medium text-[#0F172A] hover:border-[#005A7C]"
+              >
+                Prepare Fresh Session
+              </button>
+            )}
+          </div>
+        </div>
       )}
     </section>
   );

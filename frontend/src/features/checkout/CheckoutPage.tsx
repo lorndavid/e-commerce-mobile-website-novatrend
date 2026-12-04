@@ -5,11 +5,11 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ShieldCheck,
-  CreditCard,
   Banknote,
-  Lock,
+  CheckCircle2,
+  ChevronRight,
   Loader2,
+  MapPin,
   AlertCircle,
 } from 'lucide-react';
 import { Container } from '../../components/common/Container';
@@ -17,6 +17,11 @@ import { PageMeta } from '../../components/common/PageMeta';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { FormField, Input, Select, Textarea } from '../../components/common/FormControls';
 import { EmptyState } from '../../components/feedback/EmptyState';
+import {
+  AbaPayWayBadgeIcon,
+  CheckoutStepIndicator,
+  type CheckoutFlowStep,
+} from '../../components/checkout/AbaPayWayTrustBadges';
 import { PayWayHostedPanel, type PayWayUiStage } from '../../components/checkout/PayWayHostedPanel';
 import { cartApi } from '../../services/cart-api';
 import { checkoutApi, type CheckoutSubmissionPayload } from '../../services/checkout-api';
@@ -67,39 +72,26 @@ const CAMBODIA_PROVINCES = [
 const checkoutSchema = z
   .object({
     customer_name: z.string().min(2, 'Full name is required'),
-    customer_email: z.string().email('Enter a valid email').optional().or(z.literal('')),
     customer_phone: z.string().optional().or(z.literal('')),
+    customer_email: z.string().email('Enter a valid email').optional().or(z.literal('')),
     use_saved_address_id: z.string().optional(),
-    recipient_name: z.string().optional(),
-    recipient_phone: z.string().optional(),
     city_province: z.string().optional(),
-    district: z.string().optional(),
-    commune: z.string().optional(),
     address_line_1: z.string().optional(),
-    address_line_2: z.string().optional(),
     delivery_notes: z.string().optional(),
     payment_method: z.enum(['aba_payway', 'cod']),
     coupon_code: z.string().optional(),
-    customer_notes: z.string().optional(),
   })
-  .refine((data) => Boolean(data.customer_email?.trim() || data.customer_phone?.trim()), {
-    message: 'At least an email address or phone number is required',
+  .refine((data) => Boolean(data.customer_phone?.trim() || data.customer_email?.trim()), {
+    message: 'Phone number or email is required',
     path: ['customer_phone'],
   })
   .superRefine((data, ctx) => {
     if (!data.use_saved_address_id || data.use_saved_address_id === 'new') {
-      if (!data.recipient_name?.trim()) {
+      if (!data.customer_phone?.trim()) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: 'Recipient name is required',
-          path: ['recipient_name'],
-        });
-      }
-      if (!data.recipient_phone?.trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Recipient phone number is required',
-          path: ['recipient_phone'],
+          message: 'Phone number is required for delivery',
+          path: ['customer_phone'],
         });
       }
       if (!data.address_line_1?.trim()) {
@@ -138,8 +130,8 @@ function extractPayWayInstructions(
 }
 
 /**
- * Removes sensitive/signed gateway form fields (such as merchant_id) before caching order summaries
- * in sessionStorage so credentials never live in browser storage.
+ * Strips signed gateway form fields (such as merchant_id) before caching in sessionStorage
+ * so PayWay credentials never live in browser storage.
  */
 function sanitizeOrderForStorage(order: OrderRecord): OrderRecord {
   return {
@@ -162,13 +154,13 @@ function sanitizeOrderForStorage(order: OrderRecord): OrderRecord {
 
 export function CheckoutPage() {
   const { t } = useTranslation();
-  const { formatPrice, currency } = useCurrency();
+  const { formatPrice } = useCurrency();
   const user = useAuthStore((s) => s.user);
   const pushToast = useToastStore((s) => s.pushToast);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const orderReviewRef = useRef<HTMLDivElement | null>(null);
+  const orderSummaryRef = useRef<HTMLDivElement | null>(null);
 
   const [idempotencyKey] = useState(
     () => `nt-chk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
@@ -206,8 +198,15 @@ export function CheckoutPage() {
   );
   const [paywayErrorMessage, setPaywayErrorMessage] = useState<string | null>(null);
   const [checkoutPrepareError, setCheckoutPrepareError] = useState<string | null>(null);
+  const [showPromoField, setShowPromoField] = useState(() =>
+    Boolean(sessionStorage.getItem('novatrend_coupon_code'))
+  );
+  const [showDeliveryNote, setShowDeliveryNote] = useState(false);
+
   const verifiedReturnRef = useRef(false);
   const verifyingInFlightRef = useRef(false);
+  // Only armed by explicit submit click — never set on initial page load or redirect return
+  const pendingClickLaunchRef = useRef(false);
 
   const { data: cart, isLoading: cartLoading } = useQuery({
     queryKey: ['cart'],
@@ -235,13 +234,12 @@ export function CheckoutPage() {
     resolver: zodResolver(checkoutSchema),
     defaultValues: {
       customer_name: user?.name ?? activePayWayOrder?.customer.name ?? '',
-      customer_email: user?.email ?? activePayWayOrder?.customer.email ?? '',
       customer_phone: user?.phone ?? activePayWayOrder?.customer.phone ?? '',
+      customer_email: user?.email ?? activePayWayOrder?.customer.email ?? '',
       use_saved_address_id: 'new',
-      recipient_name: user?.name ?? activePayWayOrder?.shipping_address.recipient_name ?? '',
-      recipient_phone: user?.phone ?? activePayWayOrder?.shipping_address.recipient_phone ?? '',
       city_province: activePayWayOrder?.shipping_address.city_province ?? 'Phnom Penh',
       address_line_1: activePayWayOrder?.shipping_address.address_line_1 ?? '',
+      delivery_notes: '',
       payment_method: 'aba_payway',
       coupon_code: sessionStorage.getItem('novatrend_coupon_code') || '',
     },
@@ -255,10 +253,12 @@ export function CheckoutPage() {
 
   const selectedAddressMode = watch('use_saved_address_id');
   const selectedPaymentMethod = watch('payment_method');
+  const watchedName = watch('customer_name');
+  const watchedPhone = watch('customer_phone');
+  const watchedAddress = watch('address_line_1');
 
-  const { pluginStatus, pluginError, reloadPlugin, invokeCheckout } = usePayWayPlugin(
-    selectedPaymentMethod === 'aba_payway' || Boolean(paywaySession)
-  );
+  const { pluginStatus, pluginError, reloadPlugin, ensurePluginReady, invokeCheckout } =
+    usePayWayPlugin(selectedPaymentMethod === 'aba_payway' || Boolean(paywaySession));
 
   const items = cart?.items ?? [];
 
@@ -323,7 +323,9 @@ export function CheckoutPage() {
               JSON.stringify(sanitizeOrderForStorage(updatedOrder))
             );
           }
-          pushToast({ type: 'success', title: 'Payment verified and approved' });
+          pushToast({ type: 'success', title: 'Payment approved and verified' });
+          queryClient.invalidateQueries({ queryKey: ['cart'] });
+          queryClient.invalidateQueries({ queryKey: ['orders'] });
         } else if (res.state === 'declined') {
           setPaywayStage('declined');
           setPaywayErrorMessage(res.message);
@@ -332,9 +334,7 @@ export function CheckoutPage() {
           setPaywayErrorMessage(res.message);
         } else if (searchParams.get('payway_cancel') === '1' && !options?.silent) {
           setPaywayStage('cancelled');
-          setPaywayErrorMessage(
-            'Checkout was cancelled before payment completed. You can re-open ABA PayWay or prepare a fresh session.'
-          );
+          setPaywayErrorMessage('Checkout was cancelled before payment completed.');
         } else {
           setPaywayStage('pending');
         }
@@ -351,13 +351,14 @@ export function CheckoutPage() {
       activePayWayOrder,
       paywaySession?.tran_id,
       pushToast,
+      queryClient,
       returnOrderNumber,
       returnTranId,
       searchParams,
     ]
   );
 
-  // Never trust redirect query params alone: always ask Laravel to verify PayWay server-side
+  // Never trust redirect query params alone: always verify server-side through Laravel
   useEffect(() => {
     if (!isPayWayReturn || !returnOrderNumber || verifiedReturnRef.current) return;
     verifiedReturnRef.current = true;
@@ -378,17 +379,48 @@ export function CheckoutPage() {
     void verifyReturn();
   }, [activePayWayOrder, isPayWayReturn, returnOrderNumber, returnTranId, user, verifyPayWayStatus]);
 
-  // Background verification polling ONLY while customer has opened ABA PayWay and status is pending
+  // Background verification polling while payment is pending
   useEffect(() => {
     if (!activePayWayOrder || !paywaySession || paywayStage !== 'pending') return;
 
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return;
       void verifyPayWayStatus(activePayWayOrder, paywaySession.tran_id, { silent: true });
-    }, 5000);
+    }, 3000);
 
     return () => window.clearInterval(timer);
   }, [activePayWayOrder, paywaySession, paywayStage, verifyPayWayStatus]);
+
+  const handleLaunchPayWay = useCallback(() => {
+    setPaywayErrorMessage(null);
+    const launched = invokeCheckout();
+    if (launched) {
+      setPaywayStage('pending');
+    } else {
+      setPaywayStage('error');
+      setPaywayErrorMessage(
+        pluginError || 'ABA PayWay checkout plugin failed to load. Please retry loading.'
+      );
+    }
+  }, [invokeCheckout, pluginError]);
+
+  // When triggered by an explicit submit click and the plugin is loaded (or finishes loading),
+  // auto-open ABA PayWay's hosted modal right after #aba_merchant_request commits to the DOM.
+  useEffect(() => {
+    if (!pendingClickLaunchRef.current) return;
+    if (!paywaySession || isPayWayReturn) return;
+
+    if (pluginStatus === 'ready') {
+      pendingClickLaunchRef.current = false;
+      handleLaunchPayWay();
+    } else if (pluginStatus === 'error') {
+      pendingClickLaunchRef.current = false;
+      setPaywayStage('error');
+      setPaywayErrorMessage(
+        pluginError || 'ABA PayWay checkout plugin failed to load. Please retry.'
+      );
+    }
+  }, [paywaySession, pluginStatus, pluginError, isPayWayReturn, handleLaunchPayWay]);
 
   const checkoutMutation = useMutation({
     mutationFn: async (values: CheckoutFormValues) => {
@@ -409,20 +441,16 @@ export function CheckoutPage() {
         payment_method: values.payment_method as PaymentMethodType,
         coupon_code: values.coupon_code?.trim().toUpperCase() || undefined,
         display_currency: usePreferencesStore.getState().currency,
-        customer_notes: values.customer_notes?.trim() || undefined,
       };
 
       if (useSaved) {
         payload.address_id = Number(values.use_saved_address_id);
       } else {
         payload.shipping_address = {
-          recipient_name: values.recipient_name!.trim(),
-          recipient_phone: values.recipient_phone!.trim(),
+          recipient_name: values.customer_name.trim(),
+          recipient_phone: values.customer_phone!.trim(),
           recipient_email: values.customer_email?.trim() || undefined,
           address_line_1: values.address_line_1!.trim(),
-          address_line_2: values.address_line_2?.trim() || undefined,
-          commune: values.commune?.trim() || undefined,
-          district: values.district?.trim() || undefined,
           city_province: values.city_province!.trim(),
           country: 'Cambodia',
           delivery_notes: values.delivery_notes?.trim() || undefined,
@@ -431,7 +459,7 @@ export function CheckoutPage() {
 
       return checkoutApi.submitCheckout(payload);
     },
-    onSuccess: (createdOrder) => {
+    onSuccess: (createdOrder, submittedValues) => {
       sessionStorage.removeItem('novatrend_coupon_code');
       sessionStorage.setItem(
         `novatrend_order_${createdOrder.order_number}`,
@@ -441,10 +469,10 @@ export function CheckoutPage() {
 
       if (createdOrder.payment_method === 'aba_payway') {
         const instructions = extractPayWayInstructions(createdOrder);
-
         setActivePayWayOrder(createdOrder);
 
         if (!instructions?.form_fields?.hash) {
+          pendingClickLaunchRef.current = false;
           setPaywayStage('error');
           setPaywayErrorMessage(
             'Laravel did not return signed ABA PayWay checkout fields. Check merchant-profile configuration with ABA PayWay support.'
@@ -452,19 +480,14 @@ export function CheckoutPage() {
           return;
         }
 
+        pendingClickLaunchRef.current = submittedValues.payment_method === 'aba_payway';
         setPaywaySession(instructions);
         setPaywayStage('ready');
         setPaywayErrorMessage(null);
-        if (typeof orderReviewRef.current?.scrollIntoView === 'function') {
-          orderReviewRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
-        pushToast({
-          type: 'info',
-          title: `Order ${createdOrder.order_number} prepared. Click "Open ABA PayWay Checkout" to pay.`,
-        });
         return;
       }
 
+      pendingClickLaunchRef.current = false;
       pushToast({
         type: 'success',
         title: `Order ${createdOrder.order_number} confirmed`,
@@ -472,11 +495,12 @@ export function CheckoutPage() {
       navigate(`/order-success/${createdOrder.order_number}`);
     },
     onError: (err) => {
-      const msg = extractApiErrorMessage(err);
+      pendingClickLaunchRef.current = false;
+      const msg = cleanCatalogLabel(extractApiErrorMessage(err));
       setCheckoutPrepareError(msg);
       pushToast({
         type: 'error',
-        title: 'Checkout preparation failed',
+        title: 'Unable to prepare checkout',
         description: msg,
       });
     },
@@ -504,24 +528,15 @@ export function CheckoutPage() {
     );
   }
 
-  const handleLaunchPayWay = () => {
-    setPaywayErrorMessage(null);
-    const launched = invokeCheckout();
-    if (launched) {
-      setPaywayStage('pending');
-    } else {
-      setPaywayStage('error');
-      setPaywayErrorMessage(
-        pluginError || 'ABA PayWay checkout plugin failed to load. Please retry loading.'
-      );
-    }
-  };
-
   const handleRetryPrepare = async () => {
     if (!activePayWayOrder) return;
     setPaywayStage('verifying');
     setPaywayErrorMessage(null);
     try {
+      if (pluginStatus === 'error' || pluginStatus === 'idle') {
+        void reloadPlugin();
+      }
+      pendingClickLaunchRef.current = true;
       const freshSession = await checkoutApi.preparePayWayCheckout({
         order_number: activePayWayOrder.order_number,
         email: activePayWayOrder.customer.email ?? undefined,
@@ -530,12 +545,22 @@ export function CheckoutPage() {
       setPaywaySession(freshSession);
       setPaywayStage('ready');
     } catch (err) {
+      pendingClickLaunchRef.current = false;
       setPaywayStage('error');
       setPaywayErrorMessage(extractApiErrorMessage(err));
     }
   };
 
-  const isInlinePayWayMode = Boolean(paywaySession && activePayWayOrder);
+  const isInlinePayWayMode = Boolean(activePayWayOrder && paywaySession);
+
+  const hasShippingInfo = Boolean(
+    watchedName?.trim() &&
+      ((selectedAddressMode && selectedAddressMode !== 'new') ||
+        (watchedPhone?.trim() && watchedAddress?.trim()))
+  );
+
+  const checkoutFlowStep: CheckoutFlowStep =
+    isInlinePayWayMode || isPayWayReturn ? 3 : hasShippingInfo ? 2 : 1;
 
   const reviewSubtotal = activePayWayOrder
     ? formatPrice(activePayWayOrder.financials.subtotal)
@@ -562,27 +587,26 @@ export function CheckoutPage() {
           ]}
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7EAE7] pb-4">
+        <div className="border-b border-[#E7EAE7] pb-4">
           <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111] sm:text-2xl">
             {t.checkout.title}
           </h1>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F1F6F3] px-3 py-1 text-xs font-medium text-[#164A36]">
-            <Lock className="h-3.5 w-3.5" />
-            <span>FEFO Transactional Stock Reservation</span>
-          </span>
         </div>
 
-        {/* Preparing / Checkout Validation Error Banner */}
+        {/* Clean 3-Step Indicator: 1. Shipping -> 2. Payment -> 3. Complete */}
+        <CheckoutStepIndicator
+          currentStep={checkoutFlowStep}
+          completed={paywayStage === 'approved'}
+        />
+
         {checkoutMutation.isPending && (
           <div
             role="status"
             aria-live="polite"
-            className="mt-5 flex items-center gap-2.5 rounded-xl border border-[#164A36]/25 bg-[#F1F6F3] px-4 py-3 text-xs font-medium text-[#164A36]"
+            className="mt-5 flex items-center gap-2.5 rounded-xl border border-[#005A7C]/20 bg-[#F4FAFC] px-4 py-3 text-xs font-medium text-[#005A7C]"
           >
             <Loader2 className="h-4 w-4 animate-spin" />
-            <span>
-              Recalculating totals from catalog, reserving stock, and preparing signed checkout...
-            </span>
+            <span>{t.checkout.placingOrder}</span>
           </div>
         )}
 
@@ -599,7 +623,7 @@ export function CheckoutPage() {
           </div>
         )}
 
-        {/* Standalone fallback ONLY when returning via external PayWay redirect without cart context */}
+        {/* Standalone fallback ONLY when returning via external PayWay redirect without cart */}
         {isPayWayReturn && activePayWayOrder && items.length === 0 && (
           paywaySession ? (
             <PayWayHostedPanel
@@ -620,11 +644,11 @@ export function CheckoutPage() {
           ) : (
             <section
               aria-label="ABA PayWay Verification Status"
-              className="mx-auto mt-6 max-w-2xl rounded-xl border border-[#E7EAE7] bg-white p-5 sm:p-7"
+              className="mx-auto mt-6 max-w-xl rounded-2xl border border-[#E7EAE7] bg-white p-5 sm:p-6"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7EAE7] pb-4">
+              <div className="flex items-center justify-between gap-3 border-b border-[#E7EAE7] pb-3.5">
                 <div>
-                  <h2 className="text-lg font-medium text-[#111111]">
+                  <h2 className="text-base font-semibold text-[#111111]">
                     Order {activePayWayOrder.order_number}
                   </h2>
                   <p className="mt-0.5 font-mono text-xs text-[#5F665F]">
@@ -646,9 +670,9 @@ export function CheckoutPage() {
                     {paywayErrorMessage || 'Payment verification failed. Check merchant-profile configuration with ABA PayWay support.'}
                   </p>
                 ) : (
-                  <p className="font-medium text-[#164A36]">
+                  <p className="font-medium text-[#005A7C]">
                     {paywayStage === 'verifying'
-                      ? 'Verifying payment status with Laravel & ABA PayWay...'
+                      ? 'Verifying payment status with ABA PayWay...'
                       : 'Awaiting Payment Completion'}
                   </p>
                 )}
@@ -659,16 +683,16 @@ export function CheckoutPage() {
                   <button
                     type="button"
                     onClick={() => void verifyPayWayStatus(activePayWayOrder, returnTranId || undefined)}
-                    className="inline-flex h-10 items-center rounded-full border border-[#164A36] bg-white px-5 text-xs font-medium uppercase tracking-[0.1em] text-[#164A36] hover:bg-[#F1F6F3]"
+                    className="inline-flex h-10 items-center rounded-full border border-[#005A7C] bg-white px-5 text-xs font-medium text-[#005A7C] hover:bg-[#F4FAFC]"
                   >
                     Verify Payment Status
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleRetryPrepare()}
-                    className="inline-flex h-10 items-center rounded-full bg-[#164A36] px-5 text-xs font-medium uppercase tracking-[0.1em] text-white hover:bg-[#103D2D]"
+                    className="inline-flex h-10 items-center rounded-full bg-[#005A7C] px-5 text-xs font-medium text-white hover:bg-[#004661]"
                   >
-                    Prepare ABA PayWay Session
+                    Open ABA PayWay Checkout
                   </button>
                 </div>
               )}
@@ -677,95 +701,53 @@ export function CheckoutPage() {
         )}
 
         {!(isPayWayReturn && activePayWayOrder && items.length === 0) && (
-          <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
-            {/* Left Column: Customer Form (Steps 1 to 4) */}
+          <div className="mt-7 grid grid-cols-1 gap-7 lg:grid-cols-12">
+            {/* Left Column: Steps 1 & 2 */}
             <form
               id="novatrend-checkout-form"
-              onSubmit={handleSubmit((values) => checkoutMutation.mutate(values))}
-              className="space-y-6 lg:col-span-7"
+              onSubmit={handleSubmit((values) => {
+                if (values.payment_method === 'aba_payway') {
+                  pendingClickLaunchRef.current = true;
+                  if (pluginStatus === 'error' || pluginStatus === 'idle') {
+                    void reloadPlugin();
+                  } else {
+                    void ensurePluginReady();
+                  }
+                } else {
+                  pendingClickLaunchRef.current = false;
+                }
+                checkoutMutation.mutate(values);
+              })}
+              className="space-y-5 lg:col-span-7"
               noValidate
             >
-              {activePayWayOrder && (
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#164A36]/25 bg-[#F1F6F3] px-5 py-3.5 text-xs text-[#164A36]">
-                  <div className="flex items-center gap-2.5">
-                    <ShieldCheck className="h-4 w-4 shrink-0" />
-                    <span>
-                      Order <strong className="font-mono">{activePayWayOrder.order_number}</strong>{' '}
-                      is reserved. Complete payment inside <strong>5. Order Review</strong>.
+              {/* STEP 1: SHIPPING DETAILS (Simple 4-field form, collapses to compact summary once reserved) */}
+              {activePayWayOrder ? (
+                <section className="rounded-2xl border border-[#164A36]/25 bg-[#F1F6F3]/75 p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-2 text-xs text-[#164A36]">
+                    <span className="inline-flex items-center gap-2 font-semibold">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span>Order {activePayWayOrder.order_number}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[11px]">
+                      <MapPin className="h-3.5 w-3.5" />
+                      <span>{activePayWayOrder.shipping_address.city_province}</span>
                     </span>
                   </div>
-                  <span className="hidden rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#164A36] sm:inline-block">
-                    Reserved
-                  </span>
-                </div>
-              )}
-
-              <fieldset
-                disabled={isInlinePayWayMode || checkoutMutation.isPending}
-                className="space-y-6 disabled:opacity-80"
-              >
-                {/* STEP 1: CUSTOMER CONTACT INFORMATION */}
-                <section className="rounded-2xl border border-[#E7EAE7] bg-white p-6 shadow-[0_10px_28px_-24px_rgba(17,17,17,0.2)]">
-                  <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#111111]">
-                    {t.checkout.step1}
-                  </h2>
-                  <p className="mt-1 text-xs text-[#5F665F]">{t.checkout.contactHint}</p>
-
-                  <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <FormField
-                        label={t.checkout.fullName}
-                        htmlFor="chk-customer-name"
-                        required
-                        error={errors.customer_name?.message}
-                      >
-                        <Input
-                          id="chk-customer-name"
-                          placeholder="Sophea Chan"
-                          {...register('customer_name')}
-                        />
-                      </FormField>
-                    </div>
-
-                    <FormField
-                      label={t.checkout.phone}
-                      htmlFor="chk-customer-phone"
-                      error={errors.customer_phone?.message}
-                    >
-                      <Input
-                        id="chk-customer-phone"
-                        type="tel"
-                        placeholder="+855 12 888 999"
-                        {...register('customer_phone')}
-                      />
-                    </FormField>
-
-                    <FormField
-                      label={t.checkout.email}
-                      htmlFor="chk-customer-email"
-                      error={errors.customer_email?.message}
-                    >
-                      <Input
-                        id="chk-customer-email"
-                        type="email"
-                        placeholder="sophea@example.com"
-                        {...register('customer_email')}
-                      />
-                    </FormField>
-                  </div>
+                  <p className="mt-2 text-xs text-[#334155]">
+                    {activePayWayOrder.customer.name} ·{' '}
+                    {activePayWayOrder.shipping_address.recipient_phone} ·{' '}
+                    {activePayWayOrder.shipping_address.address_line_1}
+                  </p>
                 </section>
-
-                {/* STEP 2: DELIVERY ADDRESS */}
-                <section className="rounded-2xl border border-[#E7EAE7] bg-white p-6 shadow-[0_10px_28px_-24px_rgba(17,17,17,0.2)]">
-                  <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#111111]">
-                    {t.checkout.step2}
+              ) : (
+                <section className="rounded-2xl border border-[#E7EAE7] bg-white p-5 shadow-[0_10px_28px_-24px_rgba(17,17,17,0.18)] sm:p-6">
+                  <h2 className="text-xs font-semibold uppercase tracking-[0.1em] text-[#111111]">
+                    {t.checkout.step1}
                   </h2>
 
                   {user && savedAddresses.length > 0 && (
-                    <div className="mt-4 space-y-2.5">
-                      <p className="text-xs font-medium text-[#5F665F]">
-                        {t.checkout.savedAddresses}
-                      </p>
+                    <div className="mt-4 space-y-2">
                       {savedAddresses.map((addr) => (
                         <label
                           key={addr.id}
@@ -786,8 +768,7 @@ export function CheckoutPage() {
                               {addr.label} — {addr.recipient_name} ({addr.recipient_phone})
                             </p>
                             <p className="mt-0.5 text-[#5F665F]">
-                              {addr.address_line_1}, {addr.commune} {addr.district},{' '}
-                              {addr.city_province}
+                              {addr.address_line_1}, {addr.city_province}
                             </p>
                           </div>
                         </label>
@@ -811,225 +792,216 @@ export function CheckoutPage() {
                     </div>
                   )}
 
-                  {(!user || savedAddresses.length === 0 || selectedAddressMode === 'new') && (
-                    <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <FormField
-                        label={t.checkout.recipientName}
-                        htmlFor="chk-recipient-name"
-                        required
-                        error={errors.recipient_name?.message}
-                      >
-                        <Input
-                          id="chk-recipient-name"
-                          placeholder="Recipient full name"
-                          {...register('recipient_name')}
-                        />
-                      </FormField>
-
-                      <FormField
-                        label={t.checkout.recipientPhone}
-                        htmlFor="chk-recipient-phone"
-                        required
-                        error={errors.recipient_phone?.message}
-                      >
-                        <Input
-                          id="chk-recipient-phone"
-                          type="tel"
-                          placeholder="+855 12 888 999"
-                          {...register('recipient_phone')}
-                        />
-                      </FormField>
-
-                      <FormField
-                        label={t.checkout.cityProvince}
-                        htmlFor="chk-province"
-                        required
-                        error={errors.city_province?.message}
-                      >
-                        <Select id="chk-province" {...register('city_province')}>
-                          {CAMBODIA_PROVINCES.map((prov) => (
-                            <option key={prov} value={prov}>
-                              {prov}
-                            </option>
-                          ))}
-                        </Select>
-                      </FormField>
-
-                      <FormField label={t.checkout.district} htmlFor="chk-district">
-                        <Input
-                          id="chk-district"
-                          placeholder="e.g. Chamkarmon"
-                          {...register('district')}
-                        />
-                      </FormField>
-
-                      <FormField label={t.checkout.commune} htmlFor="chk-commune">
-                        <Input
-                          id="chk-commune"
-                          placeholder="e.g. Boeung Keng Kang 1"
-                          {...register('commune')}
-                        />
-                      </FormField>
-
-                      <FormField
-                        label={t.checkout.addressLine1}
-                        htmlFor="chk-line1"
-                        required
-                        error={errors.address_line_1?.message}
-                      >
-                        <Input
-                          id="chk-line1"
-                          placeholder="House / Condo #, Street #"
-                          {...register('address_line_1')}
-                        />
-                      </FormField>
-
-                      <div className="sm:col-span-2">
-                        <FormField label={t.checkout.addressLine2} htmlFor="chk-line2">
-                          <Input
-                            id="chk-line2"
-                            placeholder="Landmark or building details"
-                            {...register('address_line_2')}
-                          />
-                        </FormField>
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <FormField label={t.checkout.deliveryNotes} htmlFor="chk-delivery-notes">
-                          <Textarea
-                            id="chk-delivery-notes"
-                            rows={2}
-                            placeholder="Gate code or preferred delivery hours"
-                            {...register('delivery_notes')}
-                          />
-                        </FormField>
-                      </div>
-                    </div>
-                  )}
-                </section>
-
-                {/* STEP 3: DELIVERY OPTION */}
-                <section className="rounded-2xl border border-[#E7EAE7] bg-white p-6 shadow-[0_10px_28px_-24px_rgba(17,17,17,0.2)]">
-                  <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#111111]">
-                    {t.checkout.step3}
-                  </h2>
-                  <div className="mt-4 flex items-center justify-between rounded-xl border border-[#164A36] bg-[#F1F6F3] p-4">
-                    <div>
-                      <p className="text-sm font-medium text-[#111111]">
-                        {t.checkout.standardDeliveryTitle}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#5F665F]">
-                        {t.checkout.standardDeliveryDesc}
-                      </p>
-                    </div>
-                    <span className="text-sm font-semibold text-[#164A36]">
-                      {formatPrice('2.00')}
-                    </span>
-                  </div>
-                </section>
-
-                {/* STEP 4: PAYMENT METHOD (ABA PayWay & COD Only) */}
-                <section className="rounded-2xl border border-[#E7EAE7] bg-white p-6 shadow-[0_10px_28px_-24px_rgba(17,17,17,0.2)]">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#111111]">
-                      {t.checkout.step4}
-                    </h2>
-                    <span className="text-[11px] font-medium text-[#5F665F]">
-                      Hosted Gateway Checkout
-                    </span>
-                  </div>
-
-                  <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                    <label
-                      className={`group relative flex cursor-pointer items-start gap-3.5 rounded-xl border p-4 transition-all duration-200 ${
-                        selectedPaymentMethod === 'aba_payway'
-                          ? 'border-[#164A36] bg-[#F1F6F3] shadow-[0_10px_24px_-16px_rgba(22,74,54,0.45)]'
-                          : 'border-[#E7EAE7] bg-white hover:border-[#164A36]/50 hover:bg-[#FAFBFA]'
-                      }`}
+                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <FormField
+                      label={t.checkout.fullName}
+                      htmlFor="chk-customer-name"
+                      required
+                      error={errors.customer_name?.message}
                     >
-                      <input
-                        type="radio"
-                        value="aba_payway"
-                        {...register('payment_method')}
-                        className="mt-1 accent-[#164A36]"
+                      <Input
+                        id="chk-customer-name"
+                        placeholder="Sophea Chan"
+                        {...register('customer_name')}
                       />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <div className="flex items-center gap-2">
-                            <CreditCard className="h-4 w-4 text-[#004466]" />
-                            <span className="text-xs font-semibold text-[#111111]">
-                              {t.checkout.paymentAba}
-                            </span>
-                          </div>
-                          <span
-                            aria-hidden="true"
-                            className="inline-flex items-center rounded bg-[#004466] px-1.5 py-0.5 text-[9px] font-extrabold tracking-[0.06em] text-white"
+                    </FormField>
+
+                    <FormField
+                      label={t.checkout.phone}
+                      htmlFor="chk-customer-phone"
+                      required={!user || savedAddresses.length === 0 || selectedAddressMode === 'new'}
+                      error={errors.customer_phone?.message}
+                    >
+                      <Input
+                        id="chk-customer-phone"
+                        type="tel"
+                        placeholder="+855 12 888 999"
+                        {...register('customer_phone')}
+                      />
+                    </FormField>
+
+                    <FormField
+                      label={t.checkout.email}
+                      htmlFor="chk-customer-email"
+                      error={errors.customer_email?.message}
+                    >
+                      <Input
+                        id="chk-customer-email"
+                        type="email"
+                        placeholder="sophea@example.com"
+                        {...register('customer_email')}
+                      />
+                    </FormField>
+
+                    {(!user || savedAddresses.length === 0 || selectedAddressMode === 'new') && (
+                      <>
+                        <FormField
+                          label={t.checkout.cityProvince}
+                          htmlFor="chk-province"
+                          required
+                          error={errors.city_province?.message}
+                        >
+                          <Select id="chk-province" {...register('city_province')}>
+                            {CAMBODIA_PROVINCES.map((prov) => (
+                              <option key={prov} value={prov}>
+                                {prov}
+                              </option>
+                            ))}
+                          </Select>
+                        </FormField>
+
+                        <div className="sm:col-span-2">
+                          <FormField
+                            label={t.checkout.addressLine1}
+                            htmlFor="chk-line1"
+                            required
+                            error={errors.address_line_1?.message}
                           >
-                            ABA<span className="text-[#E1232E]">&apos;</span>
-                            <span className="ml-0.5 text-[#00B2E3]">PAYWAY</span>
-                          </span>
+                            <Input
+                              id="chk-line1"
+                              placeholder="House / Condo #, Street #"
+                              {...register('address_line_1')}
+                            />
+                          </FormField>
                         </div>
-                        <p className="mt-2 text-[11px] leading-relaxed text-[#5F665F]">
-                          {t.checkout.paymentAbaDesc}
-                        </p>
-                      </div>
-                    </label>
 
-                    <label
-                      className={`group relative flex cursor-pointer items-start gap-3.5 rounded-xl border p-4 transition-all duration-200 ${
-                        selectedPaymentMethod === 'cod'
-                          ? 'border-[#164A36] bg-[#F1F6F3] shadow-[0_10px_24px_-16px_rgba(22,74,54,0.45)]'
-                          : 'border-[#E7EAE7] bg-white hover:border-[#164A36]/50 hover:bg-[#FAFBFA]'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        value="cod"
-                        {...register('payment_method')}
-                        className="mt-1 accent-[#164A36]"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <div className="flex items-center gap-2">
-                            <Banknote className="h-4 w-4 text-[#164A36]" />
-                            <span className="text-xs font-semibold text-[#111111]">
-                              {t.checkout.paymentCod}
-                            </span>
-                          </div>
-                          <span className="rounded bg-[#164A36]/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-[#164A36]">
-                            USD CASH
-                          </span>
+                        <div className="sm:col-span-2">
+                          {showDeliveryNote ? (
+                            <FormField label={t.checkout.deliveryNotes} htmlFor="chk-delivery-notes">
+                              <Textarea
+                                id="chk-delivery-notes"
+                                rows={2}
+                                placeholder="Preferred delivery hours or gate code"
+                                {...register('delivery_notes')}
+                              />
+                            </FormField>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setShowDeliveryNote(true)}
+                              className="text-xs font-medium text-[#5F665F] underline-offset-2 hover:text-[#111111] hover:underline"
+                            >
+                              + Add delivery note (optional)
+                            </button>
+                          )}
                         </div>
-                        <p className="mt-2 text-[11px] leading-relaxed text-[#5F665F]">
-                          {t.checkout.paymentCodDesc}
-                        </p>
-                      </div>
-                    </label>
+                      </>
+                    )}
                   </div>
                 </section>
-              </fieldset>
+              )}
+
+              {/* STEP 2: PAYMENT METHOD (ABA PayWay Hosted Checkout & COD) */}
+              <section className="rounded-2xl border border-[#E7EAE7] bg-[#F8FAFC] p-5 shadow-[0_10px_28px_-24px_rgba(17,17,17,0.18)] sm:p-6">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                  {t.checkout.step2}
+                </h2>
+
+                <div className="mt-3.5 space-y-3">
+                  <label
+                    className={`group relative flex w-full items-center justify-between gap-4 rounded-2xl border bg-white px-4 py-3.5 transition-all duration-200 ${
+                      isInlinePayWayMode || paywayStage === 'approved'
+                        ? 'pointer-events-none opacity-80'
+                        : 'cursor-pointer'
+                    } ${
+                      selectedPaymentMethod === 'aba_payway'
+                        ? 'border-[#005A7C] ring-2 ring-[#005A7C]/12 shadow-[0_8px_24px_-8px_rgba(0,90,124,0.2)]'
+                        : 'border-[#E8ECF2] shadow-[0_2px_12px_rgba(15,23,42,0.04)] hover:border-[#CBD5E1]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      value="aba_payway"
+                      disabled={isInlinePayWayMode || checkoutMutation.isPending}
+                      {...register('payment_method')}
+                      className="sr-only"
+                    />
+                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                      <AbaPayWayBadgeIcon className="h-11 w-11" />
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-bold leading-snug text-[#0F172A]">
+                          {t.checkout.paymentAba}
+                        </span>
+                        <span className="mt-0.5 block text-[13px] leading-snug text-[#64748B]">
+                          {t.checkout.paymentAbaDesc}
+                        </span>
+                      </div>
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] transition-colors ${
+                        selectedPaymentMethod === 'aba_payway'
+                          ? 'bg-[#005A7C] text-white'
+                          : 'bg-[#EEF2F6] text-[#64748B]'
+                      }`}
+                    >
+                      <ChevronRight className="h-4 w-4 stroke-[2.25]" />
+                    </span>
+                  </label>
+
+                  <label
+                    className={`group relative flex w-full items-center justify-between gap-4 rounded-2xl border bg-white px-4 py-3.5 transition-all duration-200 ${
+                      isInlinePayWayMode
+                        ? 'cursor-not-allowed opacity-50'
+                        : 'cursor-pointer'
+                    } ${
+                      selectedPaymentMethod === 'cod'
+                        ? 'border-[#164A36] ring-2 ring-[#164A36]/12 shadow-[0_8px_24px_-8px_rgba(22,74,54,0.2)]'
+                        : 'border-[#E8ECF2] shadow-[0_2px_12px_rgba(15,23,42,0.04)] hover:border-[#CBD5E1]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      value="cod"
+                      disabled={isInlinePayWayMode || checkoutMutation.isPending}
+                      {...register('payment_method')}
+                      className="sr-only"
+                    />
+                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] bg-[#EEF5F1] text-[#164A36]"
+                      >
+                        <Banknote className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-bold leading-snug text-[#0F172A]">
+                          {t.checkout.paymentCod}
+                        </span>
+                        <span className="mt-0.5 block text-[13px] leading-snug text-[#64748B]">
+                          {t.checkout.paymentCodDesc}
+                        </span>
+                      </div>
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] transition-colors ${
+                        selectedPaymentMethod === 'cod'
+                          ? 'bg-[#164A36] text-white'
+                          : 'bg-[#EEF2F6] text-[#64748B]'
+                      }`}
+                    >
+                      <ChevronRight className="h-4 w-4 stroke-[2.25]" />
+                    </span>
+                  </label>
+                </div>
+              </section>
             </form>
 
-            {/* Right Column: Step 5 — Order Review & Inline Hosted ABA PayWay Launch */}
-            <aside className="lg:col-span-5" ref={orderReviewRef}>
-              <div className="sticky top-28 rounded-2xl border border-[#E7EAE7] bg-[#FAFBFA] p-6 shadow-[0_18px_42px_-26px_rgba(17,17,17,0.2)]">
+            {/* Right Column: Step 3 — Order Summary & ABA PayWay Launch */}
+            <aside className="lg:col-span-5" ref={orderSummaryRef}>
+              <div className="sticky top-28 rounded-2xl border border-[#E7EAE7] bg-[#FAFBFA] p-5 shadow-[0_18px_42px_-26px_rgba(17,17,17,0.2)] sm:p-6">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#111111]">
-                    {t.checkout.step5}
+                  <h2 className="text-xs font-semibold uppercase tracking-[0.1em] text-[#111111]">
+                    {t.checkout.step3}
                   </h2>
-                  {activePayWayOrder ? (
-                    <span className="rounded-full bg-[#164A36]/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#164A36]">
-                      {activePayWayOrder.order_number}
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-medium text-[#5F665F] ring-1 ring-[#E7EAE7]">
-                      {items.length} {items.length === 1 ? 'item' : 'items'}
-                    </span>
-                  )}
+                  <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-medium text-[#5F665F] ring-1 ring-[#E7EAE7]">
+                    {items.length} {items.length === 1 ? 'item' : 'items'}
+                  </span>
                 </div>
 
                 {(activePayWayOrder ? activePayWayOrder.items.length > 0 : items.length > 0) && (
-                  <div className="mt-4 divide-y divide-[#E7EAE7] border-y border-[#E7EAE7] py-2">
+                  <div className="mt-4 divide-y divide-[#E7EAE7] border-y border-[#E7EAE7] py-1.5">
                     {activePayWayOrder
                       ? activePayWayOrder.items.map((item) => (
                           <div
@@ -1074,50 +1046,58 @@ export function CheckoutPage() {
                 )}
 
                 {!isInlinePayWayMode && (
-                  <div className="mt-4">
-                    <FormField label={t.cart.couponCode} htmlFor="chk-coupon">
-                      <Input
-                        id="chk-coupon"
-                        form="novatrend-checkout-form"
-                        placeholder="WELCOME10"
-                        className="uppercase bg-white"
-                        {...register('coupon_code')}
-                      />
-                    </FormField>
+                  <div className="mt-3">
+                    {showPromoField ? (
+                      <FormField label={t.cart.couponCode} htmlFor="chk-coupon">
+                        <Input
+                          id="chk-coupon"
+                          form="novatrend-checkout-form"
+                          placeholder="WELCOME10"
+                          className="bg-white uppercase"
+                          {...register('coupon_code')}
+                        />
+                      </FormField>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setShowPromoField(true)}
+                        className="text-xs font-medium text-[#5F665F] underline-offset-2 hover:text-[#111111] hover:underline"
+                      >
+                        + Add promo code
+                      </button>
+                    )}
                   </div>
                 )}
 
-                <dl className="mt-4 space-y-2 border-t border-[#E7EAE7] pt-4 text-xs">
+                <dl className="mt-4 space-y-2 border-t border-[#E7EAE7] pt-3.5 text-xs">
                   <div className="flex justify-between">
                     <dt className="text-[#5F665F]">{t.cart.subtotal}</dt>
                     <dd className="font-medium text-[#111111]">{reviewSubtotal}</dd>
                   </div>
                   {reviewDiscount > 0 && activePayWayOrder && (
                     <div className="flex justify-between">
-                      <dt className="text-[#5F665F]">Promotional Discount</dt>
+                      <dt className="text-[#5F665F]">Discount</dt>
                       <dd className="font-medium text-[#164A36]">
                         -{formatPrice(activePayWayOrder.financials.discount_total)}
                       </dd>
                     </div>
                   )}
                   <div className="flex justify-between">
-                    <dt className="text-[#5F665F]">{t.cart.estimatedShipping}</dt>
+                    <dt className="text-[#5F665F]">Delivery (1–3 days)</dt>
                     <dd className="font-medium text-[#111111]">{reviewShipping}</dd>
                   </div>
                   <div className="flex justify-between border-t border-[#E7EAE7] pt-2.5 text-sm font-semibold text-[#111111]">
-                    <dt>{activePayWayOrder ? 'Authoritative Total' : 'Estimated Total'}</dt>
+                    <dt>Total</dt>
                     <dd>{reviewGrandTotal}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt className="text-[#5F665F]">Currency</dt>
-                    <dd className="font-semibold text-[#164A36]">{currency} ($)</dd>
                   </div>
                 </dl>
 
-                {/* Hosted ABA PayWay Plugin Panel rendered directly inside Step 5 (never leaves /checkout) */}
                 {isInlinePayWayMode ? (
                   <PayWayHostedPanel
                     compact
+                    hideLaunchPrompt={
+                      !isPayWayReturn && paywayStage === 'ready' && pluginStatus !== 'error'
+                    }
                     order={activePayWayOrder!}
                     session={paywaySession!}
                     stage={paywayStage}
@@ -1137,16 +1117,19 @@ export function CheckoutPage() {
                     type="submit"
                     form="novatrend-checkout-form"
                     disabled={checkoutMutation.isPending}
-                    className="mt-5 flex h-11 w-full items-center justify-center rounded-full bg-[#164A36] px-6 text-xs font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D] disabled:opacity-60"
+                    className={`mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-full px-6 text-xs font-semibold uppercase tracking-[0.1em] text-white shadow-sm transition-colors disabled:opacity-60 ${
+                      selectedPaymentMethod === 'cod'
+                        ? 'bg-[#164A36] hover:bg-[#103D2D]'
+                        : 'bg-[#005A7C] hover:bg-[#004661]'
+                    }`}
                   >
-                    {checkoutMutation.isPending ? t.checkout.placingOrder : t.checkout.placeOrder}
+                    {checkoutMutation.isPending
+                      ? t.checkout.placingOrder
+                      : selectedPaymentMethod === 'aba_payway'
+                      ? 'Pay with ABA PayWay'
+                      : t.checkout.placeOrder}
                   </button>
                 )}
-
-                <div className="mt-4 flex items-start gap-2 text-[11px] leading-relaxed text-[#5F665F]">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#164A36]" />
-                  <span>{t.cart.serverRecalcNotice}</span>
-                </div>
               </div>
             </aside>
           </div>

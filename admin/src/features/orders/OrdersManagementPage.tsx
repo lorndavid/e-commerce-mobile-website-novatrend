@@ -57,14 +57,14 @@ export function OrdersManagementPage() {
         payment_method: paymentMethodFilter || undefined,
         page,
       }),
-    refetchInterval: 8_000,
+    refetchInterval: 4_000,
   });
 
   const { data: orderDetail, isLoading: detailLoading } = useQuery({
     queryKey: ['admin-order-detail', selectedOrderId],
     queryFn: () => orderApi.getOrder(selectedOrderId!),
     enabled: selectedOrderId !== null,
-    refetchInterval: 8_000,
+    refetchInterval: 4_000,
   });
 
   const syncPayWayMutation = useMutation({

@@ -54,6 +54,14 @@ class OrderService
             }
         }
 
+        // Validate requested settlement currency (accounting currency is USD)
+        if (! empty($validated['currency']) && strtoupper(trim((string) $validated['currency'])) !== 'USD') {
+            $requestedCurrency = strtoupper(trim((string) $validated['currency']));
+            throw new DomainException(
+                "Currency '{$requestedCurrency}' is not enabled for settlement on this checkout. Confirm enabled currencies (USD/KHR) on your merchant profile with ABA PayWay support."
+            );
+        }
+
         // Resolve shipping address snapshot
         $shippingAddressSnapshot = $this->resolveShippingAddress($validated, $user);
 
@@ -222,7 +230,7 @@ class OrderService
             ]);
 
             // Create payment record & gateway instructions
-            $this->paymentService->initializeOrderPayment($order);
+            $payment = $this->paymentService->initializeOrderPayment($order);
 
             // Clear cart if checkout was performed from cart
             if ($cart) {
@@ -231,7 +239,10 @@ class OrderService
 
             SendOrderNotificationJob::dispatch($order->id, 'order_placed')->afterCommit();
 
-            return $order->load(['items', 'payments', 'shipments.provider', 'statusHistories']);
+            $loaded = $order->load(['items', 'shipments.provider', 'statusHistories']);
+            $loaded->setRelation('payments', collect([$payment]));
+
+            return $loaded;
         });
     }
 
@@ -345,7 +356,7 @@ class OrderService
     private function generateUniqueOrderNumber(): string
     {
         do {
-            $candidate = 'NT-' . now()->format('Ymd') . '-' . strtoupper(Str::random(6));
+            $candidate = 'NT-'.now()->format('Ymd').'-'.strtoupper(Str::random(6));
         } while (Order::where('order_number', $candidate)->exists());
 
         return $candidate;

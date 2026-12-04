@@ -505,6 +505,17 @@ export interface DashboardSummaryData {
     payment_status: PaymentStatusType;
     placed_at: string;
   }[];
+  pending_aba_payments?: {
+    id: number;
+    order_id: number;
+    order_number: string | null;
+    customer_name: string | null;
+    amount: string;
+    currency: string;
+    status: PaymentStatusType;
+    provider_reference: string | null;
+    created_at: string | null;
+  }[];
   recent_paid_payments?: {
     id: number;
     order_id: number;

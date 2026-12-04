@@ -240,8 +240,11 @@ class InventoryService
         $totalAvailable = $batches->sum(fn (InventoryBatch $b) => max(0, $b->remaining_quantity - $b->reserved_quantity));
 
         if ($totalAvailable < $requiredQuantity) {
+            $cleanProductName = trim((string) preg_replace('/\s*\[Dev Seed\]\s*/i', ' ', (string) $orderItem->product_name_snapshot));
+            $cleanVariantName = trim((string) preg_replace('/\s*\[Dev Seed\]\s*/i', ' ', (string) $orderItem->variant_name_snapshot));
+
             throw new DomainException(
-                "Insufficient sellable stock for {$orderItem->product_name_snapshot} ({$orderItem->variant_name_snapshot}). Requested: {$requiredQuantity}, Available: {$totalAvailable}."
+                "Insufficient sellable stock for {$cleanProductName} ({$cleanVariantName}). Requested: {$requiredQuantity}, Available: {$totalAvailable}."
             );
         }
 

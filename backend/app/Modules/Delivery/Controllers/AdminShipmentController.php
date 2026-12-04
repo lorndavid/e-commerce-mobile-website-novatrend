@@ -24,7 +24,7 @@ class AdminShipmentController extends Controller
         }
 
         if ($request->filled('tracking_number')) {
-            $query->where('tracking_number', 'like', '%' . $request->string('tracking_number')->toString() . '%');
+            $query->where('tracking_number', 'like', '%'.$request->string('tracking_number')->toString().'%');
         }
 
         $shipments = $query->latest('id')->paginate($request->integer('per_page', 20));

@@ -232,7 +232,7 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
     expect(screen.getByRole('button', { name: /Prepare Fresh Session/i })).toBeInTheDocument();
   });
 
-  it('renders only ABA PayWay and COD, stays on /checkout, strips merchant_id from sessionStorage, invokes AbaPayway.checkout() only on click, and verifies via Laravel', async () => {
+  it('renders clean 3-step checkout with ABA PayWay & COD, auto-opens AbaPayway.checkout() on explicit Pay click when ready, strips merchant_id from sessionStorage, and verifies via Laravel', async () => {
     const user = userEvent.setup();
     const checkoutMock = vi.fn();
     window.AbaPayway = { checkout: checkoutMock };
@@ -296,24 +296,28 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
 
     renderWithRouter(<CheckoutPage />);
 
-    // Cart totals render cleanly & [Dev Seed] tag is stripped in Order Review
+    // Cart totals render cleanly, 3-step bar mounts, and checkout() NEVER auto-fires on page load
     await screen.findByText(/\$33\.00/);
+    expect(screen.getByRole('navigation', { name: /Checkout progress/i })).toBeInTheDocument();
     expect(screen.getByText('Snail Mucin Essence')).toBeInTheDocument();
     expect(screen.queryByText(/\[Dev Seed\]/i)).not.toBeInTheDocument();
+    expect(checkoutMock).not.toHaveBeenCalled();
 
-    // Only ABA PayWay & Cash on Delivery (COD) exist in 4. PAYMENT METHOD
+    // Only ABA PayWay & Cash on Delivery (COD) exist in 2. Payment Method; no local QR or legacy methods
     expect(screen.getByText('ABA PayWay')).toBeInTheDocument();
     expect(screen.getByText('Cash on Delivery (COD)')).toBeInTheDocument();
     expect(screen.queryByText(/Bakong \/ KHQR/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Manual Bank Transfer/i)).not.toBeInTheDocument();
 
+    // Simplified Step 1 form: Full Name, Phone Number, Street & House Address (no duplicate recipient fields)
+    expect(screen.queryByLabelText(/^Recipient Full Name/i)).not.toBeInTheDocument();
     await user.type(screen.getByLabelText(/^Full Name/i), 'Sokha Chan');
-    await user.type(screen.getByLabelText(/Email Address/i), 'sokha@example.com');
-    await user.type(screen.getByLabelText(/^Recipient Full Name/i), 'Sokha Chan');
-    await user.type(screen.getByLabelText(/Recipient Phone/i), '+85512345678');
+    await user.type(screen.getByLabelText(/^Phone Number/i), '+85512345678');
+    await user.type(screen.getByLabelText(/Email/i), 'sokha@example.com');
     await user.type(screen.getByPlaceholderText('House / Condo #, Street #'), 'Street 51');
 
-    await user.click(screen.getByRole('button', { name: /Complete Order/i }));
+    // Explicit click on "Pay with ABA PayWay" submits order, mounts #aba_merchant_request, and auto-opens ABA PayWay
+    await user.click(screen.getByRole('button', { name: /Pay with ABA PayWay/i }));
 
     await waitFor(() => expect(submitSpy).toHaveBeenCalledTimes(1));
     const submittedPayload = submitSpy.mock.calls[0][0];
@@ -321,28 +325,27 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
       { product_id: 5, product_variant_id: 22, quantity: 2 },
     ]);
     expect(submittedPayload.payment_method).toBe('aba_payway');
+    expect(submittedPayload.shipping_address?.recipient_name).toBe('Sokha Chan');
+    expect(submittedPayload.shipping_address?.recipient_phone).toBe('+85512345678');
 
-    // Stays cleanly on /checkout without navigating away
-    const openBtn = await screen.findByRole('button', { name: /Open ABA PayWay Checkout/i });
+    // Stays cleanly on /checkout and mounts #aba_merchant_request targeting aba_webservice without any intermediate prompt box
+    await waitFor(() => expect(checkoutMock).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId('router-location').textContent).toBe('/checkout');
+    expect(screen.queryByText(/Ready to pay with ABA PayWay\./i)).not.toBeInTheDocument();
+
+    const form = document.getElementById('aba_merchant_request') as HTMLFormElement;
+    expect(form).not.toBeNull();
+    expect(form.getAttribute('target')).toBe('aba_webservice');
 
     // Never writes merchant_id / form_fields into sessionStorage
     const cachedRaw = sessionStorage.getItem(`novatrend_order_${sampleOrder.order_number}`) ?? '';
     expect(cachedRaw).not.toContain('ec000002');
     expect(cachedRaw).not.toContain('form_fields');
 
-    // Hosted panel mounts #aba_merchant_request without auto-invoking checkout() on render
-    const form = document.getElementById('aba_merchant_request') as HTMLFormElement;
-    expect(form).not.toBeNull();
-    expect(form.getAttribute('target')).toBe('aba_webservice');
-    expect(checkoutMock).not.toHaveBeenCalled();
-
-    // User explicitly clicks Open ABA PayWay Checkout
-    await user.click(openBtn);
-    expect(checkoutMock).toHaveBeenCalledTimes(1);
+    // Pending state is active; user can also re-open or verify payment server-side via Laravel
     expect(screen.getByText(/Awaiting Payment Completion/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Re-open ABA PayWay Checkout/i })).toBeInTheDocument();
 
-    // Clicking Verify Payment Status verifies with Laravel and updates state cleanly
     await user.click(screen.getByRole('button', { name: /Verify Payment Status/i }));
     await waitFor(() =>
       expect(verifySpy).toHaveBeenCalledWith({
@@ -392,6 +395,7 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
     );
 
     await waitFor(() => expect(verifySpy).toHaveBeenCalledTimes(1));
+    expect(window.AbaPayway?.checkout).not.toHaveBeenCalled();
     expect(screen.queryByText(/Payment Approved & Verified Server-Side/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Awaiting Payment Completion/i)).toBeInTheDocument();
   });
@@ -434,5 +438,153 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
     });
     expect(screen.queryByTestId('plugin-error')).toBeNull();
     injectedScript.remove();
+  });
+
+  it('surfaces upstream merchant-profile / preparation errors explicitly without rendering any local QR image', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(cartApi, 'getCart').mockResolvedValue({
+      id: 1,
+      user_id: null,
+      guest_token: 'guest-tok-err',
+      items_count: 1,
+      subtotal: '15.50',
+      pricing: {
+        usd: '15.50',
+        khr: '63550',
+        formatted_usd: '$15.50',
+        formatted_khr: '63,550 ៛',
+        exchange_rate: '4100.0000',
+      },
+      items: [
+        {
+          id: 11,
+          product_variant_id: 22,
+          quantity: 1,
+          unit_price: '15.50',
+          line_total: '15.50',
+          line_pricing: {
+            usd: '15.50',
+            khr: '63550',
+            formatted_usd: '$15.50',
+            formatted_khr: '63,550 ៛',
+            exchange_rate: '4100.0000',
+          },
+          available_quantity: 10,
+          has_sufficient_stock: true,
+          variant: {
+            id: 22,
+            sku: 'NT-COSRX-SNAIL96-100ML',
+            variant_name: '100ml Bottle',
+            attributes: { size: '100ml' },
+            product: {
+              id: 5,
+              name: 'Snail Mucin Essence',
+              slug: 'snail-essence',
+              brand_name: 'COSRX',
+            },
+          },
+        },
+      ],
+    });
+
+    vi.spyOn(checkoutApi, 'submitCheckout').mockRejectedValue(
+      new Error(
+        'ABA PayWay merchant credentials (PAYWAY_MERCHANT_ID and PAYWAY_API_KEY) are not configured on the server. Contact ABA PayWay support.'
+      )
+    );
+
+    renderWithRouter(<CheckoutPage />);
+    await screen.findByText(/\$17\.50/);
+
+    await user.type(screen.getByLabelText(/^Full Name/i), 'Sokha Chan');
+    await user.type(screen.getByLabelText(/^Phone Number/i), '+85512345678');
+    await user.type(screen.getByLabelText(/Email/i), 'sokha@example.com');
+    await user.type(screen.getByPlaceholderText('House / Condo #, Street #'), 'Street 51');
+
+    await user.click(screen.getByRole('button', { name: /Pay with ABA PayWay/i }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Unable to prepare checkout');
+    expect(alert.textContent).toContain('ABA PayWay support');
+    expect(document.querySelector('img[src^="data:image/png;base64"]')).toBeNull();
+  });
+
+  it('waits if PayWay plugin is still loading on checkout click, hides intermediate prompt box, and auto-opens once ready', async () => {
+    const user = userEvent.setup();
+    document.getElementById('aba-payway-checkout-plugin')?.remove();
+    delete window.AbaPayway;
+
+    const delayedCheckoutMock = vi.fn();
+
+    vi.spyOn(cartApi, 'getCart').mockResolvedValue({
+      id: 1,
+      user_id: null,
+      guest_token: 'guest-tok-delay',
+      items_count: 1,
+      subtotal: '31.00',
+      pricing: {
+        usd: '31.00',
+        khr: '127100',
+        formatted_usd: '$31.00',
+        formatted_khr: '127,100 ៛',
+        exchange_rate: '4100.0000',
+      },
+      items: [
+        {
+          id: 10,
+          product_variant_id: 22,
+          quantity: 2,
+          unit_price: '15.50',
+          line_total: '31.00',
+          line_pricing: {
+            usd: '31.00',
+            khr: '127100',
+            formatted_usd: '$31.00',
+            formatted_khr: '127,100 ៛',
+            exchange_rate: '4100.0000',
+          },
+          available_quantity: 10,
+          has_sufficient_stock: true,
+          variant: {
+            id: 22,
+            sku: 'NT-COSRX-SNAIL96-100ML',
+            variant_name: '100ml Bottle',
+            attributes: { size: '100ml' },
+            product: {
+              id: 5,
+              name: 'Snail Mucin Essence',
+              slug: 'snail-essence',
+              brand_name: 'COSRX',
+            },
+          },
+        },
+      ],
+    });
+
+    vi.spyOn(checkoutApi, 'submitCheckout').mockResolvedValue(sampleOrder);
+
+    renderWithRouter(<CheckoutPage />);
+    await screen.findByText(/\$33\.00/);
+
+    await user.type(screen.getByLabelText(/^Full Name/i), 'Dara Sok');
+    await user.type(screen.getByLabelText(/^Phone Number/i), '+85512999888');
+    await user.type(screen.getByPlaceholderText('House / Condo #, Street #'), 'Street 200');
+
+    await user.click(screen.getByRole('button', { name: /Pay with ABA PayWay/i }));
+
+    // Signed form mounts cleanly while button transitions directly into "Opening ABA PayWay..." with NO intermediate launch card
+    await waitFor(() => expect(document.getElementById('aba_merchant_request')).not.toBeNull());
+    expect(screen.getByRole('button', { name: /Opening ABA PayWay/i })).toBeDisabled();
+    expect(screen.queryByText(/Ready to pay with ABA PayWay\./i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Open ABA PayWay Checkout$/i })).not.toBeInTheDocument();
+
+    // Delayed AbaPayway initialization completes -> modal auto-opens without needing a second click
+    const scriptEl = document.getElementById('aba-payway-checkout-plugin');
+    scriptEl?.dispatchEvent(new Event('load'));
+    window.AbaPayway = { checkout: delayedCheckoutMock };
+
+    await waitFor(() => expect(delayedCheckoutMock).toHaveBeenCalledTimes(1));
+    expect(screen.getByText(/Awaiting payment completion in ABA PayWay/i)).toBeInTheDocument();
   });
 });

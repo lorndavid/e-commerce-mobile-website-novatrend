@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -23,6 +23,9 @@ import {
   FileSpreadsheet,
   ArrowRight,
   Package,
+  CreditCard,
+  RefreshCw,
+  CheckCircle2,
 } from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
 import { StatCard } from '../../components/ui/StatCard';
@@ -30,12 +33,14 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Card, CardBody, CardHeader } from '../../components/ui/Card';
 import { ErrorState, TableSkeleton } from '../../components/feedback/FeedbackComponents';
 import { dashboardApi } from '../../services/dashboard-api';
+import { paymentApi } from '../../services/payment-api';
 import { reportsApi } from '../../services/reports-api';
 import { inventoryApi } from '../../services/inventory-api';
 import { extractApiError } from '../../services/api-client';
 import { useAdminCurrency } from '../../hooks/useAdminCurrency';
 import { useAdminTranslation } from '../../hooks/useAdminTranslation';
 import { usePermissions } from '../../hooks/usePermissions';
+import { useAdminToastStore } from '../../stores/admin-toast-store';
 import { useDashboardEntrance } from '../../hooks/useAdminMotion';
 import { daysUntilExpiry, formatPhnomPenhDate, formatPhnomPenhDateTime } from '../../utils/date';
 
@@ -56,11 +61,14 @@ export function DashboardOverviewPage() {
   const { t } = useAdminTranslation();
   const { formatMoney } = useAdminCurrency();
   const { hasAnyPermission } = usePermissions();
+  const pushToast = useAdminToastStore((s) => s.pushToast);
+  const queryClient = useQueryClient();
   const rootRef = useRef<HTMLDivElement>(null);
 
   const [daysWindow, setDaysWindow] = useState<7 | 30 | 90>(30);
   const [granularity, setGranularity] = useState<Granularity>('daily');
   const [chartMetric, setChartMetric] = useState<ChartMetric>('revenue');
+  const [syncingPaymentId, setSyncingPaymentId] = useState<number | null>(null);
 
   const fromDate = useMemo(() => {
     const d = new Date();
@@ -78,16 +86,50 @@ export function DashboardOverviewPage() {
   } = useQuery({
     queryKey: ['admin-dashboard'],
     queryFn: () => dashboardApi.getOverview(),
-    refetchInterval: 8_000,
+    refetchInterval: 4_000,
   });
 
   const canViewReports = hasAnyPermission(['reports.view']);
   const canViewInventory = hasAnyPermission(['inventory.view', 'inventory.adjust']);
+  const canViewPayments = hasAnyPermission(['payments.view', 'payments.verify']);
+  const canVerifyPayments = hasAnyPermission(['payments.verify']);
+
+  const syncPayWayMutation = useMutation({
+    mutationFn: (paymentId: number) => paymentApi.syncPayWay(paymentId),
+    onMutate: (paymentId) => {
+      setSyncingPaymentId(paymentId);
+    },
+    onSettled: () => {
+      setSyncingPaymentId(null);
+    },
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-payments'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-sales-report'] });
+      pushToast({
+        type: res.verification.state === 'approved' ? 'success' : 'info',
+        title:
+          res.verification.state === 'approved'
+            ? `ABA PayWay Verified PAID${res.verification.apv ? ` (APV: ${res.verification.apv})` : ''}`
+            : `ABA PayWay Status: ${res.verification.state.toUpperCase()}`,
+        description: res.verification.message,
+      });
+    },
+    onError: (err) => {
+      pushToast({
+        type: 'error',
+        title: 'ABA PayWay sync failed',
+        description: extractApiError(err),
+      });
+    },
+  });
 
   const { data: salesReport } = useQuery({
     queryKey: ['admin-sales-report', fromDate, toDate],
     queryFn: () => reportsApi.getSalesReport({ from: fromDate, to: toDate }),
     enabled: canViewReports,
+    refetchInterval: 4_000,
   });
 
   const { data: productReport } = useQuery({
@@ -100,6 +142,7 @@ export function DashboardOverviewPage() {
     queryKey: ['admin-inventory-overview'],
     queryFn: () => inventoryApi.getOverview(),
     enabled: canViewInventory,
+    refetchInterval: 4_000,
   });
 
   useDashboardEntrance(rootRef, [Boolean(dashboard)]);
@@ -145,6 +188,8 @@ export function DashboardOverviewPage() {
   }
 
   const { summary, recent_orders, recent_activity_logs } = dashboard;
+  const pendingAbaPayments = dashboard.pending_aba_payments ?? [];
+  const recentPaidPayments = dashboard.recent_paid_payments ?? [];
   const lowStockRows = (inventoryOverview?.low_stock_variants ?? []).slice(0, 4);
   const outOfStockCount = (inventoryOverview?.low_stock_variants ?? []).filter(
     (v) => v.available_quantity === 0
@@ -161,6 +206,14 @@ export function DashboardOverviewPage() {
         subtitle={t.dashboard.subtitle}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex h-9 items-center gap-2 border border-[#164A36]/25 bg-[#F1F6F3] px-3 text-xs font-medium text-[#164A36]">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#164A36] opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#164A36]" />
+              </span>
+              <span>Live Sync (4s)</span>
+            </span>
+
             {/* Compact Date Range Selector */}
             <div
               role="group"
@@ -385,6 +438,125 @@ export function DashboardOverviewPage() {
             </CardBody>
           </Card>
         </div>
+      )}
+
+      {/* Real-Time ABA PayWay Monitor + Recent Orders */}
+      {(canViewPayments ||
+        pendingAbaPayments.length > 0 ||
+        recentPaidPayments.length > 0) && (
+        <Card data-dash-section>
+          <CardHeader
+            title="Real-Time ABA PayWay Monitor"
+            subtitle={`${summary.pending_aba_payments_count ?? pendingAbaPayments.length} awaiting completion • ${
+              summary.paid_aba_orders_count ?? 0
+            } verified paid`}
+            action={
+              canViewPayments && (
+                <Link
+                  to="/admin/payments?method=aba_payway"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#005A7C] hover:underline"
+                >
+                  <span>Payments Ledger</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              )
+            }
+          />
+          <CardBody className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="space-y-2">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#606760]">
+                <CreditCard className="h-3.5 w-3.5 text-[#005A7C]" />
+                <span>Awaiting ABA PayWay Verification</span>
+              </p>
+              {pendingAbaPayments.length === 0 ? (
+                <div className="border border-dashed border-[#E5E9E5] bg-[#FAFAFA] px-3.5 py-4 text-xs text-[#606760]">
+                  No open ABA PayWay transactions waiting right now.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#E5E9E5] border border-[#E5E9E5]">
+                  {pendingAbaPayments.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-mono font-semibold text-[#111111]">
+                          {p.order_number ?? `#${p.order_id}`}
+                        </p>
+                        <p className="truncate text-[11px] text-[#606760]">
+                          {p.customer_name ?? 'Guest'} • {p.provider_reference ?? 'Pending ref'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="tabular-nums font-semibold text-[#111111]">
+                          {formatMoney(p.amount)}
+                        </span>
+                        {canVerifyPayments && (
+                          <button
+                            type="button"
+                            disabled={syncingPaymentId === p.id && syncPayWayMutation.isPending}
+                            onClick={() => syncPayWayMutation.mutate(p.id)}
+                            className="inline-flex h-7 items-center gap-1 border border-[#005A7C]/30 bg-[#F4FAFC] px-2.5 text-[11px] font-medium text-[#005A7C] transition-colors hover:bg-[#E6F4F9] disabled:opacity-50"
+                          >
+                            <RefreshCw
+                              className={`h-3 w-3 ${
+                                syncingPaymentId === p.id && syncPayWayMutation.isPending
+                                  ? 'animate-spin'
+                                  : ''
+                              }`}
+                            />
+                            <span>Sync ABA</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#606760]">
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#164A36]" />
+                <span>Recently Verified Paid</span>
+              </p>
+              {recentPaidPayments.length === 0 ? (
+                <div className="border border-dashed border-[#E5E9E5] bg-[#FAFAFA] px-3.5 py-4 text-xs text-[#606760]">
+                  Verified online &amp; COD payments appear here in real time.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#E5E9E5] border border-[#E5E9E5]">
+                  {recentPaidPayments.map((paid) => (
+                    <div
+                      key={paid.id}
+                      className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-mono font-semibold text-[#164A36]">
+                          {paid.order_number ?? `#${paid.order_id}`}
+                        </p>
+                        <p className="truncate text-[11px] text-[#606760]">
+                          {paid.payment_method === 'aba_payway'
+                            ? 'ABA PayWay'
+                            : paid.payment_method.toUpperCase()}
+                          {paid.apv ? ` • APV ${paid.apv}` : ''}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="tabular-nums font-semibold text-[#111111]">
+                          {formatMoney(paid.amount)}
+                        </p>
+                        <p className="text-[10px] text-[#858B85]">
+                          {paid.paid_at ? formatPhnomPenhDateTime(paid.paid_at) : 'Just now'}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </CardBody>
+        </Card>
       )}
 
       {/* Recent Orders + Inventory Alerts */}

@@ -20,7 +20,7 @@ class BakongKhqrGateway implements PaymentGatewayInterface
         $merchantId = (string) config('novatrend.payments.bakong_khqr.merchant_id');
         $merchantName = (string) config('novatrend.payments.bakong_khqr.merchant_name');
         $amount = MoneyCalculator::normalize($order->grand_total);
-        $md5Hash = md5($merchantId . '|' . $order->order_number . '|' . $amount);
+        $md5Hash = md5($merchantId.'|'.$order->order_number.'|'.$amount);
 
         return [
             'provider' => 'Bakong KHQR',
@@ -62,7 +62,7 @@ class BakongKhqrGateway implements PaymentGatewayInterface
             'verified' => true,
             'status' => $isPaid ? 'paid' : 'failed',
             'provider_transaction_id' => $providerTxId,
-            'idempotency_key' => 'bakong_khqr:' . $providerTxId,
+            'idempotency_key' => 'bakong_khqr:'.$providerTxId,
             'amount' => $normalizedAmount,
             'currency' => strtoupper($currency),
             'order_number' => $orderNumber,

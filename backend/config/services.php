@@ -46,6 +46,10 @@ return [
             'PAYWAY_CHECK_TRANSACTION_URL',
             'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/check-transaction-2'
         ),
+        'enabled_currencies' => array_values(array_filter(array_map(
+            fn (string $c) => strtoupper(trim($c)),
+            explode(',', (string) env('PAYWAY_ENABLED_CURRENCIES', 'USD'))
+        ))),
         'enable_payment_gate' => filter_var(env('PAYWAY_ENABLE_PAYMENT_GATE', false), FILTER_VALIDATE_BOOL),
         'frontend_url' => env('FRONTEND_URL', 'http://localhost:3002'),
         'return_url' => env('PAYWAY_RETURN_URL', ''),

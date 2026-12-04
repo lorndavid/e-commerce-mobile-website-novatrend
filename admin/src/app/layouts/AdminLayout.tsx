@@ -134,11 +134,48 @@ export function AdminLayout() {
     queryKey: ['admin-dashboard'],
     queryFn: () => dashboardApi.getOverview(),
     enabled: canViewDashboard,
-    staleTime: 5_000,
-    refetchInterval: 8_000,
+    staleTime: 2_500,
+    refetchInterval: 4_000,
   });
 
   const seenPaidPaymentIdsRef = useRef<Set<number> | null>(null);
+  const seenOrderIdsRef = useRef<Set<number> | null>(null);
+
+  // Real-time storefront order arrival detector for Admin staff
+  useEffect(() => {
+    const recentOrders = liveDashboard?.recent_orders;
+    if (!recentOrders) return;
+
+    if (seenOrderIdsRef.current === null) {
+      seenOrderIdsRef.current = new Set(recentOrders.map((o) => o.id));
+      return;
+    }
+
+    let newOrderDetected = false;
+    for (const ord of recentOrders) {
+      if (!seenOrderIdsRef.current.has(ord.id)) {
+        seenOrderIdsRef.current.add(ord.id);
+        newOrderDetected = true;
+        const methodLabel =
+          ord.payment_method === 'aba_payway'
+            ? 'ABA PayWay'
+            : (ord.payment_method ?? 'cod').toUpperCase();
+        pushToast({
+          type: 'info',
+          title: `New Order ${ord.order_number}`,
+          description: `${ord.customer_name} • $${ord.grand_total} ${ord.currency} via ${methodLabel}`,
+        });
+      }
+    }
+
+    if (newOrderDetected) {
+      queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-order-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-payments'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-sales-report'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-inventory-overview'] });
+    }
+  }, [liveDashboard?.recent_orders, pushToast, queryClient]);
 
   // Real-time ABA PayWay & online payment arrival detector for Admin staff
   useEffect(() => {
@@ -157,7 +194,7 @@ export function AdminLayout() {
         newlyPaidDetected = true;
         const methodLabel =
           paid.payment_method === 'aba_payway'
-            ? 'ABA PayWay KHQR'
+            ? 'ABA PayWay'
             : paid.payment_method.toUpperCase();
         pushToast({
           type: 'success',
@@ -174,6 +211,7 @@ export function AdminLayout() {
       queryClient.invalidateQueries({ queryKey: ['admin-order-detail'] });
       queryClient.invalidateQueries({ queryKey: ['admin-payments'] });
       queryClient.invalidateQueries({ queryKey: ['admin-sales-report'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-inventory-overview'] });
     }
   }, [liveDashboard?.recent_paid_payments, pushToast, queryClient]);
 

@@ -12,6 +12,7 @@ import { useAdminAuthStore } from '../stores/admin-auth-store';
 import { useAdminUiStore } from '../stores/admin-ui-store';
 import { AdminLayout, RequirePermission } from '../app/layouts/AdminLayout';
 import { AdminLoginPage } from '../features/authentication/AdminLoginPage';
+import { DashboardOverviewPage } from '../features/dashboard/DashboardOverviewPage';
 import { PaymentsManagementPage } from '../features/payments/PaymentsManagementPage';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { ErrorState, EmptyState } from '../components/feedback/FeedbackComponents';
@@ -85,6 +86,7 @@ describe('NovaTrend Admin Console Verification Suite', () => {
         near_expiry_batches_count: 0,
       },
       recent_orders: [],
+      pending_aba_payments: [],
       recent_paid_payments: [],
       recent_activity_logs: [],
     });
@@ -274,11 +276,102 @@ describe('NovaTrend Admin Console Verification Suite', () => {
 
     const matches = await screen.findAllByText('NT-20261130-E2E77');
     expect(matches.length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Live ABA PayWay Sync (8s)')).toBeInTheDocument();
+    expect(screen.getByText('Live ABA PayWay Sync (4s)')).toBeInTheDocument();
 
     const syncButtons = screen.getAllByRole('button', { name: /Sync ABA/i });
     fireEvent.click(syncButtons[0]);
 
     await waitFor(() => expect(syncSpy).toHaveBeenCalledWith(77));
+  });
+
+  it('displays live ABA PayWay Monitor on DashboardOverviewPage and supports 1-click Sync ABA', async () => {
+    useAdminAuthStore.setState({ user: orderStaffUser, accessToken: 'tok-live-dash' });
+
+    vi.spyOn(dashboardApi, 'getOverview').mockResolvedValue({
+      summary: {
+        total_revenue_usd: '55.00',
+        total_revenue_formatted: {
+          usd: '55.00',
+          khr: '225500',
+          formatted_usd: '$55.00',
+          formatted_khr: '225,500 ៛',
+          exchange_rate: '4100.0000',
+        },
+        total_orders: 2,
+        pending_orders: 1,
+        pending_aba_payments_count: 1,
+        paid_aba_orders_count: 1,
+        total_customers: 2,
+        active_products: 5,
+        low_stock_variants_count: 0,
+        near_expiry_batches_count: 0,
+      },
+      recent_orders: [],
+      pending_aba_payments: [
+        {
+          id: 88,
+          order_id: 21,
+          order_number: 'NT-20261204-LIVE88',
+          customer_name: 'Bopha Keo',
+          amount: '24.50',
+          currency: 'USD',
+          status: 'pending',
+          provider_reference: 'NT261204LIVE88',
+          created_at: '2026-12-04T08:30:00Z',
+        },
+      ],
+      recent_paid_payments: [
+        {
+          id: 87,
+          order_id: 20,
+          order_number: 'NT-20261204-PAID87',
+          customer_name: 'Sophea Chan',
+          payment_method: 'aba_payway',
+          amount: '55.00',
+          currency: 'USD',
+          provider_reference: 'NT261204PAID87',
+          apv: 'APV-445566',
+          paid_at: '2026-12-04T08:15:00Z',
+        },
+      ],
+      recent_activity_logs: [],
+    });
+
+    const dashSyncSpy = vi.spyOn(paymentApi, 'syncPayWay').mockResolvedValue({
+      verification: {
+        order_number: 'NT-20261204-LIVE88',
+        tran_id: 'NT261204LIVE88',
+        state: 'approved',
+        payment_status: 'paid',
+        apv: 'APV-991122',
+        amount: '24.50',
+        currency: 'USD',
+        message: 'Payment approved and verified with ABA PayWay.',
+      },
+      payment: {
+        id: 88,
+        order_id: 21,
+        payment_method: 'aba_payway',
+        provider: 'aba_payway',
+        amount: '24.50',
+        currency: 'USD',
+        status: 'paid',
+        provider_reference: 'NT261204LIVE88',
+        paid_at: '2026-12-04T08:31:00Z',
+        verified_at: '2026-12-04T08:31:00Z',
+      },
+    });
+
+    renderWithAdminProviders(<DashboardOverviewPage />, ['/admin/dashboard']);
+
+    expect(await screen.findByText('Real-Time ABA PayWay Monitor')).toBeInTheDocument();
+    expect(screen.getByText('Live Sync (4s)')).toBeInTheDocument();
+    expect(screen.getByText('NT-20261204-LIVE88')).toBeInTheDocument();
+    expect(screen.getByText(/APV APV-445566/)).toBeInTheDocument();
+
+    const syncButtons = screen.getAllByRole('button', { name: /Sync ABA/i });
+    fireEvent.click(syncButtons[0]);
+
+    await waitFor(() => expect(dashSyncSpy).toHaveBeenCalledWith(88));
   });
 });

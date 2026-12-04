@@ -7,6 +7,7 @@ use InvalidArgumentException;
 class MoneyCalculator
 {
     public const SCALE = 2;
+
     public const RATE_SCALE = 4;
 
     public static function normalize(string|int|float $amount, int $scale = self::SCALE): string
@@ -85,8 +86,8 @@ class MoneyCalculator
         return [
             'usd' => $usd,
             'khr' => $khr,
-            'formatted_usd' => '$' . $usd,
-            'formatted_khr' => number_format((int) $khr) . ' ៛',
+            'formatted_usd' => '$'.$usd,
+            'formatted_khr' => number_format((int) $khr).' ៛',
             'exchange_rate' => self::normalize($exchangeRate, self::RATE_SCALE),
         ];
     }
@@ -95,11 +96,11 @@ class MoneyCalculator
     {
         $isNegative = str_starts_with($number, '-');
         $abs = ltrim($number, '-');
-        $offset = '0.' . str_repeat('0', $scale) . '5';
+        $offset = '0.'.str_repeat('0', $scale).'5';
         $rounded = bcadd($abs, $offset, $scale);
 
         if ($isNegative && bccomp($rounded, '0', $scale) !== 0) {
-            return '-' . $rounded;
+            return '-'.$rounded;
         }
 
         return $rounded;

@@ -81,6 +81,7 @@ class ProductVariant extends Model
 
         if ($this->relationLoaded('batches')) {
             $today = now()->toDateString();
+
             return (int) $this->batches
                 ->filter(fn (InventoryBatch $batch) => $batch->status === 'active' && $batch->expiry_date->format('Y-m-d') > $today)
                 ->sum(fn (InventoryBatch $batch) => max(0, $batch->remaining_quantity - $batch->reserved_quantity));

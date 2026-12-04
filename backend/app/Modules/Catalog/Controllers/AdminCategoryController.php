@@ -49,7 +49,7 @@ class AdminCategoryController extends Controller
 
         $slug = $validated['slug'] ?? Str::slug($validated['name']);
         if (Category::withTrashed()->where('slug', $slug)->exists()) {
-            $slug .= '-' . Str::lower(Str::random(4));
+            $slug .= '-'.Str::lower(Str::random(4));
         }
 
         $category = Category::create([

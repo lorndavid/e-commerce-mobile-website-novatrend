@@ -29,7 +29,7 @@ class AdminCustomerController extends Controller
         }
 
         if ($request->filled('search')) {
-            $search = '%' . $request->string('search')->toString() . '%';
+            $search = '%'.$request->string('search')->toString().'%';
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', $search)
                     ->orWhere('email', 'like', $search)

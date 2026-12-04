@@ -27,7 +27,7 @@ class CatalogQueryService
         }
 
         if ($request->filled('search')) {
-            $term = '%' . $request->string('search')->toString() . '%';
+            $term = '%'.$request->string('search')->toString().'%';
             $query->where(function ($q) use ($term) {
                 $q->where('products.name', 'like', $term)
                     ->orWhere('products.sku', 'like', $term)

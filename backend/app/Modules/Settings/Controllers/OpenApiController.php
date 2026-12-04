@@ -3,7 +3,6 @@
 namespace App\Modules\Settings\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Http\Responses\ApiResponse;
 use Illuminate\Http\JsonResponse;
 
 class OpenApiController extends Controller
@@ -22,7 +21,7 @@ class OpenApiController extends Controller
                 ],
             ],
             'servers' => [
-                ['url' => config('app.url') . '/api/v1', 'description' => 'NovaTrend API v1'],
+                ['url' => config('app.url').'/api/v1', 'description' => 'NovaTrend API v1'],
             ],
             'components' => [
                 'securitySchemes' => [

@@ -64,10 +64,11 @@ class AuthController extends Controller
     public function login(LoginRequest $request, CartService $cartService): JsonResponse
     {
         $identifier = $request->identifier();
-        $throttleKey = 'login:' . Str::lower($identifier) . '|' . $request->ip();
+        $throttleKey = 'login:'.Str::lower($identifier).'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
+
             return ApiResponse::error("Too many login attempts. Please try again in {$seconds} seconds.", 429);
         }
 
@@ -77,11 +78,12 @@ class AuthController extends Controller
 
         if (! $user || ! Hash::check($request->input('password'), $user->password)) {
             RateLimiter::hit($throttleKey, 60);
+
             return ApiResponse::error('Invalid login credentials.', 401);
         }
 
         if ($user->status !== 'active') {
-            return ApiResponse::error('Your account is currently ' . $user->status . '.', 403);
+            return ApiResponse::error('Your account is currently '.$user->status.'.', 403);
         }
 
         RateLimiter::clear($throttleKey);
@@ -156,6 +158,7 @@ class AuthController extends Controller
 
         if (now()->diffInMinutes($record->created_at) > 60) {
             DB::table('password_reset_tokens')->where('email', $validated['email'])->delete();
+
             return ApiResponse::error('Password reset token has expired.', 422);
         }
 

@@ -173,6 +173,22 @@ export function usePayWayPlugin(enabled: boolean) {
 
   const reloadPlugin = useCallback(() => loadPlugin(true), [loadPlugin]);
 
+  const ensurePluginReady = useCallback(async (): Promise<boolean> => {
+    if (getAbaPaywayInstance()) {
+      setStatus('ready');
+      setErrorMessage(null);
+      return true;
+    }
+
+    await loadPlugin(false);
+    const ready = Boolean(getAbaPaywayInstance());
+    if (ready) {
+      setStatus('ready');
+      setErrorMessage(null);
+    }
+    return ready;
+  }, [loadPlugin]);
+
   const invokeCheckout = useCallback((): boolean => {
     const aba = getAbaPaywayInstance();
     if (typeof window === 'undefined' || !aba) {
@@ -188,11 +204,15 @@ export function usePayWayPlugin(enabled: boolean) {
       return false;
     }
 
-    // Clear any stale desktop modal container injected from a prior checkout launch so
+    // Clear any stale desktop/mobile modal containers injected from a prior checkout launch so
     // only one <iframe name="aba_webservice"> exists for the form submission target.
     const existingModal = document.getElementById('aba-checkout');
     if (existingModal) {
       existingModal.innerHTML = '';
+    }
+    const existingMobileSheet = document.getElementById('aba_checkout_app');
+    if (existingMobileSheet) {
+      existingMobileSheet.innerHTML = '';
     }
 
     aba.checkout();
@@ -203,6 +223,7 @@ export function usePayWayPlugin(enabled: boolean) {
     pluginStatus: status,
     pluginError: errorMessage,
     reloadPlugin,
+    ensurePluginReady,
     invokeCheckout,
   };
 }

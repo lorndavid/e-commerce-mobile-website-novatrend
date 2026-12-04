@@ -54,6 +54,25 @@ class AdminReportController extends Controller
             ->whereHas('order', fn ($q) => $q->whereNotIn('order_status', ['cancelled', 'returned']))
             ->count();
 
+        $pendingAbaPayments = Payment::with('order:id,order_number,customer_name,order_status')
+            ->where('payment_method', 'aba_payway')
+            ->whereIn('status', ['unpaid', 'pending'])
+            ->whereHas('order', fn ($q) => $q->whereNotIn('order_status', ['cancelled', 'returned']))
+            ->latest('id')
+            ->take(5)
+            ->get()
+            ->map(fn ($p) => [
+                'id' => $p->id,
+                'order_id' => $p->order_id,
+                'order_number' => $p->order?->order_number,
+                'customer_name' => $p->order?->customer_name,
+                'amount' => MoneyCalculator::normalize($p->amount),
+                'currency' => $p->currency,
+                'status' => $p->status,
+                'provider_reference' => $p->provider_reference,
+                'created_at' => $p->created_at?->toIso8601String(),
+            ]);
+
         $paidAbaOrdersCount = Order::where('payment_method', 'aba_payway')
             ->where('payment_status', 'paid')
             ->whereNotIn('order_status', ['cancelled', 'returned'])
@@ -91,6 +110,7 @@ class AdminReportController extends Controller
                 'near_expiry_batches_count' => $inventoryMetrics['near_expiry_count'],
             ],
             'recent_orders' => $recentOrders,
+            'pending_aba_payments' => $pendingAbaPayments,
             'recent_paid_payments' => $recentPaidPayments,
             'recent_activity_logs' => $recentAuditLogs,
         ], 'Admin dashboard summary retrieved successfully');

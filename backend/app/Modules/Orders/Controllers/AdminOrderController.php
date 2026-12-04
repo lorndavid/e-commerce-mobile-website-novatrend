@@ -29,7 +29,7 @@ class AdminOrderController extends Controller
         }
 
         if ($request->filled('search')) {
-            $term = '%' . $request->string('search')->toString() . '%';
+            $term = '%'.$request->string('search')->toString().'%';
             $query->where(function ($q) use ($term) {
                 $q->where('order_number', 'like', $term)
                     ->orWhere('customer_name', 'like', $term)

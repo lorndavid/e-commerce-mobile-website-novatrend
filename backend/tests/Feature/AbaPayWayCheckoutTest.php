@@ -23,6 +23,7 @@ class AbaPayWayCheckoutTest extends TestCase
         config()->set('services.payway.api_key', 'test_payway_sandbox_api_key');
         config()->set('services.payway.purchase_url', 'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase');
         config()->set('services.payway.check_transaction_url', 'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/check-transaction-2');
+        config()->set('services.payway.enabled_currencies', ['USD']);
         config()->set('services.payway.enable_payment_gate', false);
     }
 
@@ -496,6 +497,10 @@ class AbaPayWayCheckoutTest extends TestCase
         $dashBefore = $this->actingAs($superAdmin, 'sanctum')->getJson('/api/v1/admin/dashboard');
         $dashBefore->assertStatus(200);
         $this->assertGreaterThanOrEqual(1, (int) $dashBefore->json('data.summary.pending_aba_payments_count'));
+        $this->assertSame($orderNumber, $dashBefore->json('data.pending_aba_payments.0.order_number'));
+        $this->assertSame($tranId, $dashBefore->json('data.pending_aba_payments.0.provider_reference'));
+        $this->assertStringNotContainsString('test_payway_sandbox_api_key', json_encode($dashBefore->json()));
+        $this->assertStringNotContainsString('form_fields', json_encode($dashBefore->json()));
 
         $syncPending = $this->actingAs($superAdmin, 'sanctum')
             ->postJson("/api/v1/admin/payments/{$paymentId}/sync-payway");
@@ -527,5 +532,63 @@ class AbaPayWayCheckoutTest extends TestCase
         $this->assertNotEmpty($adminOrder->json('data.payments.0.transactions'));
         $timelineComments = collect($adminOrder->json('data.status_histories'))->pluck('comment')->implode(' | ');
         $this->assertStringContainsString('ABA PayWay payment verified', $timelineComments);
+    }
+
+    public function test_payway_rejects_unsupported_currency_never_persists_credentials_and_enforces_narrow_cors(): void
+    {
+        Http::fake();
+
+        $variant = ProductVariant::where('sku', 'NT-COSRX-SNAIL96-100ML')->firstOrFail();
+
+        // 1. Unsupported settlement currency returns clear 422 citing merchant-profile check with ABA support
+        $badCurrencyResp = $this->postJson('/api/v1/checkout', [
+            'customer_name' => 'Nary Chea',
+            'customer_email' => 'nary@example.com',
+            'shipping_address' => [
+                'recipient_name' => 'Nary Chea',
+                'recipient_phone' => '+85512998877',
+                'address_line_1' => 'Street 2004',
+                'city_province' => 'Phnom Penh',
+            ],
+            'payment_method' => 'aba_payway',
+            'currency' => 'KHR',
+            'items' => [
+                ['product_id' => $variant->product_id, 'product_variant_id' => $variant->id, 'quantity' => 1],
+            ],
+        ]);
+        $badCurrencyResp->assertStatus(422);
+        $this->assertStringContainsString('merchant profile', strtolower((string) $badCurrencyResp->json('message')));
+
+        // 2. Valid USD checkout persists NO merchant_id or api_key in DB or GET /orders API responses
+        $okResp = $this->withHeaders(['Origin' => 'http://localhost:3002'])
+            ->postJson('/api/v1/checkout', [
+                'customer_name' => 'Nary Chea',
+                'customer_email' => 'nary@example.com',
+                'shipping_address' => [
+                    'recipient_name' => 'Nary Chea',
+                    'recipient_phone' => '+85512998877',
+                    'address_line_1' => 'Street 2004',
+                    'city_province' => 'Phnom Penh',
+                ],
+                'payment_method' => 'aba_payway',
+                'items' => [
+                    ['product_id' => $variant->product_id, 'product_variant_id' => $variant->id, 'quantity' => 1],
+                ],
+            ]);
+        $okResp->assertStatus(201)
+            ->assertHeader('Access-Control-Allow-Origin', 'http://localhost:3002');
+        Http::assertNothingSent();
+
+        $orderNumber = $okResp->json('data.order_number');
+        $orderReadResp = $this->getJson("/api/v1/orders/{$orderNumber}?email=nary@example.com");
+        $orderReadResp->assertStatus(200);
+        $this->assertStringNotContainsString('ec000002', $orderReadResp->getContent());
+        $this->assertStringNotContainsString('test_payway_sandbox_api_key', $orderReadResp->getContent());
+
+        // 3. Disallowed Origin does not receive permissive Access-Control-Allow-Origin
+        $untrustedOriginResp = $this->withHeaders(['Origin' => 'https://untrusted.example.com'])
+            ->getJson('/api/v1/health');
+        $untrustedOriginResp->assertStatus(200);
+        $this->assertNull($untrustedOriginResp->headers->get('Access-Control-Allow-Origin'));
     }
 }

@@ -23,7 +23,7 @@ class AdminBrandController extends Controller
         }
 
         if ($request->filled('search')) {
-            $query->where('name', 'like', '%' . $request->string('search')->toString() . '%');
+            $query->where('name', 'like', '%'.$request->string('search')->toString().'%');
         }
 
         $brands = $query->orderBy('name')->paginate($request->integer('per_page', 20));
@@ -51,13 +51,13 @@ class AdminBrandController extends Controller
 
         $slug = $validated['slug'] ?? Str::slug($validated['name']);
         if (Brand::withTrashed()->where('slug', $slug)->exists()) {
-            $slug .= '-' . Str::lower(Str::random(4));
+            $slug .= '-'.Str::lower(Str::random(4));
         }
 
         $logoPath = $validated['logo'] ?? null;
         if ($request->hasFile('logo_file')) {
             $file = $request->file('logo_file');
-            $filename = Str::uuid() . '.' . $file->getClientOriginalExtension();
+            $filename = Str::uuid().'.'.$file->getClientOriginalExtension();
             $logoPath = $file->storeAs('brands', $filename, 'public');
         }
 
@@ -93,7 +93,7 @@ class AdminBrandController extends Controller
 
         if ($request->hasFile('logo_file')) {
             $file = $request->file('logo_file');
-            $filename = Str::uuid() . '.' . $file->getClientOriginalExtension();
+            $filename = Str::uuid().'.'.$file->getClientOriginalExtension();
             $validated['logo'] = $file->storeAs('brands', $filename, 'public');
         }
 

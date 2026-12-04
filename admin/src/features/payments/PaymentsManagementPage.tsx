@@ -59,7 +59,7 @@ export function PaymentsManagementPage() {
         payment_method: methodFilter || undefined,
         page,
       }),
-    refetchInterval: 8_000,
+    refetchInterval: 4_000,
   });
 
   const syncPayWayMutation = useMutation({
@@ -181,12 +181,9 @@ export function PaymentsManagementPage() {
         p.payment_method === 'aba_payway' ? (
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center rounded bg-[#004466] px-1.5 py-0.5 text-[9px] font-extrabold tracking-[0.06em] text-white">
+              <span className="inline-flex items-center rounded bg-[#004466] px-2 py-0.5 text-[9px] font-extrabold tracking-[0.06em] text-white">
                 ABA<span className="text-[#E1232E]">&apos;</span>
                 <span className="ml-0.5 text-[#00B2E3]">PAYWAY</span>
-              </span>
-              <span className="inline-flex items-center rounded bg-[#E1232E] px-1.5 py-0.5 text-[9px] font-extrabold tracking-[0.08em] text-white">
-                KHQR
               </span>
             </div>
             <p className="mt-1 text-[11px] text-[#606760]">Hosted Checkout v1</p>
@@ -309,7 +306,7 @@ export function PaymentsManagementPage() {
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#164A36] opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-[#164A36]" />
             </span>
-            <span>Live ABA PayWay Sync (8s)</span>
+            <span>Live ABA PayWay Sync (4s)</span>
           </span>
         }
       />

@@ -68,7 +68,7 @@ class OrderResource extends JsonResource
                     'status' => $p->status,
                     'provider_reference' => $p->provider_reference,
                     'has_proof_uploaded' => ! empty($p->proof_file_path),
-                    'payment_instructions' => $p->payment_instructions,
+                    'payment_instructions' => $p->getAttribute('transient_checkout_instructions') ?? $p->payment_instructions,
                     'paid_at' => $p->paid_at?->toIso8601String(),
                     'verified_at' => $p->verified_at?->toIso8601String(),
                     'transactions' => $p->relationLoaded('transactions')

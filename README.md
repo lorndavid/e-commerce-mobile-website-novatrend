@@ -172,28 +172,37 @@ All responses follow the standardized envelope:
 ## 5B. ABA PayWay Hosted Checkout & Local Frontend/Backend Setup
 
 1. **Backend Environment (`backend/.env.example` -> `backend/.env`)**:
-   - Configure placeholders with your ABA sandbox credentials (never put `PAYWAY_MERCHANT_ID` or `PAYWAY_API_KEY` in `frontend/.env`, Vite variables, or browser storage):
+   - Configure placeholders with your ABA sandbox credentials (never put `PAYWAY_MERCHANT_ID` or `PAYWAY_API_KEY` in `frontend/.env`, Vite variables, logs, or browser storage):
      ```dotenv
      PAYWAY_MERCHANT_ID=your_payway_sandbox_merchant_id
      PAYWAY_API_KEY=your_payway_sandbox_api_key
      PAYWAY_PURCHASE_URL=https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase
      PAYWAY_CHECK_TRANSACTION_URL=https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/check-transaction-2
+     PAYWAY_ENABLED_CURRENCIES=USD
      PAYWAY_ENABLE_PAYMENT_GATE=false
      FRONTEND_URL=http://localhost:3002
+     ADMIN_URL=http://localhost:3001
      CORS_ALLOWED_ORIGINS=http://localhost:3002,http://localhost:3001
+     SANCTUM_STATEFUL_DOMAINS=localhost,localhost:3001,localhost:3002,127.0.0.1,127.0.0.1:8080
      ```
 2. **Frontend Environment (`frontend/.env.example` -> `frontend/.env`)**:
-   - Point Vite cleanly to the Laravel API base URL:
+   - Point Vite to the Laravel API base URL (public origin only; zero secrets):
      ```dotenv
      VITE_API_BASE_URL=http://localhost:8080
      ```
-3. **Database Migrations & Startup**:
-   ```bash
-   docker compose up -d --build
-   docker compose exec app php artisan config:clear
-   docker compose exec app php artisan migrate --force
-   docker compose exec app php artisan db:seed --force
-   ```
+3. **Database Migrations & Startup (Docker or Local Dev)**:
+   - **Docker Compose (starts MySQL, Redis, Nginx `:8080`, PHP-FPM, Queue, Scheduler, Storefront `:3002`, Admin `:3001`)**:
+     ```bash
+     docker compose up -d --build
+     docker compose exec app php artisan config:clear
+     docker compose exec app php artisan migrate --force
+     docker compose exec app php artisan db:seed --force
+     ```
+   - **Standalone Local Startup (if running Vite outside Docker)**:
+     ```bash
+     npm --prefix frontend install && npm --prefix frontend run dev -- --port 3002
+     npm --prefix admin install && npm --prefix admin run dev -- --port 3001
+     ```
    - Backend API: `http://localhost:8080/api/v1`
    - Customer Storefront: `http://localhost:3002` (Checkout: `http://localhost:3002/checkout`)
    - Admin Dashboard: `http://localhost:3001`

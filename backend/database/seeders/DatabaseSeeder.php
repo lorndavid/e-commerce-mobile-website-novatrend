@@ -9,6 +9,7 @@ use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Delivery\Models\DeliveryProvider;
+use App\Modules\Inventory\Models\PurchaseReceipt;
 use App\Modules\Inventory\Services\InventoryService;
 use App\Modules\Promotions\Models\Coupon;
 use App\Modules\Settings\Models\Setting;
@@ -325,7 +326,7 @@ class DatabaseSeeder extends Seeder
         /** @var InventoryService $inventoryService */
         $inventoryService = app(InventoryService::class);
 
-        if (! \App\Modules\Inventory\Models\PurchaseReceipt::where('receipt_number', 'PR-SEED-2026-001')->exists()) {
+        if (! PurchaseReceipt::where('receipt_number', 'PR-SEED-2026-001')->exists()) {
             $draft = $inventoryService->createDraftPurchaseReceipt([
                 'supplier_id' => $supplierKorea->id,
                 'receipt_number' => 'PR-SEED-2026-001',

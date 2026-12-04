@@ -101,9 +101,10 @@ class AbaPayWayGateway implements PaymentGatewayInterface
         string $paymentOption
     ): array {
         $currency = strtoupper((string) $order->currency);
-        if ($currency !== 'USD') {
+        $enabledCurrencies = config('services.payway.enabled_currencies', ['USD']);
+        if (! is_array($enabledCurrencies) || ! in_array($currency, $enabledCurrencies, true)) {
             throw new DomainException(
-                "Currency '{$currency}' is not enabled for this ABA PayWay checkout configuration. Check USD/KHR merchant profile settings with ABA PayWay support."
+                "Currency '{$currency}' is not enabled for this ABA PayWay checkout configuration. Check USD/KHR merchant-profile settings with ABA PayWay support."
             );
         }
 

@@ -50,10 +50,16 @@ class PaymentService
         $instructions = $gateway->createPayment($order, $payment);
         $tranId = $instructions['tran_id'] ?? null;
 
+        $persistedInstructions = $instructions;
+        unset($persistedInstructions['form_fields']);
+
         $payment->update([
             'provider_reference' => is_string($tranId) && $tranId !== '' ? $tranId : $payment->provider_reference,
-            'payment_instructions' => $instructions,
+            'payment_instructions' => $persistedInstructions,
         ]);
+
+        // Attach signed browser form_fields transiently in-memory for the immediate checkout response only
+        $payment->setAttribute('transient_checkout_instructions', $instructions);
 
         PaymentTransaction::create([
             'payment_id' => $payment->id,
@@ -64,7 +70,7 @@ class PaymentService
             'amount' => $order->grand_total,
             'currency' => $order->currency,
             'status' => 'initiated',
-            'payload_metadata' => $this->sanitizePayload(['instructions' => $instructions, 'tran_id' => $tranId]),
+            'payload_metadata' => $this->sanitizePayload(['instructions' => $persistedInstructions, 'tran_id' => $tranId]),
         ]);
 
         return $payment;
@@ -91,7 +97,9 @@ class PaymentService
                 ->first();
 
             if (! $payment) {
-                return $this->initializeOrderPayment($lockedOrder)->payment_instructions;
+                $created = $this->initializeOrderPayment($lockedOrder);
+
+                return $created->getAttribute('transient_checkout_instructions') ?? $created->payment_instructions;
             }
 
             if ($payment->status === 'paid' || $lockedOrder->payment_status === 'paid') {
@@ -105,9 +113,12 @@ class PaymentService
             }
 
             $instructions = $gateway->createPayment($lockedOrder, $payment);
+            $persistedInstructions = $instructions;
+            unset($persistedInstructions['form_fields']);
+
             $payment->update([
                 'provider_reference' => $instructions['tran_id'],
-                'payment_instructions' => $instructions,
+                'payment_instructions' => $persistedInstructions,
             ]);
 
             $attemptKey = 'prepare:'.$lockedOrder->order_number.':'.$instructions['tran_id'];
@@ -142,7 +153,16 @@ class PaymentService
         $targetTranId = trim((string) ($requestedTranId ?: $payment->provider_reference ?: $order->order_number));
 
         if ($requestedTranId && $payment->provider_reference && $requestedTranId !== $payment->provider_reference) {
-            throw new DomainException('Transaction reference does not match this order.');
+            $knownForOrder = PaymentTransaction::where('order_id', $order->id)
+                ->where(function ($q) use ($requestedTranId) {
+                    $q->where('provider_transaction_id', $requestedTranId)
+                        ->orWhere('idempotency_key', 'like', "%:{$requestedTranId}%");
+                })
+                ->exists();
+
+            if (! $knownForOrder) {
+                throw new DomainException('Transaction reference does not match this order.');
+            }
         }
 
         if ($payment->status === 'paid' && $order->payment_status === 'paid') {
