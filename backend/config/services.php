@@ -46,6 +46,29 @@ return [
             'PAYWAY_CHECK_TRANSACTION_URL',
             'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/check-transaction-2'
         ),
+        'transaction_detail_url' => env(
+            'PAYWAY_TRANSACTION_DETAIL_URL',
+            'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/transaction-detail'
+        ),
+        'close_transaction_url' => env(
+            'PAYWAY_CLOSE_TRANSACTION_URL',
+            'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/close-transaction'
+        ),
+        'refund_url' => env(
+            'PAYWAY_REFUND_URL',
+            'https://checkout-sandbox.payway.com.kh/api/merchant-portal/merchant-access/online-transaction/refund'
+        ),
+        'transaction_list_url' => env(
+            'PAYWAY_TRANSACTION_LIST_URL',
+            'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/transaction-list-2'
+        ),
+        'exchange_rate_url' => env(
+            'PAYWAY_EXCHANGE_RATE_URL',
+            'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/exchange-rate'
+        ),
+        'rsa_public_key' => env('PAYWAY_RSA_PUBLIC_KEY', ''),
+        'rsa_public_key_path' => env('PAYWAY_RSA_PUBLIC_KEY_PATH', ''),
+        'referer' => env('PAYWAY_REFERER', ''),
         'enabled_currencies' => array_values(array_filter(array_map(
             fn (string $c) => strtoupper(trim($c)),
             explode(',', (string) env('PAYWAY_ENABLED_CURRENCIES', 'USD'))

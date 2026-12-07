@@ -329,15 +329,15 @@ class AbaPayWayCheckoutTest extends TestCase
         Http::fake([
             'checkout-sandbox.payway.com.kh/*' => Http::sequence()
                 ->push([
-                    'status' => ['code' => '6', 'message' => 'Invalid currency or merchant configuration'],
+                    'status' => ['code' => '8', 'message' => 'Invalid merchant profile'],
                 ], 200)
                 ->push([
-                    'status' => ['code' => 6, 'message' => 'tran_id not found', 'tran_id' => $tranId],
+                    'status' => ['code' => 6, 'message' => 'Transaction not found', 'tran_id' => $tranId],
                 ], 200)
                 ->push([
                     'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
                     'data' => [
-                        'payment_status_code' => 1,
+                        'payment_status_code' => 3,
                         'payment_status' => 'DECLINED',
                         'total_amount' => 10.50,
                         'payment_currency' => 'USD',
@@ -590,5 +590,399 @@ class AbaPayWayCheckoutTest extends TestCase
             ->getJson('/api/v1/health');
         $untrustedOriginResp->assertStatus(200);
         $this->assertNull($untrustedOriginResp->headers->get('Access-Control-Allow-Origin'));
+    }
+
+    public function test_mobile_khqr_deeplink_endpoint_signs_abapay_khqr_deeplink_enforces_ownership_and_hides_secrets(): void
+    {
+        $variant = ProductVariant::where('sku', 'NT-COSRX-SNAIL96-100ML')->firstOrFail();
+
+        $checkoutResp = $this->postJson('/api/v1/checkout', [
+            'customer_name' => 'Kosal Meas',
+            'customer_email' => 'kosal@example.com',
+            'customer_phone' => '+85512777666',
+            'shipping_address' => [
+                'recipient_name' => 'Kosal Meas',
+                'recipient_phone' => '+85512777666',
+                'address_line_1' => 'Street 63, BKK1',
+                'city_province' => 'Phnom Penh',
+            ],
+            'payment_method' => 'aba_payway',
+            'items' => [
+                ['product_id' => $variant->product_id, 'product_variant_id' => $variant->id, 'quantity' => 1],
+            ],
+        ]);
+        $checkoutResp->assertStatus(201);
+        $orderNumber = $checkoutResp->json('data.order_number');
+        $tranId = $checkoutResp->json('data.payments.0.payment_instructions.tran_id');
+
+        // Unauthorized guest without matching email/phone is rejected
+        $this->postJson('/api/v1/payments/aba-payway/mobile-khqr', [
+            'order_number' => $orderNumber,
+            'email' => 'wrong@example.com',
+        ])->assertStatus(403);
+
+        Http::fake([
+            'checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase' => Http::response([
+                'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
+                'qrString' => '00020101021229450016abaakhppxxx@abaa520459995303840540517.505802KH5914NovaTrend Skin6304ABCD',
+                'qrImage' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+                'abapay_deeplink' => 'abamobilebank://ababank.com?type=payway&qrcode=sample',
+                'app_store' => 'https://apps.apple.com/app/aba-mobile-bank/id968860649',
+                'play_store' => 'https://play.google.com/store/apps/details?id=com.paygo24.ibank',
+            ], 200),
+        ]);
+
+        $mobileResp = $this->postJson('/api/v1/payments/aba-payway/mobile-khqr', [
+            'order_number' => $orderNumber,
+            'phone' => '+85512777666',
+            'lifetime' => 15,
+            'return_deeplink_scheme' => 'novatrend://payway-callback',
+        ]);
+
+        $mobileResp->assertStatus(200)
+            ->assertJsonPath('data.checkout_mode', 'mobile_khqr_deeplink')
+            ->assertJsonPath('data.payment_option', 'abapay_khqr_deeplink')
+            ->assertJsonPath('data.tran_id', $tranId)
+            ->assertJsonPath('data.lifetime_minutes', 15)
+            ->assertJsonPath('data.abapay_deeplink', 'abamobilebank://ababank.com?type=payway&qrcode=sample');
+
+        $this->assertStringNotContainsString('test_payway_sandbox_api_key', $mobileResp->getContent());
+        $this->assertStringNotContainsString('ec000002', $mobileResp->getContent());
+
+        Http::assertSent(function ($request) {
+            $body = $request->body();
+            $expectedReturnDeeplink = base64_encode(json_encode([
+                'android_scheme' => 'novatrend://payway-callback',
+                'ios_scheme' => 'novatrend://payway-callback',
+            ], JSON_UNESCAPED_SLASHES));
+
+            return str_contains($body, 'abapay_khqr_deeplink')
+                && str_contains($body, $expectedReturnDeeplink)
+                && str_contains($body, 'name="lifetime"');
+        });
+    }
+
+    public function test_payway_transaction_detail_and_close_transaction_endpoints_follow_official_signing_and_ownership(): void
+    {
+        $variant = ProductVariant::where('sku', 'NT-COSRX-SNAIL96-100ML')->firstOrFail();
+
+        $checkoutResp = $this->postJson('/api/v1/checkout', [
+            'customer_name' => 'Rithy Phan',
+            'customer_email' => 'rithy@example.com',
+            'customer_phone' => '+85512666555',
+            'shipping_address' => [
+                'recipient_name' => 'Rithy Phan',
+                'recipient_phone' => '+85512666555',
+                'address_line_1' => 'Street 51',
+                'city_province' => 'Phnom Penh',
+            ],
+            'payment_method' => 'aba_payway',
+            'items' => [
+                ['product_id' => $variant->product_id, 'product_variant_id' => $variant->id, 'quantity' => 1],
+            ],
+        ]);
+        $checkoutResp->assertStatus(201);
+        $orderNumber = $checkoutResp->json('data.order_number');
+        $tranId = $checkoutResp->json('data.payments.0.payment_instructions.tran_id');
+
+        // Unauthorized requests are blocked
+        $this->postJson('/api/v1/payments/aba-payway/transaction-detail', [
+            'order_number' => $orderNumber,
+        ])->assertStatus(403);
+        $this->postJson('/api/v1/payments/aba-payway/close', [
+            'order_number' => $orderNumber,
+        ])->assertStatus(403);
+
+        Http::fake([
+            'checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/transaction-detail' => Http::response([
+                'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
+                'data' => [
+                    'transaction_id' => $tranId,
+                    'payment_status_code' => 2,
+                    'payment_status' => 'PENDING',
+                    'total_amount' => 17.50,
+                    'original_amount' => 17.50,
+                    'original_currency' => 'USD',
+                    'payment_type' => 'KHQR',
+                    'bank_name' => 'ABA Bank',
+                    'transaction_date' => '2026-12-07 00:15:00',
+                    'transaction_operations' => [
+                        ['status' => 'PENDING', 'amount' => 17.50, 'created_at' => '2026-12-07 00:15:00'],
+                    ],
+                ],
+            ], 200),
+            'checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/close-transaction' => Http::response([
+                'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
+            ], 200),
+        ]);
+
+        $detailResp = $this->postJson('/api/v1/payments/aba-payway/transaction-detail', [
+            'order_number' => $orderNumber,
+            'email' => 'rithy@example.com',
+        ]);
+        $detailResp->assertStatus(200)
+            ->assertJsonPath('data.tran_id', $tranId)
+            ->assertJsonPath('data.payment_type', 'KHQR')
+            ->assertJsonPath('data.bank_name', 'ABA Bank')
+            ->assertJsonCount(1, 'data.transaction_operations');
+        $this->assertStringNotContainsString('test_payway_sandbox_api_key', $detailResp->getContent());
+
+        $closeResp = $this->postJson('/api/v1/payments/aba-payway/close', [
+            'order_number' => $orderNumber,
+            'phone' => '+85512666555',
+        ]);
+        $closeResp->assertStatus(200)
+            ->assertJsonPath('data.closed', true)
+            ->assertJsonPath('data.state', 'cancelled')
+            ->assertJsonPath('data.payment_status', 'failed');
+
+        Http::assertSent(function ($request) use ($tranId) {
+            if (! str_contains($request->url(), 'close-transaction')) {
+                return false;
+            }
+            $data = $request->data();
+            $expected = base64_encode(hash_hmac(
+                'sha512',
+                $data['req_time'].$data['merchant_id'].$data['tran_id'],
+                'test_payway_sandbox_api_key',
+                true
+            ));
+
+            return $data['tran_id'] === $tranId && $data['hash'] === $expected;
+        });
+    }
+
+    public function test_admin_payway_refund_uses_rsa_chunk_encryption_transaction_list_9_field_hmac_and_exchange_rate(): void
+    {
+        $keyPair = openssl_pkey_new([
+            'private_key_bits' => 1024,
+            'private_key_type' => OPENSSL_KEYTYPE_RSA,
+        ]);
+        $this->assertNotFalse($keyPair);
+        $privateKeyPem = '';
+        openssl_pkey_export($keyPair, $privateKeyPem);
+        $keyDetails = openssl_pkey_get_details($keyPair);
+        $publicKeyPem = (string) ($keyDetails['key'] ?? '');
+        config()->set('services.payway.rsa_public_key', $publicKeyPem);
+
+        $superAdmin = User::where('email', 'admin@novatrend.local')->firstOrFail();
+        $variant = ProductVariant::where('sku', 'NT-COSRX-SNAIL96-100ML')->firstOrFail();
+
+        $checkoutResp = $this->postJson('/api/v1/checkout', [
+            'customer_name' => 'Bopha Keo',
+            'customer_email' => 'bopha@example.com',
+            'shipping_address' => [
+                'recipient_name' => 'Bopha Keo',
+                'recipient_phone' => '+85512444333',
+                'address_line_1' => 'Street 271',
+                'city_province' => 'Phnom Penh',
+            ],
+            'payment_method' => 'aba_payway',
+            'items' => [
+                ['product_id' => $variant->product_id, 'product_variant_id' => $variant->id, 'quantity' => 2],
+            ],
+        ]);
+        $checkoutResp->assertStatus(201);
+        $paymentId = $checkoutResp->json('data.payments.0.id');
+        $tranId = $checkoutResp->json('data.payments.0.payment_instructions.tran_id');
+
+        Http::fake([
+            'checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/check-transaction-2' => Http::response([
+                'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
+                'data' => [
+                    'payment_status_code' => 0,
+                    'payment_status' => 'APPROVED',
+                    'apv' => '753786',
+                    'total_amount' => 33.00,
+                    'payment_amount' => 33.00,
+                    'payment_currency' => 'USD',
+                ],
+            ], 200),
+            'checkout-sandbox.payway.com.kh/api/merchant-portal/merchant-access/online-transaction/refund' => Http::sequence()
+                ->push([
+                    'grand_total' => 33.00,
+                    'total_refunded' => 10.00,
+                    'currency' => 'USD',
+                    'transaction_status' => 'REFUNDED',
+                    'status' => ['code' => '00', 'message' => 'Success!'],
+                ], 200)
+                ->push([
+                    'grand_total' => 33.00,
+                    'total_refunded' => 33.00,
+                    'currency' => 'USD',
+                    'transaction_status' => 'REFUNDED',
+                    'status' => ['code' => '00', 'message' => 'Success!'],
+                ], 200),
+            'checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/transaction-list-2' => Http::response([
+                'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => 'LISTREQ01'],
+                'page' => '1',
+                'pagination' => '10',
+                'data' => [
+                    [
+                        'transaction_id' => $tranId,
+                        'transaction_date' => '2026-12-07 00:20:00',
+                        'original_currency' => 'USD',
+                        'original_amount' => 33.00,
+                        'total_amount' => 33.00,
+                        'payment_amount' => 33.00,
+                        'payment_currency' => 'USD',
+                        'payment_status' => 'APPROVED',
+                        'payment_status_code' => 0,
+                        'payment_type' => 'KHQR',
+                        'bank_name' => 'ABA Bank',
+                        'apv' => '753786',
+                    ],
+                ],
+            ], 200),
+            'checkout-sandbox.payway.com.kh/api/payment-gateway/v1/exchange-rate' => Http::response([
+                'status' => ['code' => '00', 'message' => 'Success!'],
+                'exchange_rates' => [
+                    'usd' => ['buy' => 4045, 'sell' => 4085],
+                ],
+            ], 200),
+        ]);
+
+        // Approve payment first
+        $this->actingAs($superAdmin, 'sanctum')
+            ->postJson("/api/v1/admin/payments/{$paymentId}/sync-payway")
+            ->assertStatus(200)
+            ->assertJsonPath('data.payment.status', 'paid');
+
+        // Closing an already-paid payment is rejected
+        $this->actingAs($superAdmin, 'sanctum')
+            ->postJson("/api/v1/admin/payments/{$paymentId}/close-payway")
+            ->assertStatus(422);
+
+        // Partial refund ($10 of $33) -> partially_refunded + verifiable RSA merchant_auth
+        $partialRefund = $this->actingAs($superAdmin, 'sanctum')
+            ->postJson("/api/v1/admin/payments/{$paymentId}/refund-payway", [
+                'refund_amount' => 10.00,
+                'reason' => 'Damaged pump cap',
+            ]);
+        $partialRefund->assertStatus(200)
+            ->assertJsonPath('data.payment_status', 'partially_refunded')
+            ->assertJsonPath('data.total_refunded', '10.00');
+
+        // Exceeding remaining $23 balance rejected before hitting ABA
+        $this->actingAs($superAdmin, 'sanctum')
+            ->postJson("/api/v1/admin/payments/{$paymentId}/refund-payway", [
+                'refund_amount' => 25.00,
+            ])
+            ->assertStatus(422);
+
+        // Full remaining refund ($23) -> refunded
+        $fullRefund = $this->actingAs($superAdmin, 'sanctum')
+            ->postJson("/api/v1/admin/payments/{$paymentId}/refund-payway", [
+                'refund_amount' => 23.00,
+            ]);
+        $fullRefund->assertStatus(200)
+            ->assertJsonPath('data.payment_status', 'refunded')
+            ->assertJsonPath('data.total_refunded', '33.00');
+
+        Http::assertSent(function ($request) use ($privateKeyPem, $tranId) {
+            if (! str_contains($request->url(), 'online-transaction/refund')) {
+                return false;
+            }
+            $data = $request->data();
+            $expectedHash = base64_encode(hash_hmac(
+                'sha512',
+                $data['request_time'].$data['merchant_id'].$data['merchant_auth'],
+                'test_payway_sandbox_api_key',
+                true
+            ));
+            $rawCipher = base64_decode($data['merchant_auth'], true);
+            $decrypted = '';
+            openssl_private_decrypt((string) $rawCipher, $decrypted, $privateKeyPem);
+            $decoded = json_decode($decrypted, true);
+
+            return $data['hash'] === $expectedHash
+                && is_array($decoded)
+                && $decoded['mc_id'] === 'ec000002'
+                && $decoded['tran_id'] === $tranId;
+        });
+
+        // Transaction list rejects > 3 day range
+        $this->actingAs($superAdmin, 'sanctum')
+            ->getJson('/api/v1/admin/payments/payway-transactions?from_date=2026-12-01%2000:00:00&to_date=2026-12-07%2023:59:59')
+            ->assertStatus(422);
+
+        // Transaction list within 3 days signs exact 9-field HMAC sequence
+        $listResp = $this->actingAs($superAdmin, 'sanctum')
+            ->getJson('/api/v1/admin/payments/payway-transactions?from_date=2026-12-06%2000:00:00&to_date=2026-12-07%2023:59:59&status=APPROVED&page=1&pagination=10');
+        $listResp->assertStatus(200)
+            ->assertJsonPath('data.items.0.transaction_id', $tranId)
+            ->assertJsonPath('data.items.0.payment_type', 'KHQR');
+
+        Http::assertSent(function ($request) {
+            if (! str_contains($request->url(), 'transaction-list-2')) {
+                return false;
+            }
+            $d = $request->data();
+            $b4 = $d['req_time'].$d['merchant_id'].$d['from_date'].$d['to_date'].$d['from_amount'].$d['to_amount'].$d['status'].$d['page'].$d['pagination'];
+            $expected = base64_encode(hash_hmac('sha512', $b4, 'test_payway_sandbox_api_key', true));
+
+            return $d['hash'] === $expected;
+        });
+
+        // Exchange rate endpoint signs req_time + merchant_id
+        $fxResp = $this->getJson('/api/v1/payments/aba-payway/exchange-rate');
+        $fxResp->assertStatus(200)
+            ->assertJsonPath('data.source', 'aba_payway')
+            ->assertJsonPath('data.usd_to_khr_rate', '4085.0000')
+            ->assertJsonPath('data.buy_rate', '4045.0000')
+            ->assertJsonPath('data.sell_rate', '4085.0000');
+    }
+
+    public function test_payway_auto_verify_accepts_usd_khqr_paid_from_khr_aba_mobile_account(): void
+    {
+        $variant = ProductVariant::where('sku', 'NT-COSRX-SNAIL96-100ML')->firstOrFail();
+
+        $checkoutResp = $this->postJson('/api/v1/checkout', [
+            'customer_name' => 'Sreyneang Pov',
+            'customer_phone' => '+85512909090',
+            'shipping_address' => [
+                'recipient_name' => 'Sreyneang Pov',
+                'recipient_phone' => '+85512909090',
+                'address_line_1' => 'Street 2004',
+                'city_province' => 'Phnom Penh',
+            ],
+            'payment_method' => 'aba_payway',
+            'items' => [
+                ['product_id' => $variant->product_id, 'product_variant_id' => $variant->id, 'quantity' => 1],
+            ],
+        ]);
+        $checkoutResp->assertStatus(201);
+        $orderNumber = $checkoutResp->json('data.order_number');
+        $tranId = $checkoutResp->json('data.payments.0.payment_instructions.tran_id');
+
+        // Payer scans a $17.50 USD KHQR and pays using their KHR account in ABA Mobile UAT
+        Http::fake([
+            'checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/check-transaction-2' => Http::response([
+                'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
+                'data' => [
+                    'payment_status_code' => 0,
+                    'payment_status' => 'APPROVED',
+                    'total_amount' => 17.50,
+                    'original_amount' => 17.50,
+                    'payment_amount' => 70210,
+                    'payment_currency' => 'KHR',
+                    'apv' => 'UAT991122',
+                    'transaction_date' => '2026-12-07 01:48:00',
+                ],
+            ], 200),
+        ]);
+
+        $resp = $this->postJson('/api/v1/payments/aba-payway/verify', [
+            'order_number' => $orderNumber,
+            'tran_id' => $tranId,
+            'phone' => '+85512909090',
+        ]);
+
+        $resp->assertStatus(200)
+            ->assertJsonPath('data.state', 'approved')
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.apv', 'UAT991122')
+            ->assertJsonPath('data.amount', '17.50')
+            ->assertJsonPath('data.currency', 'USD');
     }
 }

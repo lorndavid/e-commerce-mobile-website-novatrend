@@ -73,7 +73,11 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
     // Checkout & Guest/Customer Order Lookup & Tracking
     Route::post('/checkout', [OrderController::class, 'checkout'])->middleware('throttle:checkout');
     Route::post('/payments/aba-payway/prepare', [PayWayController::class, 'prepare'])->middleware('throttle:checkout');
+    Route::post('/payments/aba-payway/mobile-khqr', [PayWayController::class, 'createMobileKhqr'])->middleware('throttle:checkout');
     Route::post('/payments/aba-payway/verify', [PayWayController::class, 'verify'])->middleware('throttle:payment-verify');
+    Route::post('/payments/aba-payway/transaction-detail', [PayWayController::class, 'transactionDetail'])->middleware('throttle:payway-detail');
+    Route::post('/payments/aba-payway/close', [PayWayController::class, 'close'])->middleware('throttle:payway-close');
+    Route::get('/payments/aba-payway/exchange-rate', [PayWayController::class, 'exchangeRate'])->middleware('throttle:payway-fx');
     Route::get('/orders/{orderNumber}', [OrderController::class, 'show']);
     Route::get('/orders/{orderNumber}/tracking', [OrderController::class, 'tracking']);
     Route::post('/orders/{orderNumber}/payment-proof', [AdminPaymentController::class, 'uploadProof']);
@@ -170,13 +174,21 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
         Route::post('/purchase-receipts/{purchaseReceipt}/confirm', [AdminInventoryController::class, 'confirmPurchaseReceipt'])
             ->middleware('permission:purchase_receipts.confirm');
 
-        // Payments Verification
+        // Payments Verification & Official ABA PayWay Gateway Operations
         Route::get('/payments', [AdminPaymentController::class, 'index'])
             ->middleware('permission:payments.view,payments.verify');
+        Route::get('/payments/payway-transactions', [AdminPaymentController::class, 'payWayTransactions'])
+            ->middleware(['permission:payments.view,payments.verify', 'throttle:payway-list']);
         Route::post('/payments/{payment}/verify', [AdminPaymentController::class, 'verify'])
             ->middleware('permission:payments.verify');
         Route::post('/payments/{payment}/sync-payway', [AdminPaymentController::class, 'syncPayWay'])
             ->middleware('permission:payments.view,payments.verify');
+        Route::get('/payments/{payment}/payway-detail', [AdminPaymentController::class, 'payWayDetail'])
+            ->middleware(['permission:payments.view,payments.verify', 'throttle:payway-detail']);
+        Route::post('/payments/{payment}/close-payway', [AdminPaymentController::class, 'closePayWay'])
+            ->middleware(['permission:payments.verify', 'throttle:payway-close']);
+        Route::post('/payments/{payment}/refund-payway', [AdminPaymentController::class, 'refundPayWay'])
+            ->middleware('permission:payments.verify');
 
         // Delivery Shipments
         Route::get('/shipments', [AdminShipmentController::class, 'index'])

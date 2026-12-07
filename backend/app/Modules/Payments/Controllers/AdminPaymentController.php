@@ -68,6 +68,71 @@ class AdminPaymentController extends Controller
         ], $verification['message']);
     }
 
+    public function payWayDetail(Payment $payment, PaymentService $paymentService): JsonResponse
+    {
+        if ($payment->payment_method !== 'aba_payway') {
+            throw new DomainException('ABA PayWay transaction detail is only supported for ABA PayWay payments.');
+        }
+
+        $order = Order::where('id', $payment->order_id)->firstOrFail();
+        $detail = $paymentService->getPayWayTransactionDetail($order, $payment->provider_reference);
+
+        return ApiResponse::success($detail, 'ABA PayWay transaction details retrieved');
+    }
+
+    public function closePayWay(Request $request, Payment $payment, PaymentService $paymentService): JsonResponse
+    {
+        if ($payment->payment_method !== 'aba_payway') {
+            throw new DomainException('Close transaction is only supported for ABA PayWay payments.');
+        }
+
+        $order = Order::where('id', $payment->order_id)->firstOrFail();
+        $result = $paymentService->closePayWayTransaction(
+            $order,
+            $payment->provider_reference,
+            $request->user()
+        );
+
+        return ApiResponse::success([
+            'result' => $result,
+            'payment' => $payment->fresh(['order', 'transactions', 'verifier']),
+        ], $result['message']);
+    }
+
+    public function refundPayWay(Request $request, Payment $payment, PaymentService $paymentService): JsonResponse
+    {
+        $validated = $request->validate([
+            'refund_amount' => ['required', 'numeric', 'gt:0'],
+            'reason' => ['nullable', 'string', 'max:300'],
+        ]);
+
+        $result = $paymentService->refundPayWayPayment(
+            $payment,
+            (string) $validated['refund_amount'],
+            $request->user(),
+            $validated['reason'] ?? null
+        );
+
+        return ApiResponse::success($result, $result['message']);
+    }
+
+    public function payWayTransactions(Request $request, PaymentService $paymentService): JsonResponse
+    {
+        $validated = $request->validate([
+            'from_date' => ['nullable', 'string', 'max:30'],
+            'to_date' => ['nullable', 'string', 'max:30'],
+            'from_amount' => ['nullable', 'numeric', 'gte:0'],
+            'to_amount' => ['nullable', 'numeric', 'gte:0'],
+            'status' => ['nullable', 'string', 'max:120'],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'pagination' => ['nullable', 'integer', 'min:1', 'max:1000'],
+        ]);
+
+        $list = $paymentService->listPayWayTransactions($validated);
+
+        return ApiResponse::success($list, 'ABA PayWay transaction list retrieved');
+    }
+
     public function uploadProof(Request $request, string $orderNumber, PaymentService $paymentService): JsonResponse
     {
         $validated = $request->validate([

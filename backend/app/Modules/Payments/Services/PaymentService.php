@@ -17,6 +17,7 @@ use App\Modules\Settings\Services\AuditLogger;
 use App\Support\Money\MoneyCalculator;
 use DomainException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -141,6 +142,110 @@ class PaymentService
     }
 
     /**
+     * Generates a native mobile ABA PayWay KHQR & ABA Mobile deeplink payload
+     * (payment_option=abapay_khqr_deeplink) with Base64 return_deeplink and lifetime.
+     */
+    public function createMobilePayWayKhqr(
+        Order $order,
+        int $lifetimeMinutes = 15,
+        ?string $appScheme = null
+    ): array {
+        if ($order->payment_method !== 'aba_payway') {
+            throw new DomainException('This order is not configured for ABA PayWay checkout.');
+        }
+
+        if ($order->order_status === 'cancelled') {
+            throw new DomainException('Cannot initiate payment for a cancelled order.');
+        }
+
+        if ($order->payment_status === 'paid') {
+            throw new DomainException('This order has already been paid.');
+        }
+
+        $gateway = new AbaPayWayGateway;
+        $targetTranId = null;
+
+        DB::transaction(function () use ($order, $gateway, &$targetTranId) {
+            $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
+            $payment = Payment::where('order_id', $lockedOrder->id)->latest('id')->lockForUpdate()->first();
+
+            if (! $payment) {
+                $payment = $this->initializeOrderPayment($lockedOrder);
+            }
+
+            if ($payment->status === 'paid' || $lockedOrder->payment_status === 'paid') {
+                throw new DomainException('This order has already been paid.');
+            }
+
+            // Always assign a fresh unique tran_id if a prior mobile QR attempt was already dispatched
+            $priorMode = is_array($payment->payment_instructions)
+                ? ($payment->payment_instructions['checkout_mode'] ?? null)
+                : null;
+            if (! $payment->provider_reference || $payment->status === 'failed' || $priorMode === 'mobile_khqr_deeplink') {
+                $targetTranId = $gateway->generateUniqueTranId();
+            } else {
+                $targetTranId = $payment->provider_reference;
+            }
+        });
+
+        $order->loadMissing('items');
+        $scheme = ($appScheme !== null && trim($appScheme) !== '')
+            ? trim($appScheme)
+            : 'novatrend://payway-callback';
+
+        $session = $gateway->createMobileKhqrDeeplink(
+            $order,
+            (string) $targetTranId,
+            $lifetimeMinutes,
+            $scheme
+        );
+
+        DB::transaction(function () use ($order, $gateway, $session) {
+            $payment = Payment::where('order_id', $order->id)->latest('id')->lockForUpdate()->firstOrFail();
+            if ($payment->status === 'paid') {
+                return;
+            }
+
+            $persistedMeta = [
+                'provider' => $session['provider'],
+                'checkout_mode' => $session['checkout_mode'],
+                'payment_option' => $session['payment_option'],
+                'tran_id' => $session['tran_id'],
+                'merchant_name' => $session['merchant_name'],
+                'lifetime_minutes' => $session['lifetime_minutes'],
+                'expires_at' => $session['expires_at'],
+            ];
+
+            $payment->update([
+                'provider_reference' => $session['tran_id'],
+                'status' => 'pending',
+                'payment_instructions' => $persistedMeta,
+            ]);
+
+            if ($order->payment_status === 'unpaid') {
+                $order->update(['payment_status' => 'pending']);
+            }
+
+            $attemptKey = 'mobile-khqr:'.$order->order_number.':'.$session['tran_id'];
+            if (! PaymentTransaction::where('idempotency_key', $attemptKey)->exists()) {
+                PaymentTransaction::create([
+                    'payment_id' => $payment->id,
+                    'order_id' => $order->id,
+                    'provider' => $gateway->providerName(),
+                    'transaction_type' => 'charge',
+                    'idempotency_key' => $attemptKey,
+                    'amount' => $order->grand_total,
+                    'currency' => $order->currency,
+                    'status' => 'pending',
+                    'payload_metadata' => $this->sanitizePayload($persistedMeta),
+                ]);
+            }
+        });
+
+        return $session;
+    }
+
+    /**
      * Calls ABA PayWay Check Transaction API server-side and updates payment/order state idempotently.
      */
     public function verifyPayWayOrderStatus(Order $order, ?string $requestedTranId = null, ?User $actor = null): array
@@ -166,20 +271,33 @@ class PaymentService
         }
 
         if ($payment->status === 'paid' && $order->payment_status === 'paid') {
+            $savedApv = is_array($payment->payment_instructions)
+                ? ($payment->payment_instructions['apv'] ?? null)
+                : null;
+            $savedRefunded = is_array($payment->payment_instructions)
+                ? ($payment->payment_instructions['total_refunded'] ?? '0.00')
+                : '0.00';
+
             return [
                 'order_number' => $order->order_number,
                 'tran_id' => $targetTranId,
                 'state' => 'approved',
                 'payment_status' => 'paid',
-                'apv' => null,
+                'apv' => $savedApv,
                 'amount' => MoneyCalculator::normalize($order->grand_total),
+                'refund_amount' => MoneyCalculator::normalize((string) $savedRefunded),
                 'currency' => strtoupper((string) $order->currency),
                 'message' => 'Payment already verified and marked as paid.',
             ];
         }
 
+        $isOlderThanSevenDays = $payment->created_at !== null && $payment->created_at->lt(now()->subDays(7));
         $gateway = new AbaPayWayGateway;
         $verification = $gateway->checkTransaction($targetTranId);
+
+        if (($verification['not_found'] ?? false) === true && $isOlderThanSevenDays) {
+            $verification['message'] = 'This transaction is older than 7 days. ABA check-transaction-2 only covers transactions created within 7 days — use Transaction Detail (transaction-detail) instead.';
+        }
 
         return DB::transaction(function () use ($order, $targetTranId, $verification, $actor) {
             $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
@@ -212,9 +330,31 @@ class PaymentService
                     throw new DomainException("Cannot accept payment for cancelled order {$lockedOrder->order_number}.");
                 }
 
-                if ($verification['currency'] && strtoupper($verification['currency']) !== strtoupper($lockedOrder->currency)) {
+                $expectedCurrency = strtoupper((string) $lockedOrder->currency);
+                $originalCurrency = ! empty($verification['original_currency'])
+                    ? strtoupper((string) $verification['original_currency'])
+                    : null;
+                $payerCurrency = ! empty($verification['currency'])
+                    ? strtoupper((string) $verification['currency'])
+                    : null;
+
+                // ABA PayWay always reports `total_amount` in the original invoice currency, while
+                // `payment_currency` / `payment_amount` reflect the customer's debited account
+                // (e.g., paying a USD KHQR from a KHR ABA Mobile account). Reject invalid invoice
+                // currency mismatches while allowing official USD <-> KHR payer auto-conversion.
+                if ($originalCurrency !== null && $originalCurrency !== $expectedCurrency) {
                     throw new DomainException(
-                        "Currency mismatch for order {$lockedOrder->order_number}: expected {$lockedOrder->currency}, received {$verification['currency']}."
+                        "Currency mismatch for order {$lockedOrder->order_number}: expected {$expectedCurrency}, received {$originalCurrency}."
+                    );
+                }
+
+                $isSupportedCrossCurrency = in_array($expectedCurrency, ['USD', 'KHR'], true)
+                    && $payerCurrency !== null
+                    && in_array($payerCurrency, ['USD', 'KHR'], true);
+
+                if ($payerCurrency !== null && $payerCurrency !== $expectedCurrency && ! $isSupportedCrossCurrency) {
+                    throw new DomainException(
+                        "Currency mismatch for order {$lockedOrder->order_number}: expected {$expectedCurrency}, received {$payerCurrency}."
                     );
                 }
 
@@ -261,6 +401,9 @@ class PaymentService
                         'provider' => 'ABA PayWay',
                         'tran_id' => $targetTranId,
                         'apv' => $verification['apv'],
+                        'payer_payment_amount' => $verification['payment_amount'] ?? $normalizedTotal,
+                        'payer_payment_currency' => $payerCurrency ?? $expectedCurrency,
+                        'transaction_date' => $verification['transaction_date'] ?? null,
                         'verified_via' => $actor ? 'admin_payway_sync' : 'aba_payway_api',
                     ]),
                 ]);
@@ -300,6 +443,43 @@ class PaymentService
                     'payment_status' => 'paid',
                     'apv' => $verification['apv'],
                     'amount' => $normalizedTotal,
+                    'original_amount' => $verification['original_amount'] ?? $normalizedTotal,
+                    'refund_amount' => $verification['refund_amount'] ?? '0.00',
+                    'discount_amount' => $verification['discount_amount'] ?? '0.00',
+                    'payment_amount' => $verification['payment_amount'] ?? $normalizedTotal,
+                    'transaction_date' => $verification['transaction_date'] ?? null,
+                    'currency' => strtoupper((string) $lockedOrder->currency),
+                    'message' => $verification['message'],
+                ];
+            }
+
+            if ($state === 'refunded') {
+                $refundedTotal = MoneyCalculator::normalize((string) ($verification['refund_amount'] ?? $lockedOrder->grand_total));
+                $isFullRefund = MoneyCalculator::compare($refundedTotal, $lockedOrder->grand_total) >= 0;
+                $newLocalStatus = $isFullRefund ? 'refunded' : 'partially_refunded';
+
+                $existingInstructions = is_array($lockedPayment->payment_instructions)
+                    ? $lockedPayment->payment_instructions
+                    : [];
+
+                $lockedPayment->update([
+                    'status' => $newLocalStatus,
+                    'payment_instructions' => array_merge($existingInstructions, [
+                        'total_refunded' => $refundedTotal,
+                        'apv' => $verification['apv'] ?? ($existingInstructions['apv'] ?? null),
+                    ]),
+                ]);
+                $lockedOrder->update(['payment_status' => $newLocalStatus]);
+
+                return [
+                    'order_number' => $lockedOrder->order_number,
+                    'tran_id' => $targetTranId,
+                    'state' => 'refunded',
+                    'payment_status' => $newLocalStatus,
+                    'apv' => $verification['apv'],
+                    'amount' => MoneyCalculator::normalize($lockedOrder->grand_total),
+                    'refund_amount' => $refundedTotal,
+                    'transaction_date' => $verification['transaction_date'] ?? null,
                     'currency' => strtoupper((string) $lockedOrder->currency),
                     'message' => $verification['message'],
                 ];
@@ -346,14 +526,338 @@ class PaymentService
             return [
                 'order_number' => $lockedOrder->order_number,
                 'tran_id' => $targetTranId,
-                'state' => 'pending',
+                'state' => $state === 'pre_auth' ? 'pre_auth' : 'pending',
                 'payment_status' => $lockedOrder->payment_status,
                 'apv' => $verification['apv'],
                 'amount' => MoneyCalculator::normalize($lockedOrder->grand_total),
+                'refund_amount' => $verification['refund_amount'] ?? '0.00',
+                'transaction_date' => $verification['transaction_date'] ?? null,
                 'currency' => strtoupper((string) $lockedOrder->currency),
                 'message' => $verification['message'],
             ];
         });
+    }
+
+    /**
+     * Retrieves past ABA PayWay transaction details & operation history via transaction-detail API.
+     * NOTE: Strictly NOT for real-time checkout polling (hard ABA limit: 10 requests/minute).
+     */
+    public function getPayWayTransactionDetail(Order $order, ?string $requestedTranId = null): array
+    {
+        if ($order->payment_method !== 'aba_payway') {
+            throw new DomainException('Order payment method is not ABA PayWay.');
+        }
+
+        $payment = Payment::where('order_id', $order->id)->latest('id')->firstOrFail();
+        $targetTranId = $this->resolveVerifiedOrderTranId($order, $payment, $requestedTranId);
+
+        $cacheKey = 'payway:tx_detail:'.$targetTranId;
+        $detail = Cache::get($cacheKey);
+        if (! is_array($detail)) {
+            $gateway = new AbaPayWayGateway;
+            $detail = $gateway->getTransactionDetails($targetTranId);
+            Cache::put($cacheKey, $detail, now()->addSeconds(15));
+        }
+
+        return array_merge($detail, [
+            'order_number' => $order->order_number,
+            'order_status' => $order->order_status,
+            'local_payment_status' => $payment->status,
+            'local_amount' => MoneyCalculator::normalize($order->grand_total),
+            'local_currency' => strtoupper((string) $order->currency),
+            'rate_limit_note' => 'ABA PayWay transaction-detail is limited to 10 requests/minute and is for past transaction inspection only.',
+        ]);
+    }
+
+    /**
+     * Closes an open/unpaid ABA PayWay transaction via close-transaction API so late scans are rejected.
+     */
+    public function closePayWayTransaction(Order $order, ?string $requestedTranId = null, ?User $actor = null): array
+    {
+        if ($order->payment_method !== 'aba_payway') {
+            throw new DomainException('Order payment method is not ABA PayWay.');
+        }
+
+        $payment = Payment::where('order_id', $order->id)->latest('id')->firstOrFail();
+        if (in_array($payment->status, ['paid', 'refunded', 'partially_refunded'], true) || in_array($order->payment_status, ['paid', 'refunded', 'partially_refunded'], true)) {
+            throw new DomainException('Cannot close a transaction that has already been paid. Use Refund API instead.');
+        }
+
+        $targetTranId = $this->resolveVerifiedOrderTranId($order, $payment, $requestedTranId);
+        $gateway = new AbaPayWayGateway;
+        $closed = $gateway->closeTransaction($targetTranId);
+
+        return DB::transaction(function () use ($order, $targetTranId, $closed, $actor) {
+            $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
+            $lockedPayment = Payment::where('order_id', $lockedOrder->id)->latest('id')->lockForUpdate()->firstOrFail();
+
+            if ($lockedPayment->status === 'paid' || $lockedOrder->payment_status === 'paid') {
+                throw new DomainException('Payment completed concurrently and cannot be closed.');
+            }
+
+            $oldStatus = $lockedPayment->status;
+            $existingInstructions = is_array($lockedPayment->payment_instructions)
+                ? $lockedPayment->payment_instructions
+                : [];
+
+            $lockedPayment->update([
+                'status' => 'failed',
+                'payment_instructions' => array_merge($existingInstructions, [
+                    'closed_tran_id' => $targetTranId,
+                    'closed_at' => now('UTC')->toIso8601String(),
+                    'closed_by' => $actor ? 'staff' : 'customer',
+                ]),
+            ]);
+
+            $lockedOrder->update(['payment_status' => 'failed']);
+
+            $idempotencyKey = "close:aba_payway:{$targetTranId}";
+            if (! PaymentTransaction::where('idempotency_key', $idempotencyKey)->exists()) {
+                PaymentTransaction::create([
+                    'payment_id' => $lockedPayment->id,
+                    'order_id' => $lockedOrder->id,
+                    'provider' => 'aba_payway',
+                    'transaction_type' => 'callback',
+                    'idempotency_key' => $idempotencyKey,
+                    'amount' => $lockedOrder->grand_total,
+                    'currency' => $lockedOrder->currency,
+                    'status' => 'failed',
+                    'payload_metadata' => $this->sanitizePayload($closed),
+                    'failure_reason' => 'Transaction closed before payment completion.',
+                    'verified_at' => now(),
+                ]);
+            }
+
+            OrderStatusHistory::create([
+                'order_id' => $lockedOrder->id,
+                'from_status' => $lockedOrder->order_status,
+                'to_status' => $lockedOrder->order_status,
+                'comment' => "ABA PayWay transaction {$targetTranId} closed before completion.",
+                'changed_by' => $actor?->id,
+            ]);
+
+            AuditLogger::log(
+                'payment.payway_closed',
+                "Closed open ABA PayWay transaction {$targetTranId} for order {$lockedOrder->order_number}",
+                $lockedPayment,
+                ['status' => $oldStatus],
+                ['status' => 'failed', 'tran_id' => $targetTranId, 'code' => $closed['code']],
+                $actor
+            );
+
+            return [
+                'order_number' => $lockedOrder->order_number,
+                'tran_id' => $targetTranId,
+                'closed' => true,
+                'already_missing' => (bool) ($closed['already_missing'] ?? false),
+                'state' => 'cancelled',
+                'payment_status' => 'failed',
+                'message' => $closed['message'],
+            ];
+        });
+    }
+
+    /**
+     * Issues a full or partial refund through ABA PayWay's RSA-encrypted Refund API (within 30 days).
+     */
+    public function refundPayWayPayment(
+        Payment $payment,
+        string $refundAmount,
+        User $actor,
+        ?string $reason = null
+    ): array {
+        if ($payment->payment_method !== 'aba_payway') {
+            throw new DomainException('ABA PayWay refund is only supported for ABA PayWay payments.');
+        }
+
+        if (! in_array($payment->status, ['paid', 'partially_refunded'], true)) {
+            throw new DomainException('Only completed (paid or partially refunded) ABA PayWay transactions are eligible for refund.');
+        }
+
+        $paidAnchor = $payment->paid_at ?? $payment->created_at;
+        if ($paidAnchor !== null && $paidAnchor->lt(now()->subDays(30))) {
+            throw new DomainException('ABA PayWay refunds must be requested within 30 days of the payment date.');
+        }
+
+        $existingInstructions = is_array($payment->payment_instructions) ? $payment->payment_instructions : [];
+        $alreadyRefunded = MoneyCalculator::normalize((string) ($existingInstructions['total_refunded'] ?? '0.00'));
+        $originalTotal = MoneyCalculator::normalize((string) $payment->amount);
+        $remainingRefundable = MoneyCalculator::sub($originalTotal, $alreadyRefunded);
+        $requested = MoneyCalculator::normalize($refundAmount);
+
+        if (MoneyCalculator::compare($requested, '0.00') <= 0) {
+            throw new DomainException('Refund amount must be greater than 0.00.');
+        }
+
+        if (MoneyCalculator::compare($requested, $remainingRefundable) > 0) {
+            throw new DomainException(
+                "Refund amount ({$requested}) exceeds remaining refundable balance ({$remainingRefundable} {$payment->currency})."
+            );
+        }
+
+        $tranId = trim((string) ($payment->provider_reference ?? ''));
+        if ($tranId === '') {
+            throw new DomainException('Payment is missing an ABA PayWay tran_id reference.');
+        }
+
+        $gateway = new AbaPayWayGateway;
+        $refundResult = $gateway->refundTransaction($tranId, $requested);
+
+        return DB::transaction(function () use ($payment, $tranId, $requested, $alreadyRefunded, $originalTotal, $refundResult, $actor, $reason) {
+            $lockedPayment = Payment::where('id', $payment->id)->lockForUpdate()->firstOrFail();
+            $lockedOrder = Order::where('id', $lockedPayment->order_id)->lockForUpdate()->firstOrFail();
+
+            $oldStatus = $lockedPayment->status;
+            $reportedTotal = $refundResult['total_refunded'] ?? MoneyCalculator::add($alreadyRefunded, $requested);
+            $newTotalRefunded = MoneyCalculator::normalize((string) $reportedTotal);
+            $isFullRefund = MoneyCalculator::compare($newTotalRefunded, $originalTotal) >= 0;
+            $newStatus = $isFullRefund ? 'refunded' : 'partially_refunded';
+
+            $instructions = is_array($lockedPayment->payment_instructions) ? $lockedPayment->payment_instructions : [];
+            $lockedPayment->update([
+                'status' => $newStatus,
+                'payment_instructions' => array_merge($instructions, [
+                    'total_refunded' => $newTotalRefunded,
+                    'last_refund_amount' => $requested,
+                    'last_refund_at' => now('UTC')->toIso8601String(),
+                    'last_refund_reason' => $reason,
+                ]),
+                'notes' => $reason ? trim(($lockedPayment->notes ? $lockedPayment->notes."\n" : '')."Refund {$requested}: {$reason}") : $lockedPayment->notes,
+            ]);
+
+            $lockedOrder->update(['payment_status' => $newStatus]);
+
+            PaymentTransaction::create([
+                'payment_id' => $lockedPayment->id,
+                'order_id' => $lockedOrder->id,
+                'provider' => 'aba_payway',
+                'transaction_type' => 'refund',
+                'idempotency_key' => 'refund:aba_payway:'.$tranId.':'.now('UTC')->format('YmdHis').':'.Str::random(4),
+                'amount' => $requested,
+                'currency' => $lockedPayment->currency,
+                'status' => 'refunded',
+                'payload_metadata' => $this->sanitizePayload(array_merge($refundResult, ['reason' => $reason])),
+                'verified_at' => now(),
+            ]);
+
+            $reasonSuffix = $reason ? " — {$reason}" : '';
+            OrderStatusHistory::create([
+                'order_id' => $lockedOrder->id,
+                'from_status' => $lockedOrder->order_status,
+                'to_status' => $lockedOrder->order_status,
+                'comment' => "ABA PayWay refund issued ({$requested} {$lockedPayment->currency}; total refunded: {$newTotalRefunded}{$reasonSuffix}).",
+                'changed_by' => $actor->id,
+            ]);
+
+            AuditLogger::log(
+                'payment.payway_refunded',
+                "Refunded {$requested} {$lockedPayment->currency} for order {$lockedOrder->order_number} via ABA PayWay",
+                $lockedPayment,
+                ['status' => $oldStatus, 'total_refunded' => $alreadyRefunded],
+                ['status' => $newStatus, 'refund_amount' => $requested, 'total_refunded' => $newTotalRefunded, 'tran_id' => $tranId],
+                $actor
+            );
+
+            Cache::forget('payway:tx_detail:'.$tranId);
+
+            return [
+                'order_number' => $lockedOrder->order_number,
+                'tran_id' => $tranId,
+                'refund_amount' => $requested,
+                'total_refunded' => $newTotalRefunded,
+                'grand_total' => $refundResult['grand_total'] ?? $originalTotal,
+                'currency' => strtoupper((string) $lockedPayment->currency),
+                'payment_status' => $newStatus,
+                'transaction_status' => $refundResult['transaction_status'],
+                'message' => $refundResult['message'],
+                'payment' => $lockedPayment->fresh(['order', 'transactions', 'verifier']),
+            ];
+        });
+    }
+
+    /**
+     * Fetches paginated ABA PayWay outlet transactions via transaction-list-2 (max 3-day range, 50 req/min).
+     */
+    public function listPayWayTransactions(array $filters = []): array
+    {
+        $gateway = new AbaPayWayGateway;
+
+        return $gateway->getTransactionList($filters);
+    }
+
+    /**
+     * Returns the cached official ABA Bank USD->KHR exchange rate with graceful fallback
+     * to the configured store default rate when credentials are unconfigured or unreachable.
+     */
+    public function getAbaExchangeRate(bool $forceRefresh = false): array
+    {
+        $cacheKey = 'payway:exchange_rate:v1';
+        if (! $forceRefresh) {
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached)) {
+                return $cached;
+            }
+        }
+
+        $fallbackRate = number_format(
+            (float) config('novatrend.default_usd_to_khr_rate', 4100.0),
+            4,
+            '.',
+            ''
+        );
+
+        try {
+            $gateway = new AbaPayWayGateway;
+            $live = $gateway->getExchangeRate();
+            $payload = [
+                'source' => $live['usd_to_khr_rate'] !== null ? 'aba_payway' : 'fallback_configured',
+                'base_currency' => 'USD',
+                'quote_currency' => 'KHR',
+                'usd_to_khr_rate' => $live['usd_to_khr_rate'] ?? $fallbackRate,
+                'buy_rate' => $live['buy_rate'],
+                'sell_rate' => $live['sell_rate'],
+                'rates' => $live['rates'],
+                'fetched_at' => $live['fetched_at'],
+                'cached_ttl_seconds' => 600,
+            ];
+            Cache::put($cacheKey, $payload, now()->addMinutes(10));
+
+            return $payload;
+        } catch (\Throwable $e) {
+            return [
+                'source' => 'fallback_configured',
+                'base_currency' => 'USD',
+                'quote_currency' => 'KHR',
+                'usd_to_khr_rate' => $fallbackRate,
+                'buy_rate' => null,
+                'sell_rate' => null,
+                'rates' => [],
+                'fetched_at' => now('UTC')->toIso8601String(),
+                'cached_ttl_seconds' => 0,
+                'fallback_reason' => 'Using configured store rate while ABA Bank exchange-rate API is unavailable.',
+            ];
+        }
+    }
+
+    private function resolveVerifiedOrderTranId(Order $order, Payment $payment, ?string $requestedTranId): string
+    {
+        $targetTranId = trim((string) ($requestedTranId ?: $payment->provider_reference ?: $order->order_number));
+
+        if ($requestedTranId && $payment->provider_reference && trim($requestedTranId) !== $payment->provider_reference) {
+            $cleanRequested = trim($requestedTranId);
+            $knownForOrder = PaymentTransaction::where('order_id', $order->id)
+                ->where(function ($q) use ($cleanRequested) {
+                    $q->where('provider_transaction_id', $cleanRequested)
+                        ->orWhere('idempotency_key', 'like', "%:{$cleanRequested}%");
+                })
+                ->exists();
+
+            if (! $knownForOrder) {
+                throw new DomainException('Transaction reference does not match this order.');
+            }
+        }
+
+        return $targetTranId;
     }
 
     /**
@@ -595,6 +1099,8 @@ class PaymentService
             'payway_api_key',
             'merchant_id',
             'payway_merchant_id',
+            'merchant_auth',
+            'rsa_public_key',
             'private_key',
             'card_number',
             'cvv',
