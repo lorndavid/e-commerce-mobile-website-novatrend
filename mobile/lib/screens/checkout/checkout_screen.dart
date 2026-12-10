@@ -35,7 +35,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
-  final _addressCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   final _couponCtrl = TextEditingController();
 
@@ -63,8 +62,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool get _hasShippingInfo {
     if (_nameCtrl.text.trim().isEmpty) return false;
     if (_selectedAddressId != null) return true;
-    return _phoneCtrl.text.trim().isNotEmpty &&
-        _addressCtrl.text.trim().isNotEmpty;
+    return _phoneCtrl.text.trim().isNotEmpty;
   }
 
   String? _resolveTranId(OrderRecord order) {
@@ -82,7 +80,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     _nameCtrl.addListener(_onShippingFieldChanged);
     _phoneCtrl.addListener(_onShippingFieldChanged);
-    _addressCtrl.addListener(_onShippingFieldChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -109,11 +106,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _pollTimer?.cancel();
     _nameCtrl.removeListener(_onShippingFieldChanged);
     _phoneCtrl.removeListener(_onShippingFieldChanged);
-    _addressCtrl.removeListener(_onShippingFieldChanged);
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _emailCtrl.dispose();
-    _addressCtrl.dispose();
     _notesCtrl.dispose();
     _couponCtrl.dispose();
     super.dispose();
@@ -169,7 +164,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           'recipient_phone': _phoneCtrl.text.trim(),
           if (_emailCtrl.text.trim().isNotEmpty)
             'recipient_email': _emailCtrl.text.trim(),
-          'address_line_1': _addressCtrl.text.trim(),
+          // Backend CheckoutRequest requires shipping_address.address_line_1.
+          'address_line_1': _selectedProvince,
           'city_province': _selectedProvince,
           'country': 'Cambodia',
           if (_notesCtrl.text.trim().isNotEmpty)
@@ -543,7 +539,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   nameController: _nameCtrl,
                   phoneController: _phoneCtrl,
                   emailController: _emailCtrl,
-                  addressController: _addressCtrl,
                   notesController: _notesCtrl,
                   onSelectAddress: (id) =>
                       setState(() => _selectedAddressId = id),

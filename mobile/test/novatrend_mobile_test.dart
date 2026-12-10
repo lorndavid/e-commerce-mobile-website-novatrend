@@ -887,10 +887,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.text('Street & House Address *'), findsNothing);
       await tester.enterText(find.widgetWithText(TextFormField, 'Full Name *'), 'Dara Sok');
       await tester.enterText(find.widgetWithText(TextFormField, 'Phone Number *'), '+85512999888');
-      await tester.enterText(
-          find.widgetWithText(TextFormField, 'Street & House Address *'), 'Street 200');
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('Pay with ABA KHQR'));
@@ -1100,12 +1099,11 @@ void main() {
       expect(find.text('Cash on Delivery (COD)'), findsOneWidget);
       expect(find.text('Pay with ABA KHQR'), findsOneWidget);
 
-      // Fill shipping form
+      // Fill shipping form (street address field intentionally omitted on mobile checkout)
+      expect(find.text('Street & House Address *'), findsNothing);
       await tester.enterText(find.widgetWithText(TextFormField, 'Full Name *'), 'Sophea Chan');
       await tester.enterText(
           find.widgetWithText(TextFormField, 'Phone Number *'), '+855 12 888 999');
-      await tester.enterText(
-          find.widgetWithText(TextFormField, 'Street & House Address *'), 'Street 240, BKK1');
       await tester.pumpAndSettle();
 
       // 1-click Pay with ABA KHQR -> opens floating compact KHQR modal over Checkout

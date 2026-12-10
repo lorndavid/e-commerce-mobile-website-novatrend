@@ -45,7 +45,6 @@ class CheckoutShippingSection extends StatelessWidget {
     required this.nameController,
     required this.phoneController,
     required this.emailController,
-    required this.addressController,
     required this.notesController,
     required this.onSelectAddress,
     required this.onSelectProvince,
@@ -60,7 +59,6 @@ class CheckoutShippingSection extends StatelessWidget {
   final TextEditingController nameController;
   final TextEditingController phoneController;
   final TextEditingController emailController;
-  final TextEditingController addressController;
   final TextEditingController notesController;
   final ValueChanged<int?> onSelectAddress;
   final ValueChanged<String> onSelectProvince;
@@ -201,22 +199,10 @@ class CheckoutShippingSection extends StatelessWidget {
             ],
           ],
           if (isNewAddress) ...[
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: addressController,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(
-                labelText: l10n.streetAddressLabel,
-                hintText: 'House / Condo #, Street #',
-              ),
-              validator: (v) => (v == null || v.trim().length < 4)
-                  ? 'Street & house address is required'
-                  : null,
-            ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             if (showNotes)
               Padding(
-                padding: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.only(top: 4),
                 child: TextFormField(
                   controller: notesController,
                   maxLines: 2,
@@ -328,11 +314,15 @@ class CheckoutReservedOrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final addressLine = order.addressLine1.trim();
+    final province = order.cityProvince.trim();
     final details = [
       order.customerName,
       if (order.customerPhone != null && order.customerPhone!.isNotEmpty)
         order.customerPhone!,
-      if (order.addressLine1.isNotEmpty) order.addressLine1,
+      if (addressLine.isNotEmpty &&
+          addressLine.toLowerCase() != province.toLowerCase())
+        addressLine,
     ].join(' · ');
 
     return Container(

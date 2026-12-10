@@ -512,10 +512,12 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                           const SizedBox(height: 5),
                           Text(
                             '${order.customerName}${order.customerPhone != null && order.customerPhone!.isNotEmpty ? ' (${order.customerPhone})' : ''} — ${[
-                              if (order.addressLine1.isNotEmpty)
-                                order.addressLine1,
-                              if (order.cityProvince.isNotEmpty)
-                                order.cityProvince,
+                              if (order.addressLine1.trim().isNotEmpty &&
+                                  order.addressLine1.trim().toLowerCase() !=
+                                      order.cityProvince.trim().toLowerCase())
+                                order.addressLine1.trim(),
+                              if (order.cityProvince.trim().isNotEmpty)
+                                order.cityProvince.trim(),
                             ].join(', ')}',
                             style: const TextStyle(
                               fontSize: 12.5,
