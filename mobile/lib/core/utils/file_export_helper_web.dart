@@ -24,5 +24,22 @@ Future<String?> saveExportFileImpl({
   } finally {
     web.URL.revokeObjectURL(objectUrl);
   }
-  return 'Downloads ($safeName)';
+  return 'Downloads/$safeName';
+}
+
+Future<bool> shareExportFileImpl({
+  required Uint8List bytes,
+  required String fileName,
+  required String mimeType,
+  String? subject,
+  String? text,
+}) async {
+  return false;
+}
+
+Future<bool> sharePlainTextImpl({
+  required String text,
+  String? subject,
+}) async {
+  return false;
 }

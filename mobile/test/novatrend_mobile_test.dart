@@ -2,13 +2,14 @@ import 'dart:convert';
 import 'package:dart_payway/dart_payway.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:novatrend_mobile/app/nova_app.dart';
 import 'package:novatrend_mobile/core/config/api_config.dart';
+import 'package:novatrend_mobile/core/services/deep_link_service.dart';
+import 'package:novatrend_mobile/core/storage/secure_token_storage.dart';
 import 'package:novatrend_mobile/core/theme/app_theme.dart';
 import 'package:novatrend_mobile/core/utils/formatters.dart';
 import 'package:novatrend_mobile/models/cart_order_models.dart';
@@ -17,6 +18,7 @@ import 'package:novatrend_mobile/providers/app_state.dart';
 import 'package:novatrend_mobile/screens/checkout/checkout_screen.dart';
 import 'package:novatrend_mobile/screens/checkout/khqr_checkout_sheet.dart';
 import 'package:novatrend_mobile/services/payway_sdk_adapter.dart';
+import 'package:novatrend_mobile/widgets/common/nova_network_image.dart';
 
 Map<String, dynamic> _sampleHomePayload() => {
       'success': true,
@@ -123,7 +125,7 @@ http.Response _jsonResponse(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  GoogleFonts.config.allowRuntimeFetching = false;
+  NovaNetworkImage.useDiskCache = false;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -227,7 +229,7 @@ void main() {
         return _jsonResponse({'success': true, 'data': {}, 'meta': {}});
       });
 
-      final state = AppState(httpClient: mockClient);
+      final state = AppState(httpClient: mockClient, tokenStorage: _MemoryTokenStorage());
       await state.initialize();
 
       final session = await state.repository.createMobilePayWayKhqr(
@@ -489,7 +491,7 @@ void main() {
         return _jsonResponse({'success': true, 'data': {}, 'meta': {}});
       });
 
-      final state = AppState(httpClient: mockClient);
+      final state = AppState(httpClient: mockClient, tokenStorage: _MemoryTokenStorage());
       await state.initialize();
       expect(state.guestCartToken, 'guest-tok-mobile-1');
 
@@ -538,7 +540,7 @@ void main() {
         return _jsonResponse({'success': true, 'data': [], 'meta': {}});
       });
 
-      final state = AppState(httpClient: mockClient);
+      final state = AppState(httpClient: mockClient, tokenStorage: _MemoryTokenStorage());
       await state.initialize();
 
       await tester.pumpWidget(NovaTrendApp(appState: state));
@@ -637,7 +639,7 @@ void main() {
         return _jsonResponse({'success': true, 'data': {}, 'meta': {}});
       });
 
-      final state = AppState(httpClient: mockClient);
+      final state = AppState(httpClient: mockClient, tokenStorage: _MemoryTokenStorage());
       await state.initialize();
 
       const order = OrderRecord(
@@ -868,7 +870,7 @@ void main() {
         return _jsonResponse({'success': true, 'data': {}, 'meta': {}});
       });
 
-      final state = AppState(httpClient: mockClient);
+      final state = AppState(httpClient: mockClient, tokenStorage: _MemoryTokenStorage());
       await state.initialize();
 
       await tester.binding.setSurfaceSize(const Size(1200, 900));
@@ -891,8 +893,8 @@ void main() {
           find.widgetWithText(TextFormField, 'Street & House Address *'), 'Street 200');
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('PAY WITH ABA KHQR'));
-      await tester.tap(find.text('PAY WITH ABA KHQR'));
+      await tester.ensureVisible(find.text('Pay with ABA KHQR'));
+      await tester.tap(find.text('Pay with ABA KHQR'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Close KHQR checkout'));
@@ -1070,7 +1072,7 @@ void main() {
         return _jsonResponse({'success': true, 'data': {}, 'meta': {}});
       });
 
-      final state = AppState(httpClient: mockClient);
+      final state = AppState(httpClient: mockClient, tokenStorage: _MemoryTokenStorage());
       await state.initialize();
 
       // Use desktop/Chrome viewport size to verify exact 7:5 two-column website layout
@@ -1088,15 +1090,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Exact website headings & 2 clean payment cards
-      expect(find.text('1. SHIPPING DETAILS'), findsOneWidget);
-      expect(find.text('2. PAYMENT METHOD'), findsOneWidget);
-      expect(find.text('3. ORDER SUMMARY'), findsOneWidget);
+      // Refined title-case headings & 2 clean payment cards
+      expect(find.text('1. Shipping Details'), findsOneWidget);
+      expect(find.text('2. Payment Method'), findsOneWidget);
+      expect(find.text('3. Order Summary'), findsOneWidget);
       expect(find.text('1 item'), findsOneWidget);
       expect(find.text('ABA KHQR'), findsOneWidget);
       expect(find.text('Scan or pay with ABA Mobile & any bank app'), findsOneWidget);
       expect(find.text('Cash on Delivery (COD)'), findsOneWidget);
-      expect(find.text('PAY WITH ABA KHQR'), findsOneWidget);
+      expect(find.text('Pay with ABA KHQR'), findsOneWidget);
 
       // Fill shipping form
       await tester.enterText(find.widgetWithText(TextFormField, 'Full Name *'), 'Sophea Chan');
@@ -1106,9 +1108,9 @@ void main() {
           find.widgetWithText(TextFormField, 'Street & House Address *'), 'Street 240, BKK1');
       await tester.pumpAndSettle();
 
-      // 1-click PAY WITH ABA KHQR -> opens floating compact KHQR modal over Checkout
-      await tester.ensureVisible(find.text('PAY WITH ABA KHQR'));
-      await tester.tap(find.text('PAY WITH ABA KHQR'));
+      // 1-click Pay with ABA KHQR -> opens floating compact KHQR modal over Checkout
+      await tester.ensureVisible(find.text('Pay with ABA KHQR'));
+      await tester.tap(find.text('Pay with ABA KHQR'));
       await tester.pumpAndSettle();
 
       expect(find.text('ABA KHQR'), findsWidgets);
@@ -1120,7 +1122,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Order NT-20261207-WEBFLOW'), findsOneWidget);
-      expect(find.text('RE-OPEN ABA KHQR'), findsOneWidget);
+      expect(find.text('Re-open ABA KHQR'), findsOneWidget);
       expect(find.text('Verify Payment Status'), findsOneWidget);
 
       // Verify Payment Status -> approves & transitions to website-aligned OrderSuccessScreen
@@ -1195,7 +1197,7 @@ void main() {
         return _jsonResponse({'success': true, 'data': [], 'meta': {}});
       });
 
-      final state = AppState(httpClient: mockClient);
+      final state = AppState(httpClient: mockClient, tokenStorage: _MemoryTokenStorage());
       await state.initialize();
 
       const viewports = [
@@ -1238,5 +1240,148 @@ void main() {
       expect(find.text('កន្ត្រក'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    test('migrates legacy plaintext token into TokenStorage and removes it from SharedPreferences',
+        () async {
+      SharedPreferences.setMockInitialValues({'nt_access_token': 'legacy-secret-jwt'});
+      final secure = _MemoryTokenStorage();
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/home')) return _jsonResponse(_sampleHomePayload());
+        if (request.url.path.endsWith('/cart')) return _jsonResponse(_emptyCartPayload());
+        if (request.url.path.endsWith('/auth/me')) {
+          expect(request.headers['Authorization'], 'Bearer legacy-secret-jwt');
+          return _jsonResponse({
+            'success': true,
+            'data': {'id': 1, 'name': 'Bopha', 'role': 'customer'},
+            'meta': {},
+          });
+        }
+        return _jsonResponse({'success': true, 'data': [], 'meta': {}});
+      });
+
+      final state = AppState(httpClient: mockClient, tokenStorage: secure);
+      await state.initialize();
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('nt_access_token'), isNull);
+      expect(await secure.readAccessToken(), 'legacy-secret-jwt');
+      expect(state.isAuthenticated, isTrue);
+
+      await state.logout();
+      expect(await secure.readAccessToken(), isNull);
+      expect(state.isAuthenticated, isFalse);
+    });
+
+    test('caches /home payload per origin and retains saved catalog when offline', () async {
+      var offline = false;
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/home')) {
+          if (offline) return http.Response('offline', 503);
+          return _jsonResponse(_sampleHomePayload());
+        }
+        if (request.url.path.endsWith('/cart')) return _jsonResponse(_emptyCartPayload());
+        return _jsonResponse({'success': true, 'data': {}, 'meta': {}});
+      });
+
+      final first = AppState(httpClient: mockClient, tokenStorage: _MemoryTokenStorage());
+      await first.initialize();
+      expect(first.homeData?.featuredProducts.length, 1);
+      expect(first.isShowingCachedHome, isFalse);
+
+      // Re-open while offline -> cached catalog hydrates immediately
+      offline = true;
+      final reopened = AppState(httpClient: mockClient, tokenStorage: _MemoryTokenStorage());
+      await reopened.initialize();
+      expect(reopened.homeData?.featuredProducts.length, 1);
+      expect(reopened.isShowingCachedHome, isTrue);
+    });
+
+    testWidgets('cold-start novatrend://payway-callback verifies server-side and opens OrderSuccessScreen',
+        (tester) async {
+      var verifiedTranId = '';
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/home')) return _jsonResponse(_sampleHomePayload());
+        if (request.url.path.endsWith('/cart')) return _jsonResponse(_emptyCartPayload());
+        if (request.url.path.endsWith('/payments/aba-payway/verify')) {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          verifiedTranId = (body['tran_id'] as String?) ?? '';
+          return _jsonResponse({
+            'success': true,
+            'message': 'Approved',
+            'meta': {},
+            'data': {
+              'order_number': 'NT-20261210-COLD1',
+              'tran_id': 'NT261210COLD1',
+              'state': 'approved',
+              'payment_status': 'paid',
+              'apv': 'APV-771122',
+              'amount': '23.00',
+              'currency': 'USD',
+              'message': 'Approved',
+            },
+          });
+        }
+        if (request.url.path.endsWith('/orders/NT-20261210-COLD1')) {
+          return _jsonResponse({
+            'success': true,
+            'meta': {},
+            'data': {
+              'id': 301,
+              'order_number': 'NT-20261210-COLD1',
+              'customer': {'name': 'Sokha'},
+              'financials': {
+                'currency': 'USD',
+                'subtotal': '21.00',
+                'shipping_fee': '2.00',
+                'grand_total': '23.00',
+              },
+              'payment_method': 'aba_payway',
+              'order_status': 'confirmed',
+              'payment_status': 'paid',
+              'items': [],
+              'payments': [],
+            },
+          });
+        }
+        return _jsonResponse({'success': true, 'data': [], 'meta': {}});
+      });
+
+      final state = AppState(httpClient: mockClient, tokenStorage: _MemoryTokenStorage());
+      await state.initialize();
+      await state.savePendingPayWayOrder(
+        orderNumber: 'NT-20261210-COLD1',
+        tranId: 'NT261210COLD1',
+      );
+
+      final deepLinks = NovaDeepLinkService(
+        getInitialUriOverride: () async =>
+            Uri.parse('novatrend://payway-callback?tran_id=NT261210COLD1'),
+      );
+      addTearDown(deepLinks.dispose);
+
+      await tester.pumpWidget(NovaTrendApp(appState: state, deepLinkService: deepLinks));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+
+      expect(verifiedTranId, 'NT261210COLD1');
+      expect(state.pendingPayWayOrder, isNull);
+      expect(find.text('Success'), findsOneWidget);
+      expect(find.text('NT-20261210-COLD1'), findsWidgets);
+      expect(find.text('APV-771122'), findsOneWidget);
+    });
   });
+}
+
+class _MemoryTokenStorage implements TokenStorage {
+  String? _token;
+
+  @override
+  Future<void> deleteAccessToken() async => _token = null;
+
+  @override
+  Future<String?> readAccessToken() async => _token;
+
+  @override
+  Future<void> writeAccessToken(String token) async => _token = token;
 }

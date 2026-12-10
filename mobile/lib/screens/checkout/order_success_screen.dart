@@ -1,8 +1,8 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../core/l10n/nova_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/file_export_helper.dart';
 import '../../core/utils/formatters.dart';
@@ -29,6 +29,7 @@ class OrderSuccessScreen extends StatefulWidget {
 
 class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
   bool _exportingReceipt = false;
+  bool _sharingReceipt = false;
 
   String _buildPlainTextReceipt(bool paid) {
     final v = widget.verification;
@@ -86,41 +87,80 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
 
   Future<void> _downloadReceipt(bool paid) async {
     if (_exportingReceipt) return;
+    final l10n = NovaStrings.of(context);
     setState(() => _exportingReceipt = true);
     try {
       final text = _buildPlainTextReceipt(paid);
       final bytes = Uint8List.fromList(utf8.encode(text));
       final fileName = 'NovaTrend-Receipt-${widget.order.orderNumber}.txt';
-      await saveExportFile(
+      final savedPath = await saveExportFile(
         bytes: bytes,
         fileName: fileName,
         mimeType: 'text/plain;charset=utf-8',
       );
-      await Clipboard.setData(ClipboardData(text: text));
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            kIsWeb
-                ? 'Receipt downloaded ($fileName) and copied to clipboard.'
-                : 'Receipt saved ($fileName) and copied to clipboard.',
+      final label = (savedPath != null && savedPath.isNotEmpty)
+          ? savedPath
+          : fileName;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(l10n.receiptSavedMessage(label)),
+            duration: const Duration(seconds: 3),
           ),
-          duration: const Duration(seconds: 3),
-        ),
-      );
+        );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not export receipt right now.')),
-      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l10n.receiptExportError)));
     } finally {
       if (mounted) setState(() => _exportingReceipt = false);
+    }
+  }
+
+  Future<void> _shareReceipt(bool paid) async {
+    if (_sharingReceipt) return;
+    final l10n = NovaStrings.of(context);
+    setState(() => _sharingReceipt = true);
+    try {
+      final text = _buildPlainTextReceipt(paid);
+      final bytes = Uint8List.fromList(utf8.encode(text));
+      final fileName = 'NovaTrend-Receipt-${widget.order.orderNumber}.txt';
+      final shared = await shareExportFile(
+        bytes: bytes,
+        fileName: fileName,
+        mimeType: 'text/plain',
+        subject: 'NovaTrend Receipt ${widget.order.orderNumber}',
+        text: text,
+      );
+      if (!shared) {
+        await Clipboard.setData(ClipboardData(text: text));
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('${l10n.copied}: $fileName'),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l10n.receiptExportError)));
+    } finally {
+      if (mounted) setState(() => _sharingReceipt = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final l10n = NovaStrings.of(context);
     final order = widget.order;
     final paid =
         widget.verification?.isApproved == true || order.paymentStatus == 'paid';
@@ -171,19 +211,19 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                             children: [
                               Text(
                                 paid
-                                    ? 'ORDER CONFIRMED & PAYMENT VERIFIED'
-                                    : 'ORDER RECEIVED & STOCK RESERVED',
+                                    ? l10n.verifiedAbaDetails
+                                    : l10n.orderConfirmedSubtitle,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.3,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.4,
                                   color: NovaColors.greenPrimary,
                                 ),
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                paid ? 'Success' : 'Thank you, ${order.customerName}',
+                                paid ? l10n.successTitle : order.customerName,
                                 textAlign: TextAlign.center,
                                 style: NovaTheme.display(
                                   fontSize: 26,
@@ -193,7 +233,7 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                               if (paid && order.customerName.isNotEmpty) ...[
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Thank you, ${order.customerName}',
+                                  order.customerName,
                                   style: const TextStyle(
                                     fontSize: 14,
                                     color: NovaColors.inkSecondary,
@@ -206,9 +246,9 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 spacing: 4,
                                 children: [
-                                  const Text(
-                                    'Order Number: ',
-                                    style: TextStyle(
+                                  Text(
+                                    '${l10n.orderNumberLabel}: ',
+                                    style: const TextStyle(
                                       fontSize: 12.5,
                                       color: NovaColors.inkSecondary,
                                     ),
@@ -270,25 +310,25 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                           childAspectRatio: isWide ? 2.15 : 2.35,
                           children: [
                             _StatusTile(
-                              label: 'Order Status',
-                              value: order.orderStatus.toUpperCase(),
+                              label: l10n.orderStatusLabel,
+                              value: l10n.statusLabel(order.orderStatus),
                             ),
                             _StatusTile(
-                              label: 'Payment Status',
-                              value: (paid ? 'PAID' : order.paymentStatus)
-                                  .toUpperCase(),
+                              label: l10n.paymentStatusLabel,
+                              value: l10n.statusLabel(
+                                  paid ? 'paid' : order.paymentStatus),
                               valueColor: paid
                                   ? NovaColors.greenPrimary
                                   : NovaColors.inkPrimary,
                             ),
                             _StatusTile(
-                              label: 'Payment Method',
+                              label: l10n.paymentMethodLabel,
                               value: order.paymentMethod == 'aba_payway'
-                                  ? 'ABA PAYWAY'
+                                  ? 'ABA PayWay'
                                   : 'COD',
                             ),
                             _StatusTile(
-                              label: 'Total',
+                              label: l10n.totalLabel,
                               value: state.formatPrice(
                                   usdAmount: order.grandTotal),
                             ),
@@ -313,22 +353,21 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'PAYMENT DETAILS — ${order.paymentMethod == 'aba_payway' ? 'ABA PAYWAY' : 'COD'}',
+                                  l10n.verifiedAbaDetails,
                                   style: const TextStyle(
-                                    fontSize: 10.5,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.0,
                                     color: NovaColors.greenPrimary,
                                   ),
                                 ),
                                 const SizedBox(height: 10),
                                 if (tranId != null && tranId.isNotEmpty)
-                                  _metaRow('ABA PayWay Reference', tranId,
+                                  _metaRow(l10n.transactionRefLabel, tranId,
                                       mono: true),
                                 if (apv != null && apv.isNotEmpty) ...[
                                   const SizedBox(height: 5),
                                   _metaRow(
-                                    'Approval Code (APV)',
+                                    l10n.approvalCodeLabel,
                                     apv,
                                     mono: true,
                                     highlight: true,
@@ -338,7 +377,7 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                                     null) ...[
                                   const SizedBox(height: 5),
                                   _metaRow(
-                                    'Gateway Date',
+                                    l10n.gatewayDateLabel,
                                     widget.verification!.transactionDate!,
                                   ),
                                 ],
@@ -349,14 +388,11 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
 
                         // Purchased Items & Financial Breakdown
                         const SizedBox(height: 20),
-                        const Text(
-                          'ORDER SUMMARY & SNAPSHOTS',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.0,
-                            color: NovaColors.inkPrimary,
-                          ),
+                        Text(
+                          l10n.orderItemsLabel,
+                          style: NovaTypography.headingSmall(
+                            isKhmer: l10n.isKhmer,
+                          ).copyWith(fontSize: 14.5),
                         ),
                         if (order.items.isNotEmpty) ...[
                           const SizedBox(height: 10),
@@ -419,20 +455,20 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                         ],
                         const SizedBox(height: 12),
                         _metaRow(
-                          'Subtotal',
+                          l10n.subtotal,
                           state.formatPrice(usdAmount: order.subtotal),
                         ),
                         if (discountVal > 0) ...[
                           const SizedBox(height: 5),
                           _metaRow(
-                            'Discount',
+                            l10n.discount,
                             '-${state.formatPrice(usdAmount: order.discountTotal)}',
                             highlight: true,
                           ),
                         ],
                         const SizedBox(height: 5),
                         _metaRow(
-                          'Shipping Fee',
+                          l10n.deliveryShort,
                           state.formatPrice(usdAmount: order.shippingFee),
                         ),
                         const Padding(
@@ -442,9 +478,9 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'Grand Total',
-                              style: TextStyle(
+                            Text(
+                              l10n.totalLabel,
+                              style: const TextStyle(
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -467,14 +503,11 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                             padding: EdgeInsets.symmetric(vertical: 16),
                             child: Divider(height: 1, color: NovaColors.border),
                           ),
-                          const Text(
-                            'DELIVERY DESTINATION',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.0,
-                              color: NovaColors.inkPrimary,
-                            ),
+                          Text(
+                            l10n.deliveryAddressLabel,
+                            style: NovaTypography.headingSmall(
+                              isKhmer: l10n.isKhmer,
+                            ).copyWith(fontSize: 13.5),
                           ),
                           const SizedBox(height: 5),
                           Text(
@@ -496,33 +529,65 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                           child: Divider(height: 1, color: NovaColors.border),
                         ),
 
-                        // Stacked / Responsive Action Buttons
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 46),
-                              foregroundColor: NovaColors.greenPrimary,
-                              side: BorderSide(
-                                color: NovaColors.greenPrimary
-                                    .withValues(alpha: 0.45),
+                        // Save to Downloads + Native Share Receipt
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 46),
+                                  foregroundColor: NovaColors.greenPrimary,
+                                  side: BorderSide(
+                                    color: NovaColors.greenPrimary
+                                        .withValues(alpha: 0.45),
+                                  ),
+                                ),
+                                onPressed: _exportingReceipt
+                                    ? null
+                                    : () => _downloadReceipt(paid),
+                                icon: _exportingReceipt
+                                    ? const SizedBox(
+                                        width: 15,
+                                        height: 15,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: NovaColors.greenPrimary,
+                                        ),
+                                      )
+                                    : const Icon(Icons.download_rounded,
+                                        size: 18),
+                                label: Text(
+                                  _exportingReceipt
+                                      ? l10n.savingReceipt
+                                      : l10n.downloadReceipt,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ),
-                            onPressed: _exportingReceipt
-                                ? null
-                                : () => _downloadReceipt(paid),
-                            icon: _exportingReceipt
-                                ? const SizedBox(
-                                    width: 15,
-                                    height: 15,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: NovaColors.greenPrimary,
-                                    ),
-                                  )
-                                : const Icon(Icons.download_rounded, size: 18),
-                            label: const Text('Download Receipt'),
-                          ),
+                            const SizedBox(width: 10),
+                            OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 46),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 14),
+                              ),
+                              onPressed: _sharingReceipt
+                                  ? null
+                                  : () => _shareReceipt(paid),
+                              icon: _sharingReceipt
+                                  ? const SizedBox(
+                                      width: 15,
+                                      height: 15,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.ios_share_rounded,
+                                      size: 17),
+                              label: Text(l10n.share),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 10),
                         Row(
@@ -533,11 +598,15 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                                   minimumSize: const Size(0, 46),
                                 ),
                                 onPressed: () {
-                                  state.setSelectedTab(3);
+                                  state.openOrdersWithTracking(
+                                      order.orderNumber);
                                   Navigator.of(context)
                                       .popUntil((r) => r.isFirst);
                                 },
-                                child: const Text('Track Order'),
+                                child: Text(
+                                  l10n.trackOrder,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -552,7 +621,10 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                                   Navigator.of(context)
                                       .popUntil((r) => r.isFirst);
                                 },
-                                child: const Text('Continue Shopping'),
+                                child: Text(
+                                  l10n.continueShopping,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ),
                           ],

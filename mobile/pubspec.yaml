@@ -1,5 +1,5 @@
 name: novatrend_mobile
-description: "NovaTrend Skin Android Mobile App — Clean Botanical Skincare Storefront, Native ABA PayWay KHQR & Deep-Link Checkout & Staff Admin Hub"
+description: "NovaTrend Skin Mobile App — Clean Botanical Skincare Storefront, Native ABA PayWay KHQR & Deep-Link Checkout & Staff Admin Hub"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -15,11 +15,12 @@ dependencies:
   http: ^1.2.2
   provider: ^6.1.2
   shared_preferences: ^2.3.3
+  flutter_secure_storage: ^11.2.0
+  cached_network_image: ^4.1.1
   dart_payway: ^2.0.0
   url_launcher: ^6.3.1
   qr_flutter: ^4.1.0
   intl: ^0.20.2
-  google_fonts: ^6.2.1
   web: ^1.1.0
 
 dev_dependencies:
@@ -32,3 +33,42 @@ flutter:
   assets:
     - assets/images/hero-novatrend-skin.jpg
     - assets/images/footer-novatrend-ritual.jpg
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-400.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-500.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-600.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-700.ttf
+          weight: 700
+        - asset: assets/fonts/Inter-800.ttf
+          weight: 800
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope-500.ttf
+          weight: 500
+        - asset: assets/fonts/Manrope-600.ttf
+          weight: 600
+        - asset: assets/fonts/Manrope-700.ttf
+          weight: 700
+        - asset: assets/fonts/Manrope-800.ttf
+          weight: 800
+    - family: BarlowCondensed
+      fonts:
+        - asset: assets/fonts/BarlowCondensed-600.ttf
+          weight: 600
+        - asset: assets/fonts/BarlowCondensed-700.ttf
+          weight: 700
+    - family: NotoSansKhmer
+      fonts:
+        - asset: assets/fonts/NotoSansKhmer-400.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSansKhmer-500.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSansKhmer-600.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSansKhmer-700.ttf
+          weight: 700

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/l10n/nova_strings.dart';
 import '../../core/theme/app_theme.dart';
 
 /// Semantic dot + pill status indicator used across Orders, Checkout, Receipts, and Admin.
@@ -72,7 +73,7 @@ class NovaStatusPill extends StatelessWidget {
             const SizedBox(width: 5),
           ],
           Text(
-            formatLabel(status),
+            NovaStrings.of(context).statusLabel(status),
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w600,

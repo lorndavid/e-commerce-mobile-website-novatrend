@@ -1,11 +1,11 @@
 {
-    "name": "novatrend_mobile",
-    "short_name": "novatrend_mobile",
+    "name": "NovaTrend Skin",
+    "short_name": "NovaTrend",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#103D2D",
+    "theme_color": "#103D2D",
+    "description": "Authentic Korean & French skincare in Cambodia with native ABA KHQR checkout.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -1,0 +1,322 @@
+part of 'shop_screen.dart';
+
+String _resolveBrandName(List<Brand> brands, String slug) {
+  for (final brand in brands) {
+    if (brand.slug == slug) {
+      return cleanCatalogLabel(brand.name);
+    }
+  }
+  return cleanCatalogLabel(slug);
+}
+
+class _ShopCategoryStrip extends StatelessWidget {
+  const _ShopCategoryStrip({
+    required this.categories,
+    required this.selectedCategory,
+    required this.horizontalPadding,
+    required this.textScale,
+    required this.onSelect,
+  });
+
+  final List<Category> categories;
+  final String? selectedCategory;
+  final double horizontalPadding;
+  final double textScale;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NovaStrings.of(context);
+    final stripHeight = 38.0 * textScale.clamp(1.0, 1.35);
+
+    return SizedBox(
+      height: stripHeight,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+        children: [
+          _CategoryPill(
+            label: l10n.all,
+            selected: selectedCategory == null,
+            onTap: () {
+              if (selectedCategory == null) return;
+              onSelect(null);
+            },
+          ),
+          for (final cat in categories)
+            _CategoryPill(
+              label: cleanCatalogLabel(cat.name),
+              selected: selectedCategory == cat.slug,
+              onTap: () =>
+                  onSelect(selectedCategory == cat.slug ? null : cat.slug),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShopResultsToolbar extends StatelessWidget {
+  const _ShopResultsToolbar({
+    required this.loading,
+    required this.displayTotal,
+    required this.sort,
+    required this.horizontalPadding,
+    required this.maxSortWidth,
+    required this.onOpenSort,
+  });
+
+  final bool loading;
+  final int displayTotal;
+  final String sort;
+  final double horizontalPadding;
+  final double maxSortWidth;
+  final VoidCallback onOpenSort;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NovaStrings.of(context);
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(horizontalPadding, 2, horizontalPadding, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              loading
+                  ? (l10n.isKhmer
+                        ? 'កំពុងផ្ទុកផលិតផល...'
+                        : 'Loading catalog...')
+                  : l10n.productsCountLabel(displayTotal),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: NovaTypography.bodySmall(
+                color: NovaColors.inkSecondary,
+                fontWeight: FontWeight.w500,
+              ).copyWith(fontFeatures: NovaTypography.tabular),
+            ),
+          ),
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxSortWidth),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(NovaRadius.pill),
+              onTap: onOpenSort,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: NovaColors.bgSoft,
+                  borderRadius: BorderRadius.circular(NovaRadius.pill),
+                  border: Border.all(color: NovaColors.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.swap_vert_rounded,
+                      size: 14,
+                      color: NovaColors.inkSecondary,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        _shopSortLabel(sort, l10n),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: NovaColors.inkPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShopActiveFiltersBar extends StatelessWidget {
+  const _ShopActiveFiltersBar({
+    required this.brands,
+    required this.selectedBrand,
+    required this.selectedSkinType,
+    required this.minPrice,
+    required this.maxPrice,
+    required this.inStockOnly,
+    required this.horizontalPadding,
+    required this.onRemoveBrand,
+    required this.onRemoveSkinType,
+    required this.onRemovePrice,
+    required this.onRemoveInStock,
+    required this.onClearAll,
+  });
+
+  final List<Brand> brands;
+  final String? selectedBrand;
+  final String? selectedSkinType;
+  final double? minPrice;
+  final double? maxPrice;
+  final bool inStockOnly;
+  final double horizontalPadding;
+  final VoidCallback onRemoveBrand;
+  final VoidCallback onRemoveSkinType;
+  final VoidCallback onRemovePrice;
+  final VoidCallback onRemoveInStock;
+  final VoidCallback onClearAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NovaStrings.of(context);
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(horizontalPadding, 0, horizontalPadding, 10),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (selectedBrand != null)
+            _ActiveFilterTag(
+              label: _resolveBrandName(brands, selectedBrand!),
+              onRemove: onRemoveBrand,
+            ),
+          if (selectedSkinType != null)
+            _ActiveFilterTag(
+              label: selectedSkinType!,
+              onRemove: onRemoveSkinType,
+            ),
+          if (minPrice != null || maxPrice != null)
+            _ActiveFilterTag(
+              label: _formatPriceRangeLabel(
+                minPrice ?? 0.0,
+                maxPrice ?? _maxPriceBound,
+              ),
+              onRemove: onRemovePrice,
+            ),
+          if (inStockOnly)
+            _ActiveFilterTag(
+              label: l10n.inStockOnly,
+              onRemove: onRemoveInStock,
+            ),
+          TextButton(
+            onPressed: onClearAll,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 28),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              l10n.clearAll,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryPill extends StatelessWidget {
+  const _CategoryPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color: selected ? NovaColors.greenPrimary : NovaColors.bgSoft,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: selected ? NovaColors.greenPrimary : NovaColors.border,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Center(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: selected ? Colors.white : NovaColors.inkPrimary,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ActiveFilterTag extends StatelessWidget {
+  const _ActiveFilterTag({required this.label, required this.onRemove});
+
+  final String label;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
+      decoration: BoxDecoration(
+        color: NovaColors.greenSoft,
+        borderRadius: BorderRadius.circular(NovaRadius.pill),
+        border: Border.all(
+          color: NovaColors.greenPrimary.withValues(alpha: 0.2),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: NovaColors.greenPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          InkWell(
+            borderRadius: BorderRadius.circular(99),
+            onTap: onRemove,
+            child: const Icon(
+              Icons.close_rounded,
+              size: 14,
+              color: NovaColors.greenPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

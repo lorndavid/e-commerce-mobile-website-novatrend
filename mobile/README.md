@@ -6,7 +6,7 @@ Native Android mobile storefront & staff companion app for **NovaTrend Skin**, c
 - **Same Editorial Storefront Design**: Deep botanical emerald (`#164A36` / `#134431`), condensed `NOVATREND SKIN` hero wordmark with left-facing studio hero banner, dual **USD / KHR** currency switching, and clean product cards.
 - **Full Customer Flow**: Home collections, Search + Category/Brand/Sort filters, Product details with live FEFO stock & variant selection, Guest (`X-Cart-Token`) + Authenticated Cart sync, Wishlist, Saved Addresses, and Order Tracking timeline.
 - **Native ABA PayWay Mobile Checkout (`abapay_khqr_deeplink`) + Full Official API Suite**:
-  - **Website-Aligned Checkout + Compact Native KHQR Modal (`khqr_checkout_sheet.dart`)**: Mirrors the website's exact 3-step progress bar, responsive 7:5 layout, 25-province Cambodia dropdown, and 2 clean payment cards (**ABA KHQR** + separated **Cash on Delivery (COD)**). Opens a compact floating modal/bottom sheet with the official NBC Bakong KHQR card (responsive sizing with zero cut-off buttons), live pulsing **2.5s auto-verify** (`check-transaction-2`, supporting both USD and cross-currency KHR wallet scans in ABA Mobile UAT Sandbox) + animated **Payment Approved!** celebration, `Download QR` PNG export, `Copy KHQR`, `Verify Now`, `OPEN ABA MOBILE APP` (`abamobilebank://` deep link with store fallback), `Cancel Payment` (`close-transaction`), compact pinned totals bar, and the website-aligned **`Success`** receipt screen with `Download Receipt`.
+  - **Minimal Native KHQR Modal (`khqr_checkout_sheet.dart`)**: Opens a compact floating modal/bottom sheet focused strictly on the official NBC Bakong KHQR card (Bakong Red `#E1232E` fold header, merchant name, tabular amount, dashed divider, unobstructed QR) and a single **`Open with ABA Bank`** (`abamobilebank://`) action, while silent **2.5s auto-verify** (`check-transaction-2`), app-resume checks, and cold-start `novatrend://payway-callback` deep-link recovery (`NovaDeepLinkService` in `lib/app/nova_app.dart`) run transparently. Dismissing returns to recovery controls (`Re-open ABA KHQR`, `Verify Payment Status`, `New QR Session`, `Close Transaction`) inside `checkout_screen.dart`. On approval, `OrderSuccessScreen` displays verified ABA metadata with **Download Receipt** (public `Downloads/NovaTrend/` via Android `MediaStore.Downloads`) and native **Share**.
   - **All 6 Official Server-Signed PayWay APIs** (keys kept strictly inside Laravel `backend/.env`):
     1. `purchase` (`abapay_khqr_deeplink` + Base64 `return_deeplink` `novatrend://payway-callback` + 15-min `lifetime`)
     2. `check-transaction-2` (live 3s polling + app-resume verification within 7-day window; official codes `0/2/3/4/7`)
@@ -50,6 +50,31 @@ cd mobile
 flutter pub get
 flutter analyze --no-fatal-infos
 flutter test
-flutter build apk --debug
-flutter build web
+flutter build apk --release --dart-define=API_BASE_URL=https://api.yourdomain.com
+flutter build web --release
 ```
+
+## Release Security, Offline Support & iOS Deep-Link Setup
+- **Encrypted Tokens & Offline Home Feed**: Access bearer tokens are persisted through `flutter_secure_storage` (legacy plaintext `SharedPreferences` tokens are migrated and deleted once on initialize). The latest `/home` JSON snapshot is cached per origin so startup shows saved catalog data offline with a retry banner.
+- **Bundled Offline Fonts & Disk Image Cache**: Static TTF weights for `Inter`, `Manrope`, `BarlowCondensed`, and `NotoSansKhmer` are bundled under `assets/fonts/`. Remote images use `cached_network_image` on native builds and browser caching on Web.
+- **HTTPS-Only Release Builds**: `android:usesCleartextTraffic` is `false` in `android/app/src/main/AndroidManifest.xml` and enabled strictly in `android/app/src/debug/AndroidManifest.xml` for emulator (`10.0.2.2:8080`) and LAN development. Point production builds at an HTTPS API via `--dart-define=API_BASE_URL=https://...`.
+- **iOS Runner (Optional, macOS/Xcode)**: No `mobile/ios/` project is checked in yet. When generating one (`flutter create --platforms=ios .`), add the following entries to `ios/Runner/Info.plist` so ABA Mobile deep links and callbacks work on iPhone:
+  ```xml
+  <key>LSApplicationQueriesSchemes</key>
+  <array>
+      <string>abamobilebank</string>
+  </array>
+  <key>CFBundleURLTypes</key>
+  <array>
+      <dict>
+          <key>CFBundleTypeRole</key>
+          <string>Editor</string>
+          <key>CFBundleURLName</key>
+          <string>com.novatrend.novatrend_mobile</string>
+          <key>CFBundleURLSchemes</key>
+          <array>
+              <string>novatrend</string>
+          </array>
+      </dict>
+  </array>
+  ```

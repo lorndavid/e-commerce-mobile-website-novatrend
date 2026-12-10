@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 import 'app_radius.dart';
@@ -36,14 +35,15 @@ class NovaTheme {
     double letterSpacing = -0.35,
     double height = 1.18,
   }) {
-    final khmerFam = GoogleFonts.notoSansKhmer().fontFamily;
-    return GoogleFonts.manrope(
+    return TextStyle(
+      fontFamily: NovaTypography.displayFamily,
+      fontFamilyFallback: NovaTypography.khmerFallback,
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
       letterSpacing: letterSpacing,
       height: height,
-    ).copyWith(fontFamilyFallback: khmerFam != null ? [khmerFam] : null);
+    );
   }
 
   static ThemeData light({bool isKhmer = false}) {
@@ -155,10 +155,14 @@ class NovaTheme {
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
           shape: const StadiumBorder(),
-          textStyle: GoogleFonts.inter(
-            fontSize: 13,
+          textStyle: TextStyle(
+            fontFamily: isKhmer
+                ? NovaTypography.khmerFamily
+                : NovaTypography.sansFamily,
+            fontFamilyFallback: NovaTypography.khmerFallback,
+            fontSize: 13.5,
             fontWeight: FontWeight.w600,
-            letterSpacing: 0.45,
+            letterSpacing: isKhmer ? 0 : 0.1,
           ),
         ),
       ),
@@ -170,10 +174,14 @@ class NovaTheme {
           minimumSize: const Size(0, 46),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
           shape: const StadiumBorder(),
-          textStyle: GoogleFonts.inter(
+          textStyle: TextStyle(
+            fontFamily: isKhmer
+                ? NovaTypography.khmerFamily
+                : NovaTypography.sansFamily,
+            fontFamilyFallback: NovaTypography.khmerFallback,
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            letterSpacing: 0.15,
+            letterSpacing: isKhmer ? 0 : 0.1,
           ),
         ),
       ),
@@ -181,7 +189,11 @@ class NovaTheme {
         style: TextButton.styleFrom(
           foregroundColor: NovaColors.greenPrimary,
           minimumSize: const Size(44, 40),
-          textStyle: GoogleFonts.inter(
+          textStyle: TextStyle(
+            fontFamily: isKhmer
+                ? NovaTypography.khmerFamily
+                : NovaTypography.sansFamily,
+            fontFamilyFallback: NovaTypography.khmerFallback,
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),

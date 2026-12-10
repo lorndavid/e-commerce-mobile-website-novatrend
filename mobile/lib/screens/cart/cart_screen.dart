@@ -39,7 +39,7 @@ class _CartScreenState extends State<CartScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Removed $name from bag'),
+          content: Text('${l10n.itemRemovedFromBag}: $name'),
           duration: const Duration(seconds: 4),
           action: SnackBarAction(
             label: l10n.undo,
@@ -119,7 +119,7 @@ class _CartScreenState extends State<CartScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Refresh bag',
+            tooltip: l10n.refresh,
             icon: const Icon(Icons.refresh_rounded, size: 21),
             onPressed: () async {
               NovaMotion.hapticSelection();
@@ -286,7 +286,10 @@ class _CartSummaryPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (asCard) ...[
-          Text('Order summary', style: NovaTypography.headingSmall()),
+          Text(
+            l10n.stepSummaryShort,
+            style: NovaTypography.headingSmall(isKhmer: l10n.isKhmer),
+          ),
           const SizedBox(height: 16),
         ],
         _SummaryLine(

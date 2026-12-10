@@ -34,9 +34,13 @@ class NovaTrendRepository {
     return (env.data as Map<String, dynamic>?) ?? const {};
   }
 
-  Future<HomePageData> getHome() async {
+  Future<Map<String, dynamic>> getHomeRaw() async {
     final env = await client.get('/home');
-    return HomePageData.fromJson((env.data as Map<String, dynamic>?) ?? const {});
+    return (env.data as Map<String, dynamic>?) ?? const {};
+  }
+
+  Future<HomePageData> getHome() async {
+    return HomePageData.fromJson(await getHomeRaw());
   }
 
   Future<ProductsPageResult> getProducts({

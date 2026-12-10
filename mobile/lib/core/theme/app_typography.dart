@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
-/// Editorial skincare typography system pairing Manrope, Inter, Barlow Condensed,
-/// and Noto Sans Khmer fallback for clean English + Khmer rendering.
+/// Editorial skincare typography system powered by locally bundled offline fonts:
+/// `Manrope`, `Inter`, `BarlowCondensed`, and `NotoSansKhmer` fallback for crisp,
+/// zero-flicker English and Khmer rendering with no runtime font fetches.
 class NovaTypography {
   NovaTypography._();
 
+  static const String sansFamily = 'Inter';
+  static const String displayFamily = 'Manrope';
+  static const String wordmarkFamily = 'BarlowCondensed';
+  static const String khmerFamily = 'NotoSansKhmer';
+  static const List<String> khmerFallback = [khmerFamily];
   static const List<FontFeature> tabular = [FontFeature.tabularFigures()];
-
-  static List<String> _khmerFallback() {
-    final fam = GoogleFonts.notoSansKhmer().fontFamily;
-    return fam != null ? [fam] : const <String>[];
-  }
 
   static TextStyle wordmark({
     double fontSize = 22,
@@ -21,7 +21,8 @@ class NovaTypography {
     double height = 1.0,
     FontWeight fontWeight = FontWeight.w700,
   }) {
-    return GoogleFonts.barlowCondensed(
+    return TextStyle(
+      fontFamily: wordmarkFamily,
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
@@ -35,13 +36,15 @@ class NovaTypography {
     double? fontSize,
     bool isKhmer = false,
   }) {
-    return GoogleFonts.manrope(
+    return TextStyle(
+      fontFamily: isKhmer ? khmerFamily : displayFamily,
+      fontFamilyFallback: khmerFallback,
       fontSize: fontSize ?? 38,
       fontWeight: FontWeight.w700,
       color: color,
       letterSpacing: isKhmer ? 0 : -0.9,
       height: isKhmer ? 1.32 : 1.08,
-    ).copyWith(fontFamilyFallback: _khmerFallback());
+    );
   }
 
   static TextStyle displayMedium({
@@ -49,13 +52,15 @@ class NovaTypography {
     double? fontSize,
     bool isKhmer = false,
   }) {
-    return GoogleFonts.manrope(
+    return TextStyle(
+      fontFamily: isKhmer ? khmerFamily : displayFamily,
+      fontFamilyFallback: khmerFallback,
       fontSize: fontSize ?? 30,
       fontWeight: FontWeight.w700,
       color: color,
       letterSpacing: isKhmer ? 0 : -0.65,
       height: isKhmer ? 1.32 : 1.12,
-    ).copyWith(fontFamilyFallback: _khmerFallback());
+    );
   }
 
   static TextStyle headingLarge({
@@ -63,13 +68,15 @@ class NovaTypography {
     FontWeight fontWeight = FontWeight.w700,
     bool isKhmer = false,
   }) {
-    return GoogleFonts.manrope(
+    return TextStyle(
+      fontFamily: isKhmer ? khmerFamily : displayFamily,
+      fontFamilyFallback: khmerFallback,
       fontSize: 24,
       fontWeight: fontWeight,
       color: color,
       letterSpacing: isKhmer ? 0 : -0.45,
       height: isKhmer ? 1.35 : 1.18,
-    ).copyWith(fontFamilyFallback: _khmerFallback());
+    );
   }
 
   static TextStyle headingMedium({
@@ -77,13 +84,15 @@ class NovaTypography {
     FontWeight fontWeight = FontWeight.w700,
     bool isKhmer = false,
   }) {
-    return GoogleFonts.manrope(
+    return TextStyle(
+      fontFamily: isKhmer ? khmerFamily : displayFamily,
+      fontFamilyFallback: khmerFallback,
       fontSize: 20,
       fontWeight: fontWeight,
       color: color,
       letterSpacing: isKhmer ? 0 : -0.35,
       height: isKhmer ? 1.36 : 1.2,
-    ).copyWith(fontFamilyFallback: _khmerFallback());
+    );
   }
 
   static TextStyle headingSmall({
@@ -91,13 +100,15 @@ class NovaTypography {
     FontWeight fontWeight = FontWeight.w700,
     bool isKhmer = false,
   }) {
-    return GoogleFonts.manrope(
+    return TextStyle(
+      fontFamily: isKhmer ? khmerFamily : displayFamily,
+      fontFamilyFallback: khmerFallback,
       fontSize: 17,
       fontWeight: fontWeight,
       color: color,
       letterSpacing: isKhmer ? 0 : -0.25,
       height: isKhmer ? 1.38 : 1.24,
-    ).copyWith(fontFamilyFallback: _khmerFallback());
+    );
   }
 
   static TextStyle bodyLarge({
@@ -105,12 +116,14 @@ class NovaTypography {
     FontWeight fontWeight = FontWeight.w400,
     bool isKhmer = false,
   }) {
-    return GoogleFonts.inter(
+    return TextStyle(
+      fontFamily: isKhmer ? khmerFamily : sansFamily,
+      fontFamilyFallback: khmerFallback,
       fontSize: 16,
       fontWeight: fontWeight,
       color: color,
       height: isKhmer ? 1.65 : 1.5,
-    ).copyWith(fontFamilyFallback: _khmerFallback());
+    );
   }
 
   static TextStyle bodyMedium({
@@ -118,12 +131,14 @@ class NovaTypography {
     FontWeight fontWeight = FontWeight.w400,
     bool isKhmer = false,
   }) {
-    return GoogleFonts.inter(
+    return TextStyle(
+      fontFamily: isKhmer ? khmerFamily : sansFamily,
+      fontFamilyFallback: khmerFallback,
       fontSize: 14,
       fontWeight: fontWeight,
       color: color,
       height: isKhmer ? 1.62 : 1.48,
-    ).copyWith(fontFamilyFallback: _khmerFallback());
+    );
   }
 
   static TextStyle bodySmall({
@@ -131,12 +146,14 @@ class NovaTypography {
     FontWeight fontWeight = FontWeight.w400,
     bool isKhmer = false,
   }) {
-    return GoogleFonts.inter(
+    return TextStyle(
+      fontFamily: isKhmer ? khmerFamily : sansFamily,
+      fontFamilyFallback: khmerFallback,
       fontSize: 12.5,
       fontWeight: fontWeight,
       color: color,
       height: isKhmer ? 1.55 : 1.42,
-    ).copyWith(fontFamilyFallback: _khmerFallback());
+    );
   }
 
   static TextStyle caption({
@@ -144,25 +161,29 @@ class NovaTypography {
     FontWeight fontWeight = FontWeight.w500,
     bool isKhmer = false,
   }) {
-    return GoogleFonts.inter(
+    return TextStyle(
+      fontFamily: isKhmer ? khmerFamily : sansFamily,
+      fontFamilyFallback: khmerFallback,
       fontSize: 11,
       fontWeight: fontWeight,
       color: color,
       height: isKhmer ? 1.48 : 1.3,
-    ).copyWith(fontFamilyFallback: _khmerFallback());
+    );
   }
 
   static TextStyle eyebrow({
     Color color = NovaColors.greenSecondary,
     double fontSize = 10.5,
   }) {
-    return GoogleFonts.inter(
+    return TextStyle(
+      fontFamily: sansFamily,
+      fontFamilyFallback: khmerFallback,
       fontSize: fontSize,
       fontWeight: FontWeight.w600,
-      letterSpacing: 1.15,
+      letterSpacing: 1.0,
       color: color,
       height: 1.25,
-    ).copyWith(fontFamilyFallback: _khmerFallback());
+    );
   }
 
   static TextStyle price({
@@ -171,7 +192,9 @@ class NovaTypography {
     Color color = NovaColors.inkPrimary,
     bool strikethrough = false,
   }) {
-    return GoogleFonts.inter(
+    return TextStyle(
+      fontFamily: sansFamily,
+      fontFamilyFallback: khmerFallback,
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
@@ -179,9 +202,7 @@ class NovaTypography {
       height: 1.2,
       decoration: strikethrough ? TextDecoration.lineThrough : null,
       decorationColor: color,
-    ).copyWith(
       fontFeatures: tabular,
-      fontFamilyFallback: _khmerFallback(),
     );
   }
 
@@ -201,11 +222,8 @@ class NovaTypography {
   }
 
   static TextTheme textTheme({bool isKhmer = false}) {
-    final fallback = _khmerFallback();
-    final base = isKhmer
-        ? GoogleFonts.notoSansKhmerTextTheme()
-        : GoogleFonts.interTextTheme();
-    return base
+    final primary = isKhmer ? khmerFamily : sansFamily;
+    return Typography.material2021().black
         .copyWith(
           displayLarge: displayLarge(isKhmer: isKhmer),
           displayMedium: displayMedium(isKhmer: isKhmer),
@@ -221,9 +239,10 @@ class NovaTypography {
           labelSmall: caption(isKhmer: isKhmer),
         )
         .apply(
+          fontFamily: primary,
           bodyColor: NovaColors.inkPrimary,
           displayColor: NovaColors.inkPrimary,
-          fontFamilyFallback: fallback,
+          fontFamilyFallback: khmerFallback,
         );
   }
 }

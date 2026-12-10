@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/l10n/nova_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/cart_order_models.dart';
@@ -118,7 +119,7 @@ class _TimelineRow extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          NovaStatusPill.formatLabel(entry.toStatus),
+                          NovaStrings.of(context).statusLabel(entry.toStatus),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,

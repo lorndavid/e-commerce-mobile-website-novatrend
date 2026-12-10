@@ -1,9 +1,12 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'nova_skeleton.dart';
 
-/// Network image wrapper with warm shimmer loading backdrop, smooth cross-fade
-/// when the first frame decodes, and a calm minimalist botanical fallback.
+/// Network image wrapper backed by persistent disk caching on native platforms
+/// (and browser HTTP caching on Web), with a shimmer loading backdrop and a
+/// restrained botanical fallback.
 class NovaNetworkImage extends StatelessWidget {
   const NovaNetworkImage({
     super.key,
@@ -17,6 +20,10 @@ class NovaNetworkImage extends StatelessWidget {
     this.compactFallback = false,
   });
 
+  /// Uses `cached_network_image` disk caching on non-Web native app builds.
+  /// Tests without cache-manager platform channels may override this to `false`.
+  static bool useDiskCache = !kIsWeb;
+
   final String url;
   final BoxFit fit;
   final double? width;
@@ -29,28 +36,45 @@ class NovaNetworkImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final trimmed = url.trim();
-    Widget child = trimmed.isEmpty
-        ? _fallback()
-        : Image.network(
-            trimmed,
-            width: width,
-            height: height,
-            fit: fit,
-            semanticLabel: semanticLabel,
-            gaplessPlayback: true,
-            frameBuilder: (context, img, frame, wasSync) {
-              if (wasSync || frame != null) {
-                return AnimatedOpacity(
-                  opacity: 1.0,
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOut,
-                  child: img,
-                );
-              }
-              return _loadingPlaceholder();
-            },
-            errorBuilder: (_, _, _) => _fallback(),
-          );
+    Widget child;
+    if (trimmed.isEmpty) {
+      child = _fallback();
+    } else if (useDiskCache) {
+      child = CachedNetworkImage(
+        imageUrl: trimmed,
+        width: width,
+        height: height,
+        fit: fit,
+        fadeInDuration: const Duration(milliseconds: 220),
+        fadeOutDuration: const Duration(milliseconds: 100),
+        placeholder: (_, _) => _loadingPlaceholder(),
+        errorWidget: (_, _, _) => _fallback(),
+      );
+      if (semanticLabel != null && semanticLabel!.isNotEmpty) {
+        child = Semantics(image: true, label: semanticLabel, child: child);
+      }
+    } else {
+      child = Image.network(
+        trimmed,
+        width: width,
+        height: height,
+        fit: fit,
+        semanticLabel: semanticLabel,
+        gaplessPlayback: true,
+        frameBuilder: (context, img, frame, wasSync) {
+          if (wasSync || frame != null) {
+            return AnimatedOpacity(
+              opacity: 1.0,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              child: img,
+            );
+          }
+          return _loadingPlaceholder();
+        },
+        errorBuilder: (_, _, _) => _fallback(),
+      );
+    }
 
     if (borderRadius != null) {
       child = ClipRRect(borderRadius: borderRadius!, child: child);

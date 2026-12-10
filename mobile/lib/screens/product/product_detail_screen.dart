@@ -6,6 +6,7 @@ import '../../core/animations/app_motion.dart';
 import '../../core/l10n/nova_strings.dart';
 import '../../core/responsive/responsive_layout.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/file_export_helper.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/catalog_models.dart';
 import '../../providers/app_state.dart';
@@ -113,24 +114,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Future<void> _shareProduct(Product product, ProductVariant? variant) async {
     NovaMotion.hapticSelection();
     final state = context.read<AppState>();
+    final l10n = NovaStrings.of(context);
     final brand = cleanCatalogLabel(product.brand?.name);
     final name = cleanCatalogLabel(product.name);
     final price = state.formatPrice(
       pair: variant?.pricing,
       usdAmount: variant?.effectivePrice,
     );
-    final shareText = '${brand.isNotEmpty ? '$brand — ' : ''}$name ($price)\n'
-        'Authentic skincare at NovaTrend Skin · ${product.slug}';
-    await Clipboard.setData(ClipboardData(text: shareText));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Product details copied to clipboard.'),
-          duration: Duration(seconds: 2),
-        ),
-      );
+    final text = '${brand.isNotEmpty ? '$brand — ' : ''}$name ($price)\n'
+        'NovaTrend Skin · ${product.slug}';
+    final shared = await sharePlainText(text: text, subject: name);
+    if (!shared) {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(l10n.linkCopiedToShare),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+    }
   }
 
   Future<void> _toggleWishlist(Product product, ProductVariant? variant) async {
@@ -140,9 +145,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text('Sign in under Account to save favorites.'),
-            duration: Duration(seconds: 2),
+          SnackBar(
+            content: Text(NovaStrings.of(context).signInForWishlist),
+            duration: const Duration(seconds: 2),
           ),
         );
       return;
@@ -176,7 +181,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         backgroundColor: NovaColors.bgMain,
         appBar: AppBar(),
         body: NovaErrorView(
-          message: _error ?? 'Product not found.',
+          message: _error ?? l10n.productUnavailable,
           onRetry: _loadLatestProduct,
         ),
       );
@@ -551,9 +556,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         // Variant Selector
         if (product.variants.isNotEmpty) ...[
           const SizedBox(height: 24),
-          const Text(
-            'Size / Variant',
-            style: TextStyle(
+          Text(
+            l10n.selectOption,
+            style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
               color: NovaColors.inkPrimary,
@@ -576,9 +581,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         const SizedBox(height: 22),
         Row(
           children: [
-            const Text(
-              'Quantity',
-              style: TextStyle(
+            Text(
+              l10n.quantityLabel,
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: NovaColors.inkPrimary,
@@ -643,25 +648,25 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             borderRadius: BorderRadius.circular(NovaRadius.card),
             border: Border.all(color: NovaColors.border),
           ),
-          child: const Wrap(
+          child: Wrap(
             spacing: 16,
             runSpacing: 12,
             children: [
               _TrustItem(
                 icon: Icons.verified_outlined,
-                label: 'Authentic & batch verified',
+                label: l10n.trustBatch,
               ),
               _TrustItem(
                 icon: Icons.spa_outlined,
-                label: 'Korean & French skincare',
+                label: l10n.trustOrigin,
               ),
               _TrustItem(
                 icon: Icons.local_shipping_outlined,
-                label: 'Cambodia delivery (1–3 days)',
+                label: l10n.trustDelivery,
               ),
               _TrustItem(
                 icon: Icons.qr_code_2_rounded,
-                label: 'Secure ABA KHQR & COD',
+                label: l10n.trustKhqr,
               ),
             ],
           ),
@@ -671,9 +676,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         if (details != null) ...[
           if (details.skinTypes.isNotEmpty) ...[
             const SizedBox(height: 26),
-            const Text(
-              'Suitable skin types',
-              style: TextStyle(
+            Text(
+              l10n.suitableSkinTypes,
+              style: const TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
                 color: NovaColors.inkPrimary,
@@ -748,9 +753,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           ],
           if (details.benefits.isNotEmpty) ...[
             const SizedBox(height: 24),
-            const Text(
-              'Key benefits',
-              style: TextStyle(
+            Text(
+              l10n.keyBenefits,
+              style: const TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
                 color: NovaColors.inkPrimary,
@@ -796,20 +801,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         const SizedBox(height: 16),
         if (details?.howToUse != null && details!.howToUse!.trim().isNotEmpty)
           _EditorialAccordion(
-            title: 'How to use',
+            title: l10n.howToUse,
             content: details.howToUse!.trim(),
             initiallyExpanded: true,
           ),
         if (details?.ingredients != null &&
             details!.ingredients!.trim().isNotEmpty)
           _EditorialAccordion(
-            title: 'Full ingredients',
+            title: l10n.fullIngredients,
             content: details.ingredients!.trim(),
           ),
         if (product.description != null &&
             product.description!.trim().isNotEmpty)
           _EditorialAccordion(
-            title: 'Formula overview',
+            title: l10n.formulaOverview,
             content: product.description!.trim(),
           ),
         if (details?.precautions != null &&

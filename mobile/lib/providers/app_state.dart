@@ -1,16 +1,64 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config/api_config.dart';
 import '../core/network/api_client.dart';
+import '../core/storage/secure_token_storage.dart';
 import '../core/utils/formatters.dart';
 import '../models/cart_order_models.dart';
 import '../models/catalog_models.dart';
 import '../models/user_admin_models.dart';
 import '../services/novatrend_repository.dart';
 
+/// Persisted minimal reference for an in-flight ABA PayWay mobile session so
+/// cold-start `novatrend://payway-callback` returns can verify server-side even
+/// if Android evicted the process while the user completed payment.
+class PendingPayWayOrder {
+  const PendingPayWayOrder({
+    required this.orderNumber,
+    this.tranId,
+    this.email,
+    this.phone,
+    this.savedAtIso,
+  });
+
+  final String orderNumber;
+  final String? tranId;
+  final String? email;
+  final String? phone;
+  final String? savedAtIso;
+
+  bool get isFresh {
+    final dt = savedAtIso != null ? DateTime.tryParse(savedAtIso!) : null;
+    if (dt == null) return true;
+    return DateTime.now().toUtc().difference(dt.toUtc()).inHours < 24;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'order_number': orderNumber,
+        if (tranId != null && tranId!.isNotEmpty) 'tran_id': tranId,
+        if (email != null && email!.isNotEmpty) 'email': email,
+        if (phone != null && phone!.isNotEmpty) 'phone': phone,
+        'saved_at': savedAtIso ?? DateTime.now().toUtc().toIso8601String(),
+      };
+
+  static PendingPayWayOrder? fromJson(Map<String, dynamic> json) {
+    final orderNumber = (json['order_number'] as String?)?.trim();
+    if (orderNumber == null || orderNumber.isEmpty) return null;
+    return PendingPayWayOrder(
+      orderNumber: orderNumber,
+      tranId: (json['tran_id'] as String?)?.trim(),
+      email: (json['email'] as String?)?.trim(),
+      phone: (json['phone'] as String?)?.trim(),
+      savedAtIso: (json['saved_at'] as String?)?.trim(),
+    );
+  }
+}
+
 class AppState extends ChangeNotifier {
-  AppState({http.Client? httpClient}) {
+  AppState({http.Client? httpClient, TokenStorage? tokenStorage})
+      : _tokenStorage = tokenStorage ?? const SecureTokenStorage() {
     _apiClient = NovaApiClient(
       httpClient: httpClient,
       getOrigin: () => _apiOrigin,
@@ -23,11 +71,14 @@ class AppState extends ChangeNotifier {
   }
 
   static const _kApiOrigin = 'nt_api_origin';
-  static const _kAccessToken = 'nt_access_token';
+  static const _kLegacyAccessToken = 'nt_access_token';
   static const _kGuestCartToken = 'nt_guest_cart_token';
   static const _kCurrency = 'nt_currency';
   static const _kLanguage = 'nt_language';
+  static const _kHomeCachePrefix = 'nt_home_cache_v1_';
+  static const _kPendingPayWayOrder = 'nt_pending_payway_order';
 
+  final TokenStorage _tokenStorage;
   late final NovaApiClient _apiClient;
   late final NovaTrendRepository repository;
 
@@ -46,6 +97,7 @@ class AppState extends ChangeNotifier {
   UserProfile? _user;
   HomePageData? _homeData;
   bool _homeLoading = false;
+  bool _isShowingCachedHome = false;
   String? _homeError;
 
   CartData _cart = const CartData();
@@ -54,6 +106,8 @@ class AppState extends ChangeNotifier {
   List<WishlistItem> _wishlist = const [];
   String? _shopCategoryFilter;
   String? _shopBrandFilter;
+  PendingPayWayOrder? _pendingPayWayOrder;
+  String? _queuedTrackOrderNumber;
 
   // Lazily initialized so Flutter Web (DDC) stateful hot reload on an existing
   // AppState instance never hits `undefined` field access errors.
@@ -85,6 +139,7 @@ class AppState extends ChangeNotifier {
 
   HomePageData? get homeData => _homeData;
   bool get homeLoading => _homeLoading;
+  bool get isShowingCachedHome => _isShowingCachedHome;
   String? get homeError => _homeError;
 
   CartData get cart => _cart;
@@ -94,6 +149,50 @@ class AppState extends ChangeNotifier {
   List<WishlistItem> get wishlist => _wishlist;
   String? get shopCategoryFilter => _shopCategoryFilter;
   String? get shopBrandFilter => _shopBrandFilter;
+  PendingPayWayOrder? get pendingPayWayOrder =>
+      _pendingPayWayOrder?.isFresh == true ? _pendingPayWayOrder : null;
+  String? get queuedTrackOrderNumber => _queuedTrackOrderNumber;
+
+  String _homeCacheKey(String origin) => '$_kHomeCachePrefix$origin';
+
+  void _hydrateCachedHome() {
+    final raw = _prefs?.getString(_homeCacheKey(_apiOrigin));
+    if (raw == null || raw.isEmpty) {
+      _isShowingCachedHome = false;
+      return;
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        final cached = HomePageData.fromJson(decoded);
+        _homeData = cached;
+        _exchangeRate = cached.usdToKhrRate;
+        _isShowingCachedHome = true;
+        registerCatalogProducts(cached.featuredProducts);
+        registerCatalogProducts(cached.newArrivals);
+      }
+    } catch (_) {
+      _isShowingCachedHome = false;
+    }
+  }
+
+  void _hydratePendingPayWayOrder() {
+    final raw = _prefs?.getString(_kPendingPayWayOrder);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        final parsed = PendingPayWayOrder.fromJson(decoded);
+        if (parsed != null && parsed.isFresh) {
+          _pendingPayWayOrder = parsed;
+        } else {
+          _prefs?.remove(_kPendingPayWayOrder);
+        }
+      }
+    } catch (_) {
+      _prefs?.remove(_kPendingPayWayOrder);
+    }
+  }
 
   Future<void> initialize() async {
     _prefs = await SharedPreferences.getInstance();
@@ -102,10 +201,23 @@ class AppState extends ChangeNotifier {
     if (savedOrigin != null && savedOrigin != _apiOrigin) {
       await _prefs?.setString(_kApiOrigin, _apiOrigin);
     }
-    _accessToken = _prefs?.getString(_kAccessToken);
+
+    // Read bearer token from encrypted storage, migrating any legacy plaintext entry once.
+    _accessToken = await _tokenStorage.readAccessToken();
+    final legacyToken = _prefs?.getString(_kLegacyAccessToken);
+    if (legacyToken != null && legacyToken.isNotEmpty) {
+      if (_accessToken == null || _accessToken!.isEmpty) {
+        _accessToken = legacyToken;
+        await _tokenStorage.writeAccessToken(legacyToken);
+      }
+      await _prefs?.remove(_kLegacyAccessToken);
+    }
+
     _guestCartToken = _prefs?.getString(_kGuestCartToken);
     _currency = _prefs?.getString(_kCurrency) ?? 'USD';
     _language = _prefs?.getString(_kLanguage) ?? 'en';
+    _hydrateCachedHome();
+    _hydratePendingPayWayOrder();
     _initialized = true;
     notifyListeners();
 
@@ -114,6 +226,47 @@ class AppState extends ChangeNotifier {
       loadCart(),
       if (_accessToken != null) _restoreSession(),
     ]);
+  }
+
+  Future<void> savePendingPayWayOrder({
+    required String orderNumber,
+    String? tranId,
+    String? email,
+    String? phone,
+  }) async {
+    final pending = PendingPayWayOrder(
+      orderNumber: orderNumber.trim(),
+      tranId: tranId?.trim(),
+      email: email?.trim(),
+      phone: phone?.trim(),
+      savedAtIso: DateTime.now().toUtc().toIso8601String(),
+    );
+    _pendingPayWayOrder = pending;
+    await _prefs?.setString(_kPendingPayWayOrder, jsonEncode(pending.toJson()));
+  }
+
+  Future<void> clearPendingPayWayOrder({String? ifMatchesOrderNumber}) async {
+    if (ifMatchesOrderNumber != null &&
+        _pendingPayWayOrder?.orderNumber != ifMatchesOrderNumber) {
+      return;
+    }
+    _pendingPayWayOrder = null;
+    await _prefs?.remove(_kPendingPayWayOrder);
+  }
+
+  void openOrdersWithTracking(String orderNumber) {
+    final cleaned = orderNumber.trim();
+    if (cleaned.isNotEmpty) {
+      _queuedTrackOrderNumber = cleaned;
+    }
+    _selectedTab = 3;
+    notifyListeners();
+  }
+
+  String? consumeQueuedTrackOrderNumber() {
+    final value = _queuedTrackOrderNumber;
+    _queuedTrackOrderNumber = null;
+    return value;
   }
 
   Future<void> _restoreSession() async {
@@ -137,7 +290,8 @@ class AppState extends ChangeNotifier {
     _accessToken = null;
     _user = null;
     _wishlist = const [];
-    await _prefs?.remove(_kAccessToken);
+    await _tokenStorage.deleteAccessToken();
+    await _prefs?.remove(_kLegacyAccessToken);
     notifyListeners();
   }
 
@@ -192,6 +346,8 @@ class AppState extends ChangeNotifier {
   Future<void> updateApiOrigin(String rawOrigin) async {
     _apiOrigin = ApiConfig.normalizeOrigin(rawOrigin);
     await _prefs?.setString(_kApiOrigin, _apiOrigin);
+    _homeData = null;
+    _hydrateCachedHome();
     notifyListeners();
     await Future.wait([loadHome(), loadCart()]);
   }
@@ -284,13 +440,19 @@ class AppState extends ChangeNotifier {
     _homeError = null;
     notifyListeners();
     try {
-      final data = await repository.getHome();
+      final raw = await repository.getHomeRaw();
+      final data = HomePageData.fromJson(raw);
       _homeData = data;
+      _isShowingCachedHome = false;
       _exchangeRate = data.usdToKhrRate;
       registerCatalogProducts(data.featuredProducts);
       registerCatalogProducts(data.newArrivals);
+      await _prefs?.setString(_homeCacheKey(_apiOrigin), jsonEncode(raw));
     } catch (e) {
       _homeError = e.toString();
+      if (_homeData != null) {
+        _isShowingCachedHome = true;
+      }
     } finally {
       _homeLoading = false;
       notifyListeners();
@@ -371,7 +533,8 @@ class AppState extends ChangeNotifier {
     );
     _accessToken = payload.accessToken;
     _user = payload.user;
-    await _prefs?.setString(_kAccessToken, payload.accessToken);
+    await _tokenStorage.writeAccessToken(payload.accessToken);
+    await _prefs?.remove(_kLegacyAccessToken);
     notifyListeners();
     await Future.wait([loadCart(), loadWishlist()]);
   }
@@ -394,7 +557,8 @@ class AppState extends ChangeNotifier {
     );
     _accessToken = payload.accessToken;
     _user = payload.user;
-    await _prefs?.setString(_kAccessToken, payload.accessToken);
+    await _tokenStorage.writeAccessToken(payload.accessToken);
+    await _prefs?.remove(_kLegacyAccessToken);
     notifyListeners();
     await Future.wait([loadCart(), loadWishlist()]);
   }
@@ -406,7 +570,8 @@ class AppState extends ChangeNotifier {
     _accessToken = null;
     _user = null;
     _wishlist = const [];
-    await _prefs?.remove(_kAccessToken);
+    await _tokenStorage.deleteAccessToken();
+    await _prefs?.remove(_kLegacyAccessToken);
     notifyListeners();
     await loadCart();
   }

@@ -45,13 +45,23 @@ class _OrdersScreenState extends State<OrdersScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final auth = context.watch<AppState>().isAuthenticated;
+    final state = context.watch<AppState>();
+    final auth = state.isAuthenticated;
     if (auth != _lastAuthState) {
       _lastAuthState = auth;
       if (auth) {
         _loadOrders();
       } else {
         setState(() => _orders = const []);
+      }
+    }
+    final queued = state.queuedTrackOrderNumber;
+    if (queued != null && queued.isNotEmpty) {
+      final orderNum = state.consumeQueuedTrackOrderNumber();
+      if (orderNum != null && orderNum.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _trackByNumber(orderNum);
+        });
       }
     }
   }
@@ -122,7 +132,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Copied $orderNumber'),
+          content: Text('${NovaStrings.of(context).copied} $orderNumber'),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -193,9 +203,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              'Enter your order number to check live payment & delivery progress.',
+                              l10n.trackOrderHint,
                               style: NovaTypography.bodySmall(
                                 color: NovaColors.inkSecondary,
+                                isKhmer: l10n.isKhmer,
                               ),
                             ),
                             const SizedBox(height: 14),
@@ -339,10 +350,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           child: NovaEmptyView(
                             compact: true,
                             icon: Icons.person_outline_rounded,
-                            title: 'Sign in to view your orders',
-                            subtitle:
-                                'Access your complete purchase history, saved delivery addresses, and verified ABA PayWay receipts.',
-                            actionLabel: 'Go to Account',
+                            title: l10n.signInTitle,
+                            subtitle: l10n.signInOrdersHint,
+                            actionLabel: l10n.navAccount,
                             onAction: () => state.setSelectedTab(4),
                           ),
                         )
@@ -371,9 +381,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           ),
                           child: NovaEmptyView(
                             icon: Icons.receipt_long_outlined,
-                            title: 'No orders yet',
-                            subtitle:
-                                'Orders you place in the app or on the website will sync automatically here.',
+                            title: l10n.noOrdersTitle,
+                            subtitle: l10n.noOrdersSubtitle,
                             actionLabel: l10n.heroCta,
                             onAction: () => state.setSelectedTab(1),
                           ),
@@ -650,9 +659,9 @@ class _OrderHistoryCard extends StatelessWidget {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       onPressed: onOpenAbaDetail,
-                      child: const Text(
-                        'ABA Detail',
-                        style: TextStyle(fontSize: 12.5),
+                      child: Text(
+                        NovaStrings.of(context).abaDetailLabel,
+                        style: const TextStyle(fontSize: 12.5),
                       ),
                     ),
                   TextButton(
@@ -662,9 +671,9 @@ class _OrderHistoryCard extends StatelessWidget {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     onPressed: onTrack,
-                    child: const Text(
-                      'Track',
-                      style: TextStyle(fontSize: 12.5),
+                    child: Text(
+                      NovaStrings.of(context).trackBtn,
+                      style: const TextStyle(fontSize: 12.5),
                     ),
                   ),
                 ],

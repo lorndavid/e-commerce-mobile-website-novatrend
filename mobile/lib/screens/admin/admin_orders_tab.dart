@@ -1,0 +1,147 @@
+import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../models/cart_order_models.dart';
+import '../../widgets/nova_widgets.dart';
+
+/// Orders operations tab for `AdminHubScreen` with pull-to-refresh and
+/// status transition menu actions.
+class AdminOrdersTab extends StatelessWidget {
+  const AdminOrdersTab({
+    super.key,
+    required this.orders,
+    required this.onRefresh,
+    required this.onUpdateOrderStatus,
+  });
+
+  final List<OrderRecord> orders;
+  final Future<void> Function() onRefresh;
+  final void Function(OrderRecord order, String nextStatus) onUpdateOrderStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      color: NovaColors.greenPrimary,
+      onRefresh: onRefresh,
+      child: orders.isEmpty
+          ? LayoutBuilder(
+              builder: (_, constraints) => SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'No orders recorded yet.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: orders.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (_, i) {
+                final ord = orders[i];
+                return Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: NovaColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              ord.orderNumber,
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontWeight: FontWeight.w700,
+                                color: NovaColors.greenPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '\$${ord.grandTotal} ${ord.currency}',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${ord.customerName} • ${formatOrderTimestamp(ord.placedAt)}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: NovaColors.inkSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          alignment: WrapAlignment.spaceBetween,
+                          children: [
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                NovaStatusPill(status: ord.paymentStatus),
+                                NovaStatusPill(status: ord.orderStatus),
+                              ],
+                            ),
+                            PopupMenuButton<String>(
+                              onSelected: (status) =>
+                                  onUpdateOrderStatus(ord, status),
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'confirmed',
+                                  child: Text('Mark Confirmed'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'processing',
+                                  child: Text('Mark Processing'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'packed',
+                                  child: Text('Mark Packed'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'shipped',
+                                  child: Text('Mark Shipped'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'delivered',
+                                  child: Text('Mark Delivered'),
+                                ),
+                              ],
+                              child: const Chip(
+                                label: Text(
+                                  'Update Status',
+                                  style: TextStyle(fontSize: 11.5),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
