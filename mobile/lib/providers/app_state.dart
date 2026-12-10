@@ -55,6 +55,22 @@ class AppState extends ChangeNotifier {
   String? _shopCategoryFilter;
   String? _shopBrandFilter;
 
+  // Lazily initialized so Flutter Web (DDC) stateful hot reload on an existing
+  // AppState instance never hits `undefined` field access errors.
+  Map<int, String>? _productImageCacheByIdStore;
+  Map<int, String>? _variantImageCacheByIdStore;
+  Map<String, String>? _productImageCacheBySlugStore;
+  Set<String>? _fetchingThumbSlugsStore;
+
+  Map<int, String> get _productImageCacheById =>
+      _productImageCacheByIdStore ??= <int, String>{};
+  Map<int, String> get _variantImageCacheById =>
+      _variantImageCacheByIdStore ??= <int, String>{};
+  Map<String, String> get _productImageCacheBySlug =>
+      _productImageCacheBySlugStore ??= <String, String>{};
+  Set<String> get _fetchingThumbSlugs =>
+      _fetchingThumbSlugsStore ??= <String>{};
+
   bool get initialized => _initialized;
   int get selectedTab => _selectedTab;
   String get apiOrigin => _apiOrigin;
@@ -81,7 +97,11 @@ class AppState extends ChangeNotifier {
 
   Future<void> initialize() async {
     _prefs = await SharedPreferences.getInstance();
-    _apiOrigin = _prefs?.getString(_kApiOrigin) ?? ApiConfig.envBaseUrl;
+    final savedOrigin = _prefs?.getString(_kApiOrigin);
+    _apiOrigin = ApiConfig.resolveInitialOrigin(savedOrigin);
+    if (savedOrigin != null && savedOrigin != _apiOrigin) {
+      await _prefs?.setString(_kApiOrigin, _apiOrigin);
+    }
     _accessToken = _prefs?.getString(_kAccessToken);
     _guestCartToken = _prefs?.getString(_kGuestCartToken);
     _currency = _prefs?.getString(_kCurrency) ?? 'USD';
@@ -185,6 +205,80 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// Caches resolved product & variant image URLs in memory so Shopping Bag items
+  /// display real product thumbnails without altering the backend `/cart` API contract.
+  void registerCatalogProducts(Iterable<Product> products) {
+    for (final p in products) {
+      final primaryUrl = resolveProductImageUrl(p, activeOrigin: _apiOrigin);
+      _productImageCacheById[p.id] = primaryUrl;
+      if (p.slug.isNotEmpty) {
+        _productImageCacheBySlug[p.slug] = primaryUrl;
+      }
+      for (final v in p.variants) {
+        _variantImageCacheById[v.id] = resolveProductImageUrl(
+          p,
+          variantId: v.id,
+          activeOrigin: _apiOrigin,
+        );
+      }
+    }
+  }
+
+  /// Resolves the best known real product thumbnail URL for a `CartItem`.
+  String resolveCartItemImageUrl(CartItem item) {
+    final direct = item.variant?.product?.imageUrl;
+    if (direct != null && direct.trim().isNotEmpty) {
+      return ApiConfig.resolveRemoteUrl(direct, _apiOrigin);
+    }
+    final byVariant = _variantImageCacheById[item.productVariantId];
+    if (byVariant != null && byVariant.isNotEmpty) return byVariant;
+    final prodId = item.variant?.product?.id;
+    if (prodId != null) {
+      final byProd = _productImageCacheById[prodId];
+      if (byProd != null && byProd.isNotEmpty) return byProd;
+    }
+    final slug = item.variant?.product?.slug;
+    if (slug != null && slug.isNotEmpty) {
+      final bySlug = _productImageCacheBySlug[slug];
+      if (bySlug != null && bySlug.isNotEmpty) return bySlug;
+    }
+    return resolveProductImageFallbackBySlug(slug);
+  }
+
+  /// Lazily fetches a product thumbnail once if a cart item wasn't already cached.
+  Future<void> prefetchMissingCartThumbnails() async {
+    final pendingSlugs = <String>[];
+    for (final item in _cart.items) {
+      final direct = item.variant?.product?.imageUrl;
+      if (direct != null && direct.trim().isNotEmpty) continue;
+      if (_variantImageCacheById.containsKey(item.productVariantId)) continue;
+      final prodId = item.variant?.product?.id;
+      if (prodId != null && _productImageCacheById.containsKey(prodId)) continue;
+      final slug = item.variant?.product?.slug;
+      if (slug != null &&
+          slug.isNotEmpty &&
+          !_productImageCacheBySlug.containsKey(slug) &&
+          !_fetchingThumbSlugs.contains(slug)) {
+        pendingSlugs.add(slug);
+      }
+    }
+    if (pendingSlugs.isEmpty) return;
+    var updated = false;
+    for (final slug in pendingSlugs.take(6)) {
+      _fetchingThumbSlugs.add(slug);
+      try {
+        final product = await repository.getProductBySlug(slug);
+        if (product.id > 0) {
+          registerCatalogProducts([product]);
+          updated = true;
+        }
+      } catch (_) {
+        // Keep editorial fallback gracefully
+      }
+    }
+    if (updated) notifyListeners();
+  }
+
   Future<void> loadHome() async {
     _homeLoading = true;
     _homeError = null;
@@ -193,6 +287,8 @@ class AppState extends ChangeNotifier {
       final data = await repository.getHome();
       _homeData = data;
       _exchangeRate = data.usdToKhrRate;
+      registerCatalogProducts(data.featuredProducts);
+      registerCatalogProducts(data.newArrivals);
     } catch (e) {
       _homeError = e.toString();
     } finally {
@@ -245,6 +341,9 @@ class AppState extends ChangeNotifier {
     }
     try {
       _wishlist = await repository.getWishlist();
+      registerCatalogProducts(
+        _wishlist.map((w) => w.product).whereType<Product>(),
+      );
       notifyListeners();
     } catch (_) {}
   }

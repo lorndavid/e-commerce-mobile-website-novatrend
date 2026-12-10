@@ -358,8 +358,8 @@ class PaymentService
                     );
                 }
 
-                if ($verification['amount'] === null || MoneyCalculator::compare($verification['amount'], $lockedOrder->grand_total) !== 0) {
-                    $receivedAmt = $verification['amount'] ?? 'null';
+                if (! $this->matchesExpectedPayWayAmount($lockedOrder, $verification, $expectedCurrency, $payerCurrency)) {
+                    $receivedAmt = $verification['payment_amount'] ?? $verification['amount'] ?? 'null';
                     throw new DomainException(
                         "Payment amount mismatch for order {$lockedOrder->order_number}: expected {$lockedOrder->grand_total}, received {$receivedAmt}."
                     );
@@ -1117,5 +1117,59 @@ class PaymentService
         }
 
         return $clean;
+    }
+
+    /**
+     * Strictly validates ABA PayWay check-transaction-2 amounts against the authoritative order total.
+     *
+     * Because NovaTrend sends `amount = grand_total - shipping_fee` and `shipping = shipping_fee`
+     * on Purchase API calls (ABA charges `amount + shipping`), ABA PayWay's check-transaction-2
+     * returns `total_amount` = net amount before shipping while `payment_amount` = full debited
+     * total including shipping in `payment_currency`.
+     */
+    private function matchesExpectedPayWayAmount(
+        Order $order,
+        array $verification,
+        string $expectedCurrency,
+        ?string $payerCurrency
+    ): bool {
+        $grandTotal = MoneyCalculator::normalize((string) $order->grand_total);
+        $shippingFee = MoneyCalculator::normalize((string) $order->shipping_fee);
+        $hasSeparateShipping = MoneyCalculator::compare($shippingFee, '0.00') > 0
+            && MoneyCalculator::compare($grandTotal, $shippingFee) > 0;
+        $netAmount = $hasSeparateShipping
+            ? MoneyCalculator::sub($grandTotal, $shippingFee)
+            : $grandTotal;
+
+        $totalAmt = $verification['amount'] ?? null;
+        $paymentAmt = $verification['payment_amount'] ?? null;
+
+        if ($totalAmt === null) {
+            return false;
+        }
+
+        $totalMatchesGrand = MoneyCalculator::compare((string) $totalAmt, $grandTotal) === 0;
+        $totalMatchesNet = $hasSeparateShipping
+            && MoneyCalculator::compare((string) $totalAmt, $netAmount) === 0;
+
+        $isSameCurrency = $payerCurrency === null || $payerCurrency === $expectedCurrency;
+
+        if ($isSameCurrency) {
+            if ($paymentAmt !== null) {
+                $paidMatchesGrand = MoneyCalculator::compare((string) $paymentAmt, $grandTotal) === 0;
+
+                return $paidMatchesGrand && ($totalMatchesGrand || $totalMatchesNet);
+            }
+
+            return $totalMatchesGrand;
+        }
+
+        // Cross-currency USD <-> KHR payer wallet settlement: `payment_amount` is in payerCurrency,
+        // while `total_amount` is always reported in the original invoice currency.
+        if ($paymentAmt !== null && MoneyCalculator::compare((string) $paymentAmt, '0.00') <= 0) {
+            return false;
+        }
+
+        return $totalMatchesGrand || $totalMatchesNet;
     }
 }

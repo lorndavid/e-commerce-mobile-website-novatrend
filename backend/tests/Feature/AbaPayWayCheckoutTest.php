@@ -985,4 +985,79 @@ class AbaPayWayCheckoutTest extends TestCase
             ->assertJsonPath('data.amount', '17.50')
             ->assertJsonPath('data.currency', 'USD');
     }
+
+    public function test_payway_verify_accepts_split_shipping_total_when_payment_amount_matches_grand_total_and_rejects_underpayment(): void
+    {
+        $variant = ProductVariant::where('sku', 'NT-COSRX-SNAIL96-100ML')->firstOrFail();
+        // Subtotal: 15.50 * 2 = 31.00, Shipping: 2.00, Grand total: 33.00
+
+        $checkoutResp = $this->postJson('/api/v1/checkout', [
+            'customer_name' => 'Kosal Meas',
+            'customer_phone' => '+85512818181',
+            'shipping_address' => [
+                'recipient_name' => 'Kosal Meas',
+                'recipient_phone' => '+85512818181',
+                'address_line_1' => 'Street 310, BKK1',
+                'city_province' => 'Phnom Penh',
+            ],
+            'payment_method' => 'aba_payway',
+            'items' => [
+                ['product_id' => $variant->product_id, 'product_variant_id' => $variant->id, 'quantity' => 2],
+            ],
+        ]);
+        $checkoutResp->assertStatus(201);
+        $orderNumber = $checkoutResp->json('data.order_number');
+        $tranId = $checkoutResp->json('data.payments.0.payment_instructions.tran_id');
+
+        Http::fake([
+            'checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/check-transaction-2' => Http::sequence()
+                // 1. Genuine underpayment (both total_amount & payment_amount missing $2 shipping) -> MUST reject
+                ->push([
+                    'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
+                    'data' => [
+                        'payment_status_code' => 0,
+                        'payment_status' => 'APPROVED',
+                        'total_amount' => 31.00,
+                        'original_amount' => 31.00,
+                        'payment_amount' => 31.00,
+                        'payment_currency' => 'USD',
+                        'apv' => 'BAD111',
+                    ],
+                ], 200)
+                // 2. Real ABA PayWay response with separate shipping: total_amount=31.00 (net), payment_amount=33.00 (incl. $2 shipping) -> MUST approve
+                ->push([
+                    'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
+                    'data' => [
+                        'payment_status_code' => 0,
+                        'payment_status' => 'APPROVED',
+                        'total_amount' => 31.00,
+                        'original_amount' => 31.00,
+                        'payment_amount' => 33.00,
+                        'payment_currency' => 'USD',
+                        'apv' => '121605',
+                        'transaction_date' => '2026-12-07 13:35:52',
+                    ],
+                ], 200),
+        ]);
+
+        // Underpayment is still rejected
+        $this->postJson('/api/v1/payments/aba-payway/verify', [
+            'order_number' => $orderNumber,
+            'tran_id' => $tranId,
+            'phone' => '+85512818181',
+        ])->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        // Full payment_amount (33.00 = 31.00 net + 2.00 shipping) approves cleanly
+        $this->postJson('/api/v1/payments/aba-payway/verify', [
+            'order_number' => $orderNumber,
+            'tran_id' => $tranId,
+            'phone' => '+85512818181',
+        ])->assertStatus(200)
+            ->assertJsonPath('data.state', 'approved')
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.apv', '121605')
+            ->assertJsonPath('data.amount', '33.00')
+            ->assertJsonPath('data.payment_amount', '33.00');
+    }
 }

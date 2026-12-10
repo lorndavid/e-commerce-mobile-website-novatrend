@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +7,6 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/utils/file_export_helper.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/cart_order_models.dart';
 import '../../providers/app_state.dart';
@@ -32,9 +30,9 @@ class KhqrCheckoutOutcome {
   final String? message;
 }
 
-/// Presents the redesigned NovaTrend × ABA KHQR checkout right over CheckoutScreen:
-/// - Desktop / Chrome / Tablet (>= 600px): crisp floating centered modal dialog
-/// - Mobile phones (< 600px): balanced rounded bottom sheet with safe viewport height
+/// Presents the minimal NovaTrend × ABA KHQR checkout modal:
+/// - Desktop / Tablet (>= 600px): compact centered floating dialog
+/// - Mobile phones (< 600px): balanced rounded bottom sheet
 Future<KhqrCheckoutOutcome?> showKhqrCheckoutModal(
   BuildContext context, {
   required OrderRecord order,
@@ -51,31 +49,26 @@ Future<KhqrCheckoutOutcome?> showKhqrCheckoutModal(
     return showGeneralDialog<KhqrCheckoutOutcome>(
       context: context,
       barrierDismissible: false,
-      barrierLabel: 'ABA KHQR Checkout',
-      barrierColor: Colors.black.withValues(alpha: 0.48),
+      barrierLabel: 'ABA KHQR',
+      barrierColor: Colors.black.withValues(alpha: 0.46),
       transitionDuration: const Duration(milliseconds: 200),
       pageBuilder: (dialogCtx, _, _) {
         final screenH = MediaQuery.sizeOf(dialogCtx).height;
-        final modalH = (screenH * 0.90).clamp(520.0, 720.0);
+        final modalH =
+            (screenH * 0.78).clamp(470.0, 580.0).clamp(320.0, screenH * 0.94);
         return Center(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+            padding: const EdgeInsets.all(20),
             child: Material(
               color: Colors.transparent,
               child: Container(
-                width: 416,
+                width: 392,
                 height: modalH,
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
+                  color: NovaColors.bgSoft,
+                  borderRadius: BorderRadius.circular(NovaRadius.sheet),
                   border: Border.all(color: NovaColors.border),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.18),
-                      blurRadius: 42,
-                      offset: const Offset(0, 18),
-                    ),
-                  ],
+                  boxShadow: NovaShadows.modal,
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: KhqrCheckoutView(
@@ -113,14 +106,16 @@ Future<KhqrCheckoutOutcome?> showKhqrCheckoutModal(
     useSafeArea: true,
     isDismissible: false,
     enableDrag: false,
-    backgroundColor: Colors.white,
-    barrierColor: Colors.black.withValues(alpha: 0.48),
+    backgroundColor: NovaColors.bgSoft,
+    barrierColor: Colors.black.withValues(alpha: 0.46),
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(NovaRadius.sheet)),
     ),
     clipBehavior: Clip.antiAlias,
     builder: (sheetCtx) {
-      final h = (MediaQuery.sizeOf(sheetCtx).height * 0.92).clamp(520.0, 780.0);
+      final screenH = MediaQuery.sizeOf(sheetCtx).height;
+      final h =
+          (screenH * 0.78).clamp(490.0, 610.0).clamp(320.0, screenH * 0.94);
       return SizedBox(
         height: h,
         child: KhqrCheckoutView(
@@ -139,13 +134,13 @@ Future<KhqrCheckoutOutcome?> showKhqrCheckoutModal(
   );
 }
 
-/// Official native ABA PayWay KHQR checkout view aligned with:
-/// - NovaTrend Skin website aesthetics (`#FFFFFF` clean white, `#164A36` emerald, `#E7EAE7` hairlines)
-/// - NBC Bakong KHQR card visual guideline (`#E1232E` top fold header, crisp merchant & tabular amount,
-///   dashed divider, clean scannable QR with zero third-party card/COD badges inside the card)
-/// - Real-time ABA Mobile UAT Sandbox auto-verification (`check-transaction-2` every 2.5s + instant
-///   `AppLifecycleState.resumed` check + animated green approval handoff to `OrderSuccessScreen`)
-/// - Clean `close-transaction` cancellation so closed QRs cannot accept late payments.
+/// Minimal native ABA PayWay KHQR checkout view:
+/// Displays only the official NBC Bakong KHQR card (`#E1232E` fold header,
+/// black merchant name & tabular amount, dashed divider, unobstructed QR)
+/// paired with the primary ABA Mobile deep-link button.
+///
+/// Server-side verification continues silently in the background every
+/// [pollInterval] (default 2.5s) and immediately on [AppLifecycleState.resumed].
 class KhqrCheckoutView extends StatefulWidget {
   const KhqrCheckoutView({
     super.key,
@@ -182,19 +177,16 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
 
   bool _loadingSession = false;
   bool _verifying = false;
-  bool _closing = false;
-  bool _downloadingQr = false;
   bool _launchingApp = false;
   bool _launchedExternalApp = false;
   bool _showStoreFallback = false;
-  bool _pulseHigh = true;
+  bool _canRetryVerify = false;
   bool _finished = false;
   int _consecutivePollErrors = 0;
 
   String? _fatalError;
   String? _inlineNotice;
   String _lastState = 'pending';
-  String _statusText = 'Auto-verifying · Scan with ABA Mobile';
 
   int _remainingSeconds = 0;
   Timer? _countdownTimer;
@@ -229,14 +221,14 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Returning from ABA Mobile (or ABA UAT app) triggers immediate server-side verification.
+    // Returning from ABA Mobile triggers an immediate silent server verification.
     if (state == AppLifecycleState.resumed &&
         mounted &&
         _session != null &&
         !_finished &&
         !_isApproved &&
         (_launchedExternalApp || !_isExpired)) {
-      _verifyNow(silent: false, fromResume: true);
+      _verifyInBackground(surfaceErrorImmediately: true);
     }
   }
 
@@ -254,12 +246,10 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
       _loadingSession = false;
       _fatalError = null;
       _inlineNotice = null;
+      _canRetryVerify = false;
       _showStoreFallback = false;
       _consecutivePollErrors = 0;
       _lastState = 'pending';
-      _statusText = _remainingSeconds > 0
-          ? 'Auto-verifying · Scan with ABA Mobile'
-          : 'KHQR expired — generate a new code';
     });
 
     _startCountdown();
@@ -277,19 +267,20 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
       _loadingSession = true;
       _fatalError = null;
       _inlineNotice = null;
+      _canRetryVerify = false;
       _showStoreFallback = false;
-      _statusText = 'Generating official ABA KHQR...';
     });
 
     try {
-      final session = await context.read<AppState>().repository.createMobilePayWayKhqr(
-            orderNumber: widget.order.orderNumber,
-            email: widget.order.customerEmail,
-            phone: widget.order.customerPhone,
-            lifetime: widget.lifetimeMinutes,
-            returnDeeplinkScheme:
-                PayWaySdkAdapter.defaultReturnDeeplink.androidScheme,
-          );
+      final session =
+          await context.read<AppState>().repository.createMobilePayWayKhqr(
+                orderNumber: widget.order.orderNumber,
+                email: widget.order.customerEmail,
+                phone: widget.order.customerPhone,
+                lifetime: widget.lifetimeMinutes,
+                returnDeeplinkScheme:
+                    PayWaySdkAdapter.defaultReturnDeeplink.androidScheme,
+              );
       if (!mounted) return;
       _applySession(session);
     } catch (e) {
@@ -297,7 +288,6 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
       setState(() {
         _loadingSession = false;
         _fatalError = cleanCatalogLabel(e.toString());
-        _statusText = 'Unable to create KHQR';
       });
     }
   }
@@ -316,13 +306,10 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
         _pollTimer?.cancel();
         setState(() {
           _remainingSeconds = 0;
-          _statusText = 'KHQR expired — generate a new code';
+          _canRetryVerify = false;
         });
       } else {
-        setState(() {
-          _remainingSeconds -= 1;
-          _pulseHigh = !_pulseHigh;
-        });
+        setState(() => _remainingSeconds -= 1);
       }
     });
   }
@@ -337,23 +324,23 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
           !_isFailed &&
           !_isApproved &&
           !_finished) {
-        _verifyNow(silent: true);
+        _verifyInBackground();
       }
     });
   }
 
-  Future<void> _verifyNow({bool silent = false, bool fromResume = false}) async {
-    if (_verifying || _closing || _finished || _isApproved) return;
+  Future<void> _verifyInBackground({
+    bool surfaceErrorImmediately = false,
+  }) async {
+    if (_verifying || _finished || _isApproved) return;
     final tranId =
         _session?.tranId ?? widget.order.payments.firstOrNull?.providerReference;
 
     _verifying = true;
-    if (!silent && mounted) {
+    if (surfaceErrorImmediately && mounted && _canRetryVerify) {
       setState(() {
         _inlineNotice = null;
-        _statusText = fromResume
-            ? 'Checking ABA Mobile payment...'
-            : 'Verifying with ABA PayWay...';
+        _canRetryVerify = false;
       });
     }
 
@@ -372,11 +359,12 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
       if (res.isApproved) {
         _countdownTimer?.cancel();
         _pollTimer?.cancel();
+        HapticFeedback.mediumImpact();
         setState(() {
           _approvedResult = res;
           _lastState = 'approved';
           _inlineNotice = null;
-          _statusText = 'Payment verified by ABA PayWay';
+          _canRetryVerify = false;
         });
 
         await state.loadCart();
@@ -408,45 +396,35 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
         return;
       }
 
-      if (res.state == 'pre_auth') {
-        setState(() {
-          _lastState = 'pre_auth';
-          _statusText = 'Pre-authorized · Awaiting capture';
-        });
-      } else if (res.state == 'declined' || res.state == 'cancelled') {
+      if (res.state == 'declined' || res.state == 'cancelled') {
         _pollTimer?.cancel();
         setState(() {
           _lastState = res.state;
-          _statusText = res.state == 'declined'
-              ? 'Payment declined by ABA PayWay'
-              : 'Payment closed / cancelled';
+          _canRetryVerify = false;
           _inlineNotice = res.message.isNotEmpty
               ? res.message
-              : 'Generate a new KHQR code to try again.';
+              : (res.state == 'declined'
+                  ? 'Payment was declined.'
+                  : 'Payment was cancelled.');
         });
-      } else if (!silent) {
+      } else if (_canRetryVerify) {
         setState(() {
-          _lastState = 'pending';
-          _statusText = _isExpired
-              ? 'KHQR expired — still awaiting payment'
-              : 'Auto-verifying · Scan with ABA Mobile';
+          _lastState = res.state == 'pre_auth' ? 'pre_auth' : 'pending';
+          _inlineNotice = null;
+          _canRetryVerify = false;
         });
       }
     } catch (e) {
       if (!mounted || _finished) return;
       _consecutivePollErrors += 1;
-      final cleaned = cleanCatalogLabel(e.toString());
-      if (!silent || _consecutivePollErrors >= 2) {
+      if (surfaceErrorImmediately || _consecutivePollErrors >= 2) {
         setState(() {
-          _inlineNotice = cleaned;
-          _statusText = 'Verification check paused — tap Verify Now';
+          _inlineNotice = cleanCatalogLabel(e.toString());
+          _canRetryVerify = true;
         });
       }
     } finally {
       _verifying = false;
-      if (!silent && mounted && !_isApproved) {
-        setState(() {});
-      }
     }
   }
 
@@ -459,16 +437,17 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
     final uri = Uri.tryParse(session.abapayDeeplink!.trim());
     if (uri == null) {
       setState(() {
-        _inlineNotice =
-            'Deep link unavailable. Scan the KHQR code with your banking app.';
+        _canRetryVerify = false;
+        _inlineNotice = 'Unable to open ABA Mobile. Please scan the QR code.';
       });
       return;
     }
 
     if (kIsWeb && widget.onLaunchExternalUri == null) {
       setState(() {
+        _canRetryVerify = false;
         _inlineNotice =
-            'App-to-app handoff runs on Android & iOS phones. Scan this KHQR directly with your ABA Mobile UAT app — status auto-verifies here.';
+            'Open on a phone with ABA Mobile, or scan the KHQR code above.';
         _showStoreFallback =
             session.playStore != null || session.appStore != null;
       });
@@ -478,6 +457,7 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
     setState(() {
       _launchingApp = true;
       _inlineNotice = null;
+      _canRetryVerify = false;
     });
 
     try {
@@ -490,14 +470,13 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
         setState(() {
           _launchedExternalApp = true;
           _showStoreFallback = false;
-          _statusText = 'Opened ABA Mobile · Return to confirm';
         });
       } else {
         setState(() {
           _showStoreFallback =
               session.playStore != null || session.appStore != null;
           _inlineNotice =
-              'ABA Mobile is not installed on this device. Scan or download the KHQR above.';
+              'ABA Mobile is not installed. Scan the KHQR code above.';
         });
       }
     } catch (_) {
@@ -505,8 +484,7 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
       setState(() {
         _showStoreFallback =
             session.playStore != null || session.appStore != null;
-        _inlineNotice =
-            'Could not launch ABA Mobile. Scan or download the KHQR above instead.';
+        _inlineNotice = 'Could not open ABA Mobile. Scan the KHQR code above.';
       });
     } finally {
       if (mounted) setState(() => _launchingApp = false);
@@ -534,166 +512,13 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
     }
   }
 
-  Future<void> _downloadQrPng() async {
-    final session = _session;
-    if (session == null || _isExpired || _downloadingQr) return;
-
-    setState(() => _downloadingQr = true);
-    try {
-      Uint8List? pngBytes = _decodedQrBytes;
-
-      if ((pngBytes == null || pngBytes.isEmpty) && session.hasQrString) {
-        final painter = QrPainter(
-          data: session.qrString!.trim(),
-          version: QrVersions.auto,
-          gapless: true,
-          errorCorrectionLevel: QrErrorCorrectLevel.H,
-          eyeStyle: const QrEyeStyle(
-            eyeShape: QrEyeShape.square,
-            color: Colors.black,
-          ),
-          dataModuleStyle: const QrDataModuleStyle(
-            dataModuleShape: QrDataModuleShape.square,
-            color: Colors.black,
-          ),
-        );
-        const totalSize = 680.0;
-        const pad = 52.0;
-        final recorder = ui.PictureRecorder();
-        final canvas = Canvas(recorder);
-        canvas.drawRect(
-          const Rect.fromLTWH(0, 0, totalSize, totalSize),
-          Paint()..color = Colors.white,
-        );
-        canvas.save();
-        canvas.translate(pad, pad);
-        painter.paint(canvas, const Size(totalSize - pad * 2, totalSize - pad * 2));
-        canvas.restore();
-        final image = await recorder.endRecording().toImage(
-              totalSize.toInt(),
-              totalSize.toInt(),
-            );
-        final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-        pngBytes = byteData?.buffer.asUint8List();
-      }
-
-      if (pngBytes == null || pngBytes.isEmpty) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('QR image is unavailable for export.')),
-        );
-        return;
-      }
-
-      final fileName = 'NovaTrend-KHQR-${session.tranId}.png';
-      final saved = await saveExportFile(
-        bytes: pngBytes,
-        fileName: fileName,
-        mimeType: 'image/png',
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            kIsWeb
-                ? 'Downloaded $fileName — upload it inside ABA Mobile or any KHQR app.'
-                : saved != null
-                    ? 'Saved $fileName. You can also screenshot the KHQR card.'
-                    : 'Take a screenshot of the KHQR card to upload in your banking app.',
-          ),
-          duration: const Duration(seconds: 3),
-        ),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not export PNG — screenshot the QR card instead.')),
-      );
-    } finally {
-      if (mounted) setState(() => _downloadingQr = false);
-    }
-  }
-
-  Future<void> _copyKhqr() async {
-    final qr = _session?.qrString?.trim();
-    if (qr == null || qr.isEmpty) return;
-    await Clipboard.setData(ClipboardData(text: qr));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('KHQR string copied to clipboard.'),
-        duration: Duration(seconds: 2),
-      ),
-    );
-  }
-
-  Future<void> _confirmCancelPayment() async {
-    final session = _session;
-    if (session == null || _closing || _isApproved) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Cancel & Close Payment?'),
-        content: const Text(
-          'Calls ABA PayWay Close Transaction so this KHQR stops accepting payment immediately. Any late scan will be rejected or reversed.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Keep Open'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: NovaColors.danger),
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Close Payment'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    _countdownTimer?.cancel();
-    _pollTimer?.cancel();
-    setState(() {
-      _closing = true;
-      _statusText = 'Closing transaction at ABA PayWay...';
-    });
-
-    try {
-      final res = await context.read<AppState>().repository.closePayWayTransaction(
-            orderNumber: widget.order.orderNumber,
-            tranId: session.tranId,
-            email: widget.order.customerEmail,
-            phone: widget.order.customerPhone,
-          );
-      if (!mounted) return;
-      _finished = true;
-      Navigator.of(context).pop(
-        KhqrCheckoutOutcome(
-          state: 'cancelled',
-          session: null,
-          message: res.message,
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _closing = false;
-        _inlineNotice = cleanCatalogLabel(e.toString());
-        _statusText = 'Could not close — tap Verify Now first';
-      });
-      if (!_isExpired && widget.enablePolling) _startAutoPolling();
-    }
-  }
-
   void _dismiss() {
-    if (_closing || _isApproved) return;
+    if (_isApproved) return;
     Navigator.of(context).pop(
       KhqrCheckoutOutcome(
         state: _lastState,
         session: _session,
-        message: _statusText,
+        message: _inlineNotice,
       ),
     );
   }
@@ -712,7 +537,6 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
     final session = _session;
     final warningTime =
         session != null && _remainingSeconds > 0 && _remainingSeconds <= 120;
@@ -723,31 +547,38 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
         if (!didPop) _dismiss();
       },
       child: Scaffold(
-        backgroundColor: NovaColors.bgSecondary,
+        backgroundColor: NovaColors.bgSoft,
         body: SafeArea(
           top: !widget.isModal,
-          bottom: false,
           child: Column(
             children: [
               _buildTopHeader(session, warningTime),
               Expanded(
-                child: _isApproved
-                    ? _buildApprovedCelebration(_approvedResult!)
-                    : _loadingSession
-                        ? _buildLoadingView()
-                        : _fatalError != null && session == null
-                            ? _buildErrorView(_fatalError!)
-                            : session == null
-                                ? _buildLoadingView()
-                                : _buildMainContent(session),
-              ),
-              if (session != null && !_isApproved)
-                _CompactTotalsBar(
-                  order: widget.order,
-                  session: session,
-                  exchangeRate: state.exchangeRate,
-                  isLiveAbaRate: state.abaExchangeRate?.isLiveAba == true,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  switchInCurve: Curves.easeOutCubic,
+                  child: _isApproved
+                      ? KeyedSubtree(
+                          key: const ValueKey('approved'),
+                          child: _buildApprovedCelebration(_approvedResult!),
+                        )
+                      : _loadingSession ||
+                              (session == null && _fatalError == null)
+                          ? KeyedSubtree(
+                              key: const ValueKey('loading'),
+                              child: _buildLoadingView(),
+                            )
+                          : _fatalError != null && session == null
+                              ? KeyedSubtree(
+                                  key: const ValueKey('error'),
+                                  child: _buildErrorView(_fatalError!),
+                                )
+                              : KeyedSubtree(
+                                  key: ValueKey('session-${session!.tranId}'),
+                                  child: _buildMainContent(session),
+                                ),
                 ),
+              ),
             ],
           ),
         ),
@@ -757,130 +588,107 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
 
   Widget _buildTopHeader(PayWayMobileKhqrSession? session, bool warningTime) {
     final isPhoneSheet = widget.isModal && MediaQuery.sizeOf(context).width < 600;
+    final timerBg = _isExpired
+        ? NovaColors.dangerSoft
+        : warningTime
+            ? NovaColors.warningSoft
+            : Colors.white;
+    final timerBorder = _isExpired
+        ? NovaColors.abaRed.withValues(alpha: 0.3)
+        : warningTime
+            ? NovaColors.warning.withValues(alpha: 0.32)
+            : NovaColors.border;
+    final timerFg = _isExpired
+        ? NovaColors.abaRed
+        : warningTime
+            ? NovaColors.warning
+            : NovaColors.inkSecondary;
 
-    return Container(
-      color: Colors.white,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (isPhoneSheet)
-            Container(
-              width: 36,
-              height: 4,
-              margin: const EdgeInsets.only(top: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFD5DCE2),
-                borderRadius: BorderRadius.circular(99),
-              ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (isPhoneSheet)
+          Container(
+            width: 36,
+            height: 4,
+            margin: const EdgeInsets.only(top: 10),
+            decoration: BoxDecoration(
+              color: NovaColors.borderStrong,
+              borderRadius: BorderRadius.circular(999),
             ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, isPhoneSheet ? 8 : 12, 12, 11),
-            child: Row(
-              children: [
-                const AbaKhqrBadge(size: 36),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(20, isPhoneSheet ? 10 : 16, 16, 8),
+          child: Row(
+            children: [
+              const AbaKhqrBadge(size: 32),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'ABA KHQR',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: NovaColors.inkPrimary,
+                    letterSpacing: -0.25,
+                  ),
+                ),
+              ),
+              if (session != null && !_isApproved) ...[
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: timerBg,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: timerBorder),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'Pay with ABA KHQR',
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: NovaColors.inkPrimary,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
+                      Icon(Icons.schedule_rounded, size: 13, color: timerFg),
+                      const SizedBox(width: 4),
                       Text(
-                        widget.order.orderNumber,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 11,
-                          color: NovaColors.inkSecondary,
+                        _isExpired ? 'Expired' : _fmtTimer(_remainingSeconds),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: timerFg,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
                   ),
                 ),
-                if (session != null && !_isApproved) ...[
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: _isExpired
-                          ? NovaColors.dangerSoft
-                          : warningTime
-                              ? NovaColors.warningSoft
-                              : NovaColors.greenSoft,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: _isExpired
-                            ? NovaColors.abaRed.withValues(alpha: 0.35)
-                            : warningTime
-                                ? NovaColors.warning.withValues(alpha: 0.35)
-                                : NovaColors.greenPrimary.withValues(alpha: 0.2),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.schedule_rounded,
-                          size: 13,
-                          color: _isExpired
-                              ? NovaColors.abaRed
-                              : warningTime
-                                  ? NovaColors.warning
-                                  : NovaColors.greenPrimary,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _isExpired ? 'EXPIRED' : _fmtTimer(_remainingSeconds),
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: _isExpired
-                                ? NovaColors.abaRed
-                                : warningTime
-                                    ? NovaColors.warning
-                                    : NovaColors.greenPrimary,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Material(
-                  color: NovaColors.bgHover,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: (_closing || _isApproved) ? null : _dismiss,
-                    child: const Tooltip(
-                      message: 'Close KHQR checkout',
-                      child: SizedBox(
-                        width: 32,
-                        height: 32,
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: NovaColors.inkPrimary,
-                        ),
+                const SizedBox(width: 8),
+              ],
+              Material(
+                color: Colors.white,
+                shape: CircleBorder(
+                  side: BorderSide(color: NovaColors.border),
+                ),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _isApproved ? null : _dismiss,
+                  child: const Tooltip(
+                    message: 'Close KHQR checkout',
+                    child: SizedBox(
+                      width: 36,
+                      height: 36,
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: NovaColors.inkPrimary,
                       ),
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const Divider(height: 1, color: NovaColors.border),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -888,341 +696,161 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
     final merchantName = cleanCatalogLabel(session.merchantName);
     final amountText = _fmtAmount(session.amount, session.currency);
     final hasImage = _decodedQrBytes != null && _decodedQrBytes!.isNotEmpty;
-    final hasQr = hasImage || session.hasQrString;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Dynamically size QR square so card + utility row + primary CTA fit above the fold
-        final qrSize = (constraints.maxHeight - 290).clamp(148.0, 208.0);
-        final cardWidth = (qrSize + (hasImage ? 32.0 : 48.0)).clamp(228.0, 282.0);
+        final maxCardWidth = (constraints.maxWidth - 40).clamp(220.0, 304.0);
+        final qrSize = (constraints.maxHeight - 210).clamp(172.0, 236.0);
+        final cardWidth = (qrSize + (hasImage ? 36.0 : 52.0))
+            .clamp(220.0, maxCardWidth);
+        final effectiveQrSize =
+            (cardWidth - (hasImage ? 36.0 : 52.0)).clamp(156.0, 236.0);
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 364),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Live pulsing auto-verify status badge
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 5.5),
-                    decoration: BoxDecoration(
-                      color: (_isFailed || _isExpired)
-                          ? NovaColors.dangerSoft
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: (_isFailed || _isExpired)
-                            ? NovaColors.danger.withValues(alpha: 0.28)
-                            : NovaColors.border,
-                      ),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: (constraints.maxHeight - 36).clamp(0.0, double.infinity),
+            ),
+            child: Center(
+              child: SizedBox(
+                width: cardWidth,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _OfficialKhqrCard(
+                      width: cardWidth,
+                      qrSize: effectiveQrSize,
+                      merchantName:
+                          merchantName.isEmpty ? 'NovaTrend Skin' : merchantName,
+                      formattedAmount: amountText,
+                      currency: session.currency,
+                      qrImageBytes: _decodedQrBytes,
+                      qrString: session.qrString,
+                      expired: _isExpired,
+                      onRegenerate: _generateSession,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_closing)
-                          const SizedBox(
-                            width: 10,
-                            height: 10,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 1.8,
-                              color: NovaColors.abaBlue,
-                            ),
-                          )
-                        else
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 450),
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: (_isFailed || _isExpired)
-                                  ? NovaColors.danger
-                                  : NovaColors.greenSecondary.withValues(
-                                      alpha: _pulseHigh ? 1.0 : 0.35,
-                                    ),
-                            ),
-                          ),
-                        const SizedBox(width: 7),
-                        Flexible(
-                          child: Text(
-                            _statusText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: (_isFailed || _isExpired)
-                                  ? NovaColors.danger
-                                  : NovaColors.inkSecondary,
-                            ),
+                    if (_inlineNotice != null) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _isFailed
+                              ? NovaColors.dangerSoft
+                              : Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: _isFailed
+                                ? NovaColors.danger.withValues(alpha: 0.25)
+                                : NovaColors.borderStrong,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // Official NBC Bakong KHQR Digital Card — crisp proportions, zero clutter
-                  _OfficialKhqrCard(
-                    width: cardWidth,
-                    qrSize: qrSize,
-                    merchantName:
-                        merchantName.isEmpty ? 'NovaTrend Skin' : merchantName,
-                    formattedAmount: amountText,
-                    currency: session.currency,
-                    qrImageBytes: _decodedQrBytes,
-                    qrString: session.qrString,
-                    expired: _isExpired,
-                    onRegenerate: _generateSession,
-                  ),
-
-                  const SizedBox(height: 11),
-                  const Text(
-                    'Scan with ABA Mobile or any KHQR banking app',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: NovaColors.inkSecondary,
-                    ),
-                  ),
-
-                  // Single clean utility bar: Download QR · Copy KHQR · Verify Now (wraps safely on narrow phones)
-                  if (!_isExpired && !_isFailed) ...[
-                    const SizedBox(height: 10),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        if (hasQr)
-                          _UtilityPill(
-                            icon: Icons.download_rounded,
-                            label: _downloadingQr ? 'Saving...' : 'Download QR',
-                            onTap: _downloadingQr ? null : _downloadQrPng,
-                          ),
-                        if (session.hasQrString)
-                          _UtilityPill(
-                            icon: Icons.copy_rounded,
-                            label: 'Copy KHQR',
-                            onTap: _closing ? null : _copyKhqr,
-                          ),
-                        _UtilityPill(
-                          icon: Icons.refresh_rounded,
-                          label: 'Verify Now',
-                          accent: true,
-                          onTap: _closing ? null : () => _verifyNow(silent: false),
-                        ),
-                      ],
-                    ),
-                  ],
-
-                  if (_inlineNotice != null) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: NovaColors.warningSoft,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: NovaColors.warning.withValues(alpha: 0.28),
-                        ),
-                      ),
-                      child: Text(
-                        _inlineNotice!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          height: 1.35,
-                          color: NovaColors.inkPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-
-                  const SizedBox(height: 12),
-
-                  // Primary CTA (fits cleanly above footer!)
-                  if (_isExpired || _isFailed)
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: NovaColors.greenPrimary,
-                          minimumSize: const Size(0, 44),
-                        ),
-                        onPressed: _loadingSession ? null : _generateSession,
-                        icon: const Icon(Icons.qr_code_2_rounded, size: 18),
-                        label: const Text('GENERATE NEW KHQR'),
-                      ),
-                    )
-                  else if (session.hasDeeplink)
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: NovaColors.abaBlue,
-                          minimumSize: const Size(0, 44),
-                        ),
-                        onPressed:
-                            (_launchingApp || _closing) ? null : _openAbaMobileApp,
-                        icon: _launchingApp
-                            ? const SizedBox(
-                                width: 15,
-                                height: 15,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(Icons.open_in_new_rounded, size: 17),
-                        label: const Text('OPEN ABA MOBILE APP'),
-                      ),
-                    )
-                  else if (session.hasCheckoutQrUrl)
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: NovaColors.abaBlue,
-                          minimumSize: const Size(0, 44),
-                        ),
-                        onPressed: () => _openExternalUrl(
-                          session.checkoutQrUrl!,
-                          'ABA KHQR page',
-                        ),
-                        icon: const Icon(Icons.qr_code_scanner_rounded, size: 17),
-                        label: const Text('OPEN HOSTED KHQR'),
-                      ),
-                    ),
-
-                  if (_showStoreFallback &&
-                      (session.playStore != null || session.appStore != null)) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        if (session.playStore != null)
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(0, 36),
-                                backgroundColor: Colors.white,
-                              ),
-                              onPressed: () => _openExternalUrl(
-                                session.playStore!,
-                                'Google Play',
-                              ),
-                              icon: const Icon(Icons.shop_rounded, size: 15),
-                              label: const Text('Google Play', style: TextStyle(fontSize: 12)),
-                            ),
-                          ),
-                        if (session.playStore != null && session.appStore != null)
-                          const SizedBox(width: 8),
-                        if (session.appStore != null)
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(0, 36),
-                                backgroundColor: Colors.white,
-                              ),
-                              onPressed: () => _openExternalUrl(
-                                session.appStore!,
-                                'App Store',
-                              ),
-                              icon: const Icon(Icons.phone_iphone_rounded, size: 15),
-                              label: const Text('App Store', style: TextStyle(fontSize: 12)),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-
-                  if (!_isExpired && !_isFailed) ...[
-                    const SizedBox(height: 6),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        TextButton(
-                          onPressed:
-                              (_loadingSession || _closing) ? null : _generateSession,
-                          style: TextButton.styleFrom(
-                            foregroundColor: NovaColors.inkSecondary,
-                            minimumSize: Size.zero,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            textStyle: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          child: const Text('New QR'),
-                        ),
-                        const Text('·', style: TextStyle(color: NovaColors.inkMuted)),
-                        TextButton(
-                          onPressed: _closing ? null : _confirmCancelPayment,
-                          style: TextButton.styleFrom(
-                            foregroundColor: NovaColors.danger,
-                            minimumSize: Size.zero,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            textStyle: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          child: const Text('Cancel Payment'),
-                        ),
-                        if (session.hasCheckoutQrUrl && session.hasDeeplink) ...[
-                          const Text('·', style: TextStyle(color: NovaColors.inkMuted)),
-                          TextButton(
-                            onPressed: () => _openExternalUrl(
-                              session.checkoutQrUrl!,
-                              'ABA QR page',
-                            ),
-                            style: TextButton.styleFrom(
-                              foregroundColor: NovaColors.abaBlue,
-                              minimumSize: Size.zero,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              textStyle: const TextStyle(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _inlineNotice!,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                                height: 1.35,
+                                color: _isFailed
+                                    ? NovaColors.danger
+                                    : NovaColors.inkSecondary,
                               ),
                             ),
-                            child: const Text('QR Link'),
-                          ),
+                            if (_canRetryVerify) ...[
+                              const SizedBox(height: 6),
+                              TextButton(
+                                onPressed: () => _verifyInBackground(
+                                  surfaceErrorImmediately: true,
+                                ),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: NovaColors.greenPrimary,
+                                  minimumSize: Size.zero,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  textStyle: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 22),
+                    _buildPrimaryAction(session),
+                    if (_showStoreFallback &&
+                        (session.playStore != null ||
+                            session.appStore != null)) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          if (session.playStore != null)
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 40),
+                                  backgroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed: () => _openExternalUrl(
+                                  session.playStore!,
+                                  'Google Play',
+                                ),
+                                icon: const Icon(Icons.shop_rounded, size: 16),
+                                label: const Text(
+                                  'Google Play',
+                                  style: TextStyle(fontSize: 12.5),
+                                ),
+                              ),
+                            ),
+                          if (session.playStore != null &&
+                              session.appStore != null)
+                            const SizedBox(width: 8),
+                          if (session.appStore != null)
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 40),
+                                  backgroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed: () => _openExternalUrl(
+                                  session.appStore!,
+                                  'App Store',
+                                ),
+                                icon: const Icon(
+                                  Icons.phone_iphone_rounded,
+                                  size: 16,
+                                ),
+                                label: const Text(
+                                  'App Store',
+                                  style: TextStyle(fontSize: 12.5),
+                                ),
+                              ),
+                            ),
                         ],
-                      ],
-                    ),
+                      ),
+                    ],
                   ],
-
-                  const SizedBox(height: 2),
-                  Text(
-                    'Ref ${session.tranId}${session.traceId != null ? ' · ${session.traceId}' : ''}',
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 10,
-                      color: NovaColors.inkMuted,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -1231,91 +859,150 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
     );
   }
 
+  Widget _buildPrimaryAction(PayWayMobileKhqrSession session) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    );
+    const labelStyle = TextStyle(
+      fontSize: 15,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.1,
+    );
+
+    if (_isExpired || _isFailed) {
+      return ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: NovaColors.greenPrimary,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          minimumSize: const Size(double.infinity, 50),
+          shape: shape,
+          textStyle: labelStyle,
+        ),
+        onPressed: _loadingSession ? null : _generateSession,
+        icon: const Icon(Icons.refresh_rounded, size: 18),
+        label: const Text('Generate New KHQR'),
+      );
+    }
+
+    if (session.hasDeeplink) {
+      return ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: NovaColors.abaBlue,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          minimumSize: const Size(double.infinity, 50),
+          shape: shape,
+          textStyle: labelStyle,
+        ),
+        onPressed: _launchingApp ? null : _openAbaMobileApp,
+        icon: _launchingApp
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Icon(Icons.open_in_new_rounded, size: 18),
+        label: const Text('Open with ABA Bank'),
+      );
+    }
+
+    if (session.hasCheckoutQrUrl) {
+      return ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: NovaColors.abaBlue,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          minimumSize: const Size(double.infinity, 50),
+          shape: shape,
+          textStyle: labelStyle,
+        ),
+        onPressed: () => _openExternalUrl(
+          session.checkoutQrUrl!,
+          'ABA KHQR',
+        ),
+        icon: const Icon(Icons.open_in_new_rounded, size: 18),
+        label: const Text('Open with ABA Bank'),
+      );
+    }
+
+    return const SizedBox.shrink();
+  }
+
   Widget _buildApprovedCelebration(PayWayVerificationResult res) {
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final ccy = res.currency.toUpperCase();
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: NovaColors.greenSoft,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: NovaColors.greenPrimary.withValues(alpha: 0.25),
-                  width: 2,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: reduceMotion ? 1.0 : 0.84, end: 1.0),
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 480),
+          curve: Curves.easeOutCubic,
+          builder: (_, value, child) => Opacity(
+            opacity: value.clamp(0.0, 1.0),
+            child: Transform.scale(scale: value, child: child),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 84,
+                height: 84,
+                decoration: BoxDecoration(
+                  color: NovaColors.successSoft,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: NovaColors.success.withValues(alpha: 0.18),
+                    width: 8,
+                  ),
+                ),
+                child: const Center(
+                  child: CircleAvatar(
+                    radius: 28,
+                    backgroundColor: NovaColors.success,
+                    child: Icon(
+                      Icons.check_rounded,
+                      color: Colors.white,
+                      size: 32,
+                    ),
+                  ),
                 ),
               ),
-              child: const Icon(
-                Icons.check_rounded,
-                color: NovaColors.greenPrimary,
-                size: 38,
+              const SizedBox(height: 18),
+              Text(
+                'Payment Approved!',
+                style: NovaTypography.headingMedium(
+                  color: NovaColors.greenPrimary,
+                ).copyWith(fontSize: 21),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Payment Approved!',
-              style: NovaTheme.display(
-                fontSize: 22,
-                color: NovaColors.greenPrimary,
+              const SizedBox(height: 6),
+              Text(
+                '${_fmtAmount(res.amount, ccy)} $ccy',
+                style: NovaTypography.bodyLarge(
+                  color: NovaColors.inkPrimary,
+                ).copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '\$${res.amount} ${res.currency}${res.apv != null ? ' · APV ${res.apv}' : ''}',
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: NovaColors.inkPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Verified server-side by ABA PayWay. Opening receipt...',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: NovaColors.inkSecondary),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildLoadingView() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 58,
-              height: 58,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(color: NovaColors.border),
-              ),
-              padding: const EdgeInsets.all(16),
-              child: const CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: NovaColors.greenPrimary,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text('Preparing ABA KHQR', style: NovaTheme.display(fontSize: 17)),
-            const SizedBox(height: 5),
-            const Text(
-              'Generating your dynamic KHQR code securely via the server...',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: NovaColors.inkSecondary),
-            ),
-          ],
-        ),
+    return const Center(
+      child: CircularProgressIndicator(
+        strokeWidth: 2.5,
+        color: NovaColors.greenPrimary,
       ),
     );
   }
@@ -1323,13 +1010,15 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
   Widget _buildErrorView(String message) {
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(24),
         child: Container(
-          padding: const EdgeInsets.all(20),
+          width: double.infinity,
+          constraints: const BoxConstraints(maxWidth: 320),
+          padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: NovaColors.danger.withValues(alpha: 0.25)),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: NovaColors.border),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1337,9 +1026,12 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
               const CircleAvatar(
                 radius: 24,
                 backgroundColor: NovaColors.dangerSoft,
-                child: Icon(Icons.error_outline_rounded, color: NovaColors.danger),
+                child: Icon(
+                  Icons.error_outline_rounded,
+                  color: NovaColors.danger,
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Text('KHQR Unavailable', style: NovaTheme.display(fontSize: 17)),
               const SizedBox(height: 6),
               Text(
@@ -1351,23 +1043,27 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
                   color: NovaColors.inkSecondary,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: NovaColors.abaBlue),
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: NovaColors.abaBlue,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    minimumSize: const Size(0, 46),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
                   onPressed: _generateSession,
-                  icon: const Icon(Icons.refresh_rounded, size: 17),
-                  label: const Text('RETRY KHQR'),
+                  child: const Text('Try Again'),
                 ),
               ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: _dismiss,
-                  child: const Text('Back to Checkout'),
-                ),
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: _dismiss,
+                child: const Text('Close'),
               ),
             ],
           ),
@@ -1377,176 +1073,8 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
   }
 }
 
-class _UtilityPill extends StatelessWidget {
-  const _UtilityPill({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.accent = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-  final bool accent;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = accent ? NovaColors.greenPrimary : NovaColors.inkPrimary;
-    return Material(
-      color: accent ? NovaColors.greenSoft : Colors.white,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: accent
-                  ? NovaColors.greenPrimary.withValues(alpha: 0.28)
-                  : NovaColors.border,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: fg),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: fg,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Sleek 2-row pinned bottom totals bar (matches website editorial style without clipping buttons).
-class _CompactTotalsBar extends StatelessWidget {
-  const _CompactTotalsBar({
-    required this.order,
-    required this.session,
-    required this.exchangeRate,
-    required this.isLiveAbaRate,
-  });
-
-  final OrderRecord order;
-  final PayWayMobileKhqrSession session;
-  final double exchangeRate;
-  final bool isLiveAbaRate;
-
-  String _fmtMoney(double v, String ccy) {
-    if (ccy == 'KHR') {
-      return '${NumberFormat('#,##0', 'en_US').format(v.round())} ៛';
-    }
-    return '\$${NumberFormat('#,##0.00', 'en_US').format(v)}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ccy = session.currency.toUpperCase();
-    final subtotal = double.tryParse(order.subtotal) ?? 0;
-    final shipping = double.tryParse(order.shippingFee) ?? 0;
-    final discount = double.tryParse(order.discountTotal) ?? 0;
-    final total = double.tryParse(session.amount) ??
-        double.tryParse(order.grandTotal) ??
-        (subtotal + shipping - discount);
-    final khrApprox =
-        NumberFormat('#,##0', 'en_US').format((total * exchangeRate).round());
-    final fxLabel = NumberFormat('#,##0', 'en_US').format(exchangeRate.round());
-
-    final parts = <String>[
-      'Subtotal ${_fmtMoney(subtotal, ccy)}',
-      if (shipping > 0) 'Delivery ${_fmtMoney(shipping, ccy)}',
-      if (discount > 0) 'Discount -${_fmtMoney(discount, ccy)}',
-    ];
-
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: NovaColors.border)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 9, 18, 11),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                parts.join('  ·  '),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: NovaColors.inkSecondary,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
-              const SizedBox(height: 4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const Text(
-                    'TOTAL:',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.4,
-                      color: NovaColors.inkPrimary,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${NumberFormat(ccy == 'KHR' ? '#,##0' : '#,##0.00', 'en_US').format(ccy == 'KHR' ? total.round() : total)} $ccy',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w800,
-                            color: NovaColors.inkPrimary,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                        if (ccy == 'USD')
-                          Text(
-                            '≈ $khrApprox ៛ · ${isLiveAbaRate ? 'ABA FX' : 'FX'} $fxLabel',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              color: NovaColors.inkMuted,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Official NBC Bakong KHQR Digital Card with tight authentic proportions & zero double padding.
+/// Official NBC Bakong KHQR Digital Card preserving brand header fold,
+/// black typography, dashed divider, quiet zone, and centered currency emblem.
 class _OfficialKhqrCard extends StatelessWidget {
   const _OfficialKhqrCard({
     required this.width,
@@ -1579,24 +1107,18 @@ class _OfficialKhqrCard extends StatelessWidget {
       width: width,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFECEFF2)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFEAEEF2)),
+        boxShadow: NovaShadows.khqrCard,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Bakong Bravery Red (#E1232E) top header with official downward right-edge fold
+          // Bakong Bravery Red (#E1232E) header with downward right-edge fold
           SizedBox(
-            height: 55,
+            height: 56,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -1605,7 +1127,7 @@ class _OfficialKhqrCard extends StatelessWidget {
                   top: 0,
                   left: 0,
                   right: 0,
-                  height: 43,
+                  height: 44,
                   child: Center(
                     child: Text(
                       'KHQR',
@@ -1613,7 +1135,7 @@ class _OfficialKhqrCard extends StatelessWidget {
                         color: Colors.white,
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 2.5,
+                        letterSpacing: 2.6,
                         height: 1.0,
                       ),
                     ),
@@ -1623,9 +1145,9 @@ class _OfficialKhqrCard extends StatelessWidget {
             ),
           ),
 
-          // Merchant Name & Bold Raven Black Amount
+          // Merchant Name & Bold Amount
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
+            padding: const EdgeInsets.fromLTRB(22, 4, 22, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1635,11 +1157,11 @@ class _OfficialKhqrCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.black,
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 4),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
@@ -1651,9 +1173,9 @@ class _OfficialKhqrCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.black,
-                          fontSize: 24,
+                          fontSize: 26,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: -0.5,
+                          letterSpacing: -0.6,
                           height: 1.05,
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
@@ -1664,7 +1186,7 @@ class _OfficialKhqrCard extends StatelessWidget {
                       currency,
                       style: const TextStyle(
                         color: Colors.black,
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.4,
                       ),
@@ -1682,11 +1204,11 @@ class _OfficialKhqrCard extends StatelessWidget {
             child: CustomPaint(painter: _DashedLinePainter()),
           ),
 
-          // Crisp QR Quiet Zone (avoids double white gap when ABA sends pre-padded qrImage)
+          // Unobstructed QR quiet zone
           Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: hasImage ? 12 : 20,
-              vertical: hasImage ? 10 : 16,
+              horizontal: hasImage ? 14 : 22,
+              vertical: hasImage ? 12 : 20,
             ),
             child: Center(
               child: SizedBox(
@@ -1784,9 +1306,9 @@ class _OfficialKhqrCard extends StatelessWidget {
       alignment: Alignment.center,
       padding: const EdgeInsets.all(14),
       child: const Text(
-        'Tap "Open ABA Mobile App" below to complete payment.',
+        'Tap "Open with ABA Bank" below.',
         textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 11.5, color: NovaColors.inkSecondary),
+        style: TextStyle(fontSize: 12, color: NovaColors.inkSecondary),
       ),
     );
   }
@@ -1820,8 +1342,8 @@ class _KhqrMatrix extends StatelessWidget {
           ),
         ),
         Container(
-          width: 34,
-          height: 34,
+          width: 36,
+          height: 36,
           decoration: const BoxDecoration(
             color: Colors.white,
             shape: BoxShape.circle,
@@ -1837,7 +1359,7 @@ class _KhqrMatrix extends StatelessWidget {
               symbol,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 16,
+                fontSize: 17,
                 fontWeight: FontWeight.w800,
                 height: 1.0,
               ),
@@ -1852,7 +1374,7 @@ class _KhqrMatrix extends StatelessWidget {
 class _KhqrHeaderFoldPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    const barHeight = 43.0;
+    const barHeight = 44.0;
     final fold = size.height - barHeight;
     final path = Path()
       ..moveTo(0, 0)

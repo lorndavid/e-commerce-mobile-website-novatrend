@@ -2,6 +2,8 @@ import 'package:intl/intl.dart';
 import '../../models/catalog_models.dart';
 import '../config/api_config.dart';
 
+export 'clean_catalog_label.dart';
+
 const Map<String, String> _productEditorialFallbacks = {
   'advanced-snail-96-mucin-power-essence-sample':
       'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=900&q=85',
@@ -11,25 +13,19 @@ const Map<String, String> _productEditorialFallbacks = {
       'https://images.unsplash.com/photo-1586495777744-4413f21062fa?auto=format&fit=crop&w=900&q=85',
 };
 
+const String _defaultProductFallbackUrl =
+    'https://images.unsplash.com/photo-1612817288484-6f916006741a?auto=format&fit=crop&w=900&q=85';
+
 const Map<String, String> _categoryEditorialFallbacks = {
   'skincare':
-      'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=900&q=85',
   'serums-essences':
-      'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&w=900&q=85',
   'sunscreen-spf':
-      'https://images.unsplash.com/photo-1526947425960-945c6e72858f?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1526947425960-945c6e72858f?auto=format&fit=crop&w=900&q=85',
   'makeup-cosmetics':
-      'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=900&q=85',
 };
-
-/// Removes dev seed/sample suffixes to match storefront visual hygiene.
-String cleanCatalogLabel(String? label) {
-  if (label == null || label.isEmpty) return '';
-  return label
-      .replaceAll(RegExp(r'\s*\[(Dev Seed|Dev Sample)\]', caseSensitive: false), '')
-      .replaceAll(RegExp(r'\s*\((Dev Seed|Dev Sample)\)', caseSensitive: false), '')
-      .trim();
-}
 
 String formatDisplayPrice({
   FormattedPricePair? pair,
@@ -47,6 +43,29 @@ String formatDisplayPrice({
     return '$formatted ៛';
   }
   return '\$${parsed.toStringAsFixed(2)}';
+}
+
+/// Returns real integer discount percentage only when `salePrice` is strictly
+/// lower than `sellingPrice` and both are positive numbers.
+int? computeDiscountPercent({
+  required String? sellingPrice,
+  required String? salePrice,
+}) {
+  if (sellingPrice == null || salePrice == null) return null;
+  final regular = double.tryParse(sellingPrice) ?? 0;
+  final sale = double.tryParse(salePrice) ?? 0;
+  if (regular <= 0 || sale <= 0 || sale >= regular) return null;
+  final pct = (((regular - sale) / regular) * 100).round();
+  return pct > 0 ? pct : null;
+}
+
+bool hasActiveDiscount(ProductVariant? variant) {
+  if (variant == null) return false;
+  return computeDiscountPercent(
+        sellingPrice: variant.sellingPrice,
+        salePrice: variant.salePrice,
+      ) !=
+      null;
 }
 
 String resolveProductImageUrl(
@@ -71,10 +90,47 @@ String resolveProductImageUrl(
     }
   }
 
-  final fallback = _productEditorialFallbacks[product.slug];
-  if (fallback != null) return fallback;
+  return resolveProductImageFallbackBySlug(product.slug);
+}
 
-  return 'https://images.unsplash.com/photo-1612817288484-6f916006741a?auto=format&fit=crop&w=900&q=85';
+String resolveProductImageFallbackBySlug(String? slug) {
+  if (slug != null && slug.isNotEmpty) {
+    final fallback = _productEditorialFallbacks[slug];
+    if (fallback != null) return fallback;
+  }
+  return _defaultProductFallbackUrl;
+}
+
+/// Returns deduplicated ordered gallery URLs for `ProductDetailScreen`.
+List<String> resolveProductGalleryUrls(
+  Product product, {
+  int? preferredVariantId,
+  required String activeOrigin,
+}) {
+  if (product.images.isEmpty) {
+    return [resolveProductImageFallbackBySlug(product.slug)];
+  }
+  final sorted = [...product.images]
+    ..sort((a, b) {
+      final aVar = preferredVariantId != null && a.productVariantId == preferredVariantId ? 0 : 1;
+      final bVar = preferredVariantId != null && b.productVariantId == preferredVariantId ? 0 : 1;
+      if (aVar != bVar) return aVar.compareTo(bVar);
+      if (a.isPrimary != b.isPrimary) return a.isPrimary ? -1 : 1;
+      return a.sortOrder.compareTo(b.sortOrder);
+    });
+
+  final urls = <String>[];
+  for (final img in sorted) {
+    if (img.url.trim().isEmpty) continue;
+    final resolved = ApiConfig.resolveRemoteUrl(img.url, activeOrigin);
+    if (!urls.contains(resolved)) {
+      urls.add(resolved);
+    }
+  }
+  if (urls.isEmpty) {
+    return [resolveProductImageFallbackBySlug(product.slug)];
+  }
+  return urls;
 }
 
 String resolveCategoryImageUrl(
@@ -86,7 +142,7 @@ String resolveCategoryImageUrl(
     return ApiConfig.resolveRemoteUrl(backendUrl, activeOrigin);
   }
   return _categoryEditorialFallbacks[slug] ??
-      'https://images.unsplash.com/photo-1598440947619-2c35fc9aa908?auto=format&fit=crop&w=800&q=80';
+      'https://images.unsplash.com/photo-1598440947619-2c35fc9aa908?auto=format&fit=crop&w=900&q=85';
 }
 
 String formatOrderTimestamp(String? iso) {
@@ -94,4 +150,16 @@ String formatOrderTimestamp(String? iso) {
   final dt = DateTime.tryParse(iso)?.toLocal();
   if (dt == null) return iso;
   return DateFormat('dd MMM yyyy, HH:mm').format(dt);
+}
+
+bool looksLikeOfflineError(String message) {
+  final lower = message.toLowerCase();
+  return lower.contains('socketexception') ||
+      lower.contains('failed host lookup') ||
+      lower.contains('connection refused') ||
+      lower.contains('connection failed') ||
+      lower.contains('network is unreachable') ||
+      lower.contains('clientexception') ||
+      lower.contains('timed out') ||
+      lower.contains('xmlhttprequest');
 }

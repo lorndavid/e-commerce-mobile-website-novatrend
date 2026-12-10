@@ -1,164 +1,186 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-class NovaColors {
-  NovaColors._();
+import 'app_colors.dart';
+import 'app_radius.dart';
+import 'app_typography.dart';
 
-  // Exact NovaTrend Skin web design tokens
-  static const Color greenPrimary = Color(0xFF164A36);
-  static const Color greenHero = Color(0xFF134431);
-  static const Color greenDark = Color(0xFF103D2D);
-  static const Color greenSecondary = Color(0xFF2F7655);
-  static const Color greenSoft = Color(0xFFF1F6F3);
-
-  static const Color bgMain = Color(0xFFFFFFFF);
-  static const Color bgSecondary = Color(0xFFFAFBFA);
-  static const Color bgHover = Color(0xFFF4F7F5);
-
-  static const Color inkPrimary = Color(0xFF111111);
-  static const Color inkSecondary = Color(0xFF5F665F);
-  static const Color inkMuted = Color(0xFF858B85);
-  static const Color border = Color(0xFFE7EAE7);
-
-  // ABA PayWay brand colors matching storefront checkout
-  static const Color abaBlue = Color(0xFF005A7C);
-  static const Color abaNavy = Color(0xFF004466);
-  static const Color abaCyan = Color(0xFF00B2E3);
-  static const Color abaRed = Color(0xFFE1232E);
-  static const Color abaSoft = Color(0xFFF4FAFC);
-  static const Color abaBorder = Color(0xFFDCE8EE);
-
-  static const Color danger = Color(0xFFB91C1C);
-  static const Color dangerSoft = Color(0xFFFEF2F2);
-  static const Color warning = Color(0xFFB45309);
-  static const Color warningSoft = Color(0xFFFFFBEB);
-}
+export 'app_colors.dart';
+export 'app_radius.dart';
+export 'app_shadows.dart';
+export 'app_spacing.dart';
+export 'app_typography.dart';
 
 class NovaTheme {
   NovaTheme._();
 
   static TextStyle wordmark({
-    double fontSize = 24,
+    double fontSize = 22,
     Color color = NovaColors.inkPrimary,
-    double letterSpacing = 0.2,
+    double letterSpacing = 1.4,
     double height = 1.0,
-  }) {
-    return GoogleFonts.barlowCondensed(
-      fontSize: fontSize,
-      fontWeight: FontWeight.w700,
-      color: color,
-      letterSpacing: letterSpacing,
-      height: height,
-    );
-  }
+    FontWeight fontWeight = FontWeight.w700,
+  }) =>
+      NovaTypography.wordmark(
+        fontSize: fontSize,
+        color: color,
+        letterSpacing: letterSpacing,
+        height: height,
+        fontWeight: fontWeight,
+      );
 
   static TextStyle display({
     double fontSize = 22,
     FontWeight fontWeight = FontWeight.w700,
     Color color = NovaColors.inkPrimary,
-    double letterSpacing = -0.4,
-    double height = 1.15,
+    double letterSpacing = -0.35,
+    double height = 1.18,
   }) {
+    final khmerFam = GoogleFonts.notoSansKhmer().fontFamily;
     return GoogleFonts.manrope(
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
       letterSpacing: letterSpacing,
       height: height,
-    );
+    ).copyWith(fontFamilyFallback: khmerFam != null ? [khmerFam] : null);
   }
 
-  static ThemeData light() {
-    final baseText = GoogleFonts.interTextTheme();
+  static ThemeData light({bool isKhmer = false}) {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: NovaColors.greenPrimary,
       primary: NovaColors.greenPrimary,
       onPrimary: Colors.white,
       secondary: NovaColors.greenSecondary,
+      onSecondary: Colors.white,
       surface: NovaColors.bgMain,
       onSurface: NovaColors.inkPrimary,
+      surfaceContainerLowest: NovaColors.bgMain,
+      surfaceContainerLow: NovaColors.bgWarm,
+      surfaceContainer: NovaColors.bgSoft,
+      surfaceContainerHigh: NovaColors.bgSurfaceAlt,
+      outline: NovaColors.border,
+      outlineVariant: NovaColors.borderStrong,
       error: NovaColors.danger,
+      onError: Colors.white,
       brightness: Brightness.light,
     );
+
+    final textTheme = NovaTypography.textTheme(isKhmer: isKhmer);
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: NovaColors.bgMain,
-      textTheme: baseText.apply(
-        bodyColor: NovaColors.inkPrimary,
-        displayColor: NovaColors.inkPrimary,
-      ),
+      scaffoldBackgroundColor: NovaColors.bgWarm,
+      textTheme: textTheme,
+      splashFactory: InkSparkle.splashFactory,
+      highlightColor: NovaColors.greenSoft.withValues(alpha: 0.45),
+      splashColor: NovaColors.greenSoft.withValues(alpha: 0.65),
       appBarTheme: AppBarTheme(
         backgroundColor: NovaColors.bgMain,
         foregroundColor: NovaColors.inkPrimary,
         elevation: 0,
         scrolledUnderElevation: 0.5,
+        shadowColor: const Color(0xFF10241A).withValues(alpha: 0.08),
         surfaceTintColor: Colors.white,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.manrope(
-          fontSize: 17,
-          fontWeight: FontWeight.w700,
+        titleSpacing: 20,
+        toolbarHeight: 58,
+        titleTextStyle: NovaTypography.headingSmall(
           color: NovaColors.inkPrimary,
-          letterSpacing: -0.2,
+          isKhmer: isKhmer,
         ),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: NovaColors.border,
+        thickness: 1,
+        space: 1,
       ),
       dividerColor: NovaColors.border,
       cardTheme: CardThemeData(
         color: NovaColors.bgMain,
         elevation: 0,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(NovaRadius.card),
           side: const BorderSide(color: NovaColors.border),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: NovaColors.bgSecondary,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        fillColor: NovaColors.bgSoft,
+        isDense: false,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
         hintStyle: const TextStyle(color: NovaColors.inkMuted, fontSize: 14),
-        labelStyle: const TextStyle(color: NovaColors.inkSecondary, fontSize: 13),
+        labelStyle: const TextStyle(color: NovaColors.inkSecondary, fontSize: 13.5),
+        floatingLabelStyle: const TextStyle(
+          color: NovaColors.greenPrimary,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+        ),
+        errorStyle: const TextStyle(
+          color: NovaColors.danger,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w500,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(NovaRadius.input),
           borderSide: const BorderSide(color: NovaColors.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(NovaRadius.input),
           borderSide: const BorderSide(color: NovaColors.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(NovaRadius.input),
           borderSide: const BorderSide(color: NovaColors.greenPrimary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(NovaRadius.input),
           borderSide: const BorderSide(color: NovaColors.danger),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(NovaRadius.input),
+          borderSide: const BorderSide(color: NovaColors.danger, width: 1.5),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: NovaColors.greenPrimary,
           foregroundColor: Colors.white,
+          disabledBackgroundColor: NovaColors.bgSurfaceAlt,
+          disabledForegroundColor: NovaColors.inkDisabled,
           elevation: 0,
+          shadowColor: Colors.transparent,
           minimumSize: const Size(0, 48),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(999),
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+          shape: const StadiumBorder(),
           textStyle: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            letterSpacing: 0.7,
+            letterSpacing: 0.45,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: NovaColors.inkPrimary,
-          side: const BorderSide(color: NovaColors.border),
-          minimumSize: const Size(0, 44),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(999),
+          backgroundColor: Colors.transparent,
+          side: const BorderSide(color: NovaColors.borderStrong),
+          minimumSize: const Size(0, 46),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          shape: const StadiumBorder(),
+          textStyle: GoogleFonts.inter(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.15,
           ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: NovaColors.greenPrimary,
+          minimumSize: const Size(44, 40),
           textStyle: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.w600,
@@ -166,17 +188,65 @@ class NovaTheme {
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: NovaColors.bgSecondary,
+        backgroundColor: NovaColors.bgMain,
         selectedColor: NovaColors.greenPrimary,
-        labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+        disabledColor: NovaColors.bgSurfaceAlt,
+        showCheckmark: false,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        labelStyle: const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w500,
+          color: NovaColors.inkPrimary,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
+        ),
         side: const BorderSide(color: NovaColors.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        shape: const StadiumBorder(),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: NovaColors.bgMain,
+        surfaceTintColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: NovaRadius.sheetTop),
+        clipBehavior: Clip.antiAlias,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: NovaColors.bgMain,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(NovaRadius.large),
+          side: const BorderSide(color: NovaColors.border),
+        ),
+        titleTextStyle: NovaTypography.headingSmall(isKhmer: isKhmer),
+        contentTextStyle: NovaTypography.bodyMedium(
+          color: NovaColors.inkSecondary,
+          isKhmer: isKhmer,
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        elevation: 2,
         backgroundColor: NovaColors.inkPrimary,
-        contentTextStyle: const TextStyle(color: Colors.white, fontSize: 13),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        contentTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 13,
+          height: 1.35,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(NovaRadius.input),
+        ),
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+        },
       ),
     );
   }

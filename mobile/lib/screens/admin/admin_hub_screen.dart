@@ -371,15 +371,26 @@ class _AdminHubScreenState extends State<AdminHubScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: NovaColors.bgWarm,
       appBar: AppBar(
+        backgroundColor: NovaColors.bgMain,
         title: const Text('Admin Console Hub'),
         actions: [
-          IconButton(icon: const Icon(Icons.refresh_rounded), onPressed: _loadAll),
+          IconButton(
+            tooltip: 'Refresh dashboard',
+            icon: const Icon(Icons.refresh_rounded, size: 21),
+            onPressed: _loadAll,
+          ),
+          const SizedBox(width: 6),
         ],
         bottom: TabBar(
           controller: _tabCtrl,
           labelColor: NovaColors.greenPrimary,
+          unselectedLabelColor: NovaColors.inkSecondary,
+          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           indicatorColor: NovaColors.greenPrimary,
+          indicatorWeight: 2.5,
+          dividerColor: NovaColors.border,
           tabs: const [
             Tab(text: 'Live KPIs'),
             Tab(text: 'Orders'),
@@ -388,7 +399,10 @@ class _AdminHubScreenState extends State<AdminHubScreen>
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: NovaColors.greenPrimary))
+          ? const Padding(
+              padding: EdgeInsets.all(20),
+              child: NovaProfileSkeleton(),
+            )
           : _error != null
               ? NovaErrorView(message: _error!, onRetry: _loadAll)
               : TabBarView(
@@ -466,21 +480,60 @@ class _AdminHubScreenState extends State<AdminHubScreen>
             ),
           ),
           const SizedBox(height: 14),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 1.65,
-            children: [
-              _KpiTile(label: 'Paid Revenue', value: '\$${d.totalRevenueUsd}'),
-              _KpiTile(label: 'Total Orders', value: '${d.totalOrders}'),
-              _KpiTile(label: 'Pending ABA', value: '${d.pendingAbaPaymentsCount}'),
-              _KpiTile(label: 'Verified Paid ABA', value: '${d.paidAbaOrdersCount}'),
-              _KpiTile(label: 'Active Products', value: '${d.activeProducts}'),
-              _KpiTile(label: 'Low Stock SKUs', value: '${d.lowStockVariantsCount}'),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth >= 600 ? 3 : 2;
+              return GridView.count(
+                crossAxisCount: cols,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: cols == 3 ? 1.55 : 1.52,
+                children: [
+                  _KpiTile(
+                    label: 'Paid Revenue',
+                    value: '\$${d.totalRevenueUsd}',
+                    icon: Icons.payments_outlined,
+                    accentColor: NovaColors.greenPrimary,
+                  ),
+                  _KpiTile(
+                    label: 'Total Orders',
+                    value: '${d.totalOrders}',
+                    icon: Icons.shopping_bag_outlined,
+                    accentColor: NovaColors.inkPrimary,
+                  ),
+                  _KpiTile(
+                    label: 'Pending ABA',
+                    value: '${d.pendingAbaPaymentsCount}',
+                    icon: Icons.schedule_rounded,
+                    accentColor: d.pendingAbaPaymentsCount > 0
+                        ? NovaColors.abaBlue
+                        : NovaColors.inkSecondary,
+                  ),
+                  _KpiTile(
+                    label: 'Verified ABA',
+                    value: '${d.paidAbaOrdersCount}',
+                    icon: Icons.verified_outlined,
+                    accentColor: NovaColors.success,
+                  ),
+                  _KpiTile(
+                    label: 'Active Products',
+                    value: '${d.activeProducts}',
+                    icon: Icons.spa_outlined,
+                    accentColor: NovaColors.greenSecondary,
+                  ),
+                  _KpiTile(
+                    label: 'Low Stock SKUs',
+                    value: '${d.lowStockVariantsCount}',
+                    icon: Icons.inventory_2_outlined,
+                    accentColor: d.lowStockVariantsCount > 0
+                        ? NovaColors.warning
+                        : NovaColors.inkSecondary,
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 20),
           Text('PENDING ABA PAYWAY PAYMENTS', style: NovaTheme.display(fontSize: 15)),
@@ -794,7 +847,12 @@ class _AdminHubScreenState extends State<AdminHubScreen>
           initialValue: _selectedBrandId,
           decoration: const InputDecoration(labelText: 'Brand'),
           items: _brands
-              .map((b) => DropdownMenuItem(value: b.id, child: Text(b.name)))
+              .map(
+                (b) => DropdownMenuItem(
+                  value: b.id,
+                  child: Text(cleanCatalogLabel(b.name)),
+                ),
+              )
               .toList(),
           onChanged: (v) => setState(() => _selectedBrandId = v),
         ),
@@ -803,7 +861,12 @@ class _AdminHubScreenState extends State<AdminHubScreen>
           initialValue: _selectedCategoryId,
           decoration: const InputDecoration(labelText: 'Category'),
           items: _categories
-              .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name)))
+              .map(
+                (c) => DropdownMenuItem(
+                  value: c.id,
+                  child: Text(cleanCatalogLabel(c.name)),
+                ),
+              )
               .toList(),
           onChanged: (v) => setState(() => _selectedCategoryId = v),
         ),
@@ -885,37 +948,66 @@ class _AdminHubScreenState extends State<AdminHubScreen>
 }
 
 class _KpiTile extends StatelessWidget {
-  const _KpiTile({required this.label, required this.value});
+  const _KpiTile({
+    required this.label,
+    required this.value,
+    required this.icon,
+    this.accentColor = NovaColors.greenPrimary,
+  });
 
   final String label;
   final String value;
+  final IconData icon;
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: NovaColors.bgMain,
+        borderRadius: BorderRadius.circular(NovaRadius.card),
         border: Border.all(color: NovaColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.7,
-              color: NovaColors.inkMuted,
-            ),
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(NovaRadius.sm),
+                ),
+                child: Icon(icon, size: 15, color: accentColor),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: NovaColors.inkSecondary,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
           Text(
             value,
-            style: NovaTheme.display(fontSize: 21, color: NovaColors.greenPrimary),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: NovaTypography.price(
+              fontSize: 21,
+              fontWeight: FontWeight.w700,
+              color: accentColor,
+            ),
           ),
         ],
       ),

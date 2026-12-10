@@ -161,17 +161,8 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Minimalist ABA Mobile guideline Success Banner
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: const SizedBox(
-                            height: 126,
-                            width: double.infinity,
-                            child: CustomPaint(
-                              painter: _OfficialSuccessBannerPainter(),
-                            ),
-                          ),
-                        ),
+                        // Subtle editorial botanical confirmation emblem
+                        _AnimatedSuccessEmblem(paid: paid),
                         const SizedBox(height: 18),
 
                         // Website OrderSuccessPage header
@@ -213,6 +204,7 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                               Wrap(
                                 alignment: WrapAlignment.center,
                                 crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 4,
                                 children: [
                                   const Text(
                                     'Order Number: ',
@@ -223,11 +215,38 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                                   ),
                                   Text(
                                     order.orderNumber,
-                                    style: const TextStyle(
-                                      fontFamily: 'monospace',
+                                    style: NovaTypography.mono(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w700,
-                                      color: NovaColors.inkPrimary,
+                                    ),
+                                  ),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(6),
+                                    onTap: () async {
+                                      HapticFeedback.selectionClick();
+                                      await Clipboard.setData(
+                                        ClipboardData(text: order.orderNumber),
+                                      );
+                                      if (!context.mounted) return;
+                                      ScaffoldMessenger.of(context)
+                                        ..hideCurrentSnackBar()
+                                        ..showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              'Copied ${order.orderNumber}',
+                                            ),
+                                            duration:
+                                                const Duration(seconds: 2),
+                                          ),
+                                        );
+                                    },
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(4),
+                                      child: Icon(
+                                        Icons.copy_rounded,
+                                        size: 14,
+                                        color: NovaColors.inkMuted,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -616,8 +635,8 @@ class _StatusTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: NovaColors.bgSecondary,
-        borderRadius: BorderRadius.circular(12),
+        color: NovaColors.bgSoft,
+        borderRadius: BorderRadius.circular(NovaRadius.input),
         border: Border.all(color: NovaColors.border),
       ),
       child: Column(
@@ -647,102 +666,66 @@ class _StatusTile extends StatelessWidget {
   }
 }
 
-class _OfficialSuccessBannerPainter extends CustomPainter {
-  const _OfficialSuccessBannerPainter();
+class _AnimatedSuccessEmblem extends StatelessWidget {
+  const _AnimatedSuccessEmblem({required this.paid});
+
+  final bool paid;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final bgPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0xFFEAF7FC), Color(0xFFF3FBF7)],
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), bgPaint);
-
-    final hillPaint = Paint()..color = const Color(0xFFD8F0E5);
-    final hill = Path()
-      ..moveTo(0, size.height * 0.80)
-      ..quadraticBezierTo(
-        size.width * 0.28,
-        size.height * 0.68,
-        size.width * 0.56,
-        size.height * 0.78,
-      )
-      ..quadraticBezierTo(
-        size.width * 0.82,
-        size.height * 0.86,
-        size.width,
-        size.height * 0.72,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(hill, hillPaint);
-
-    final cloudPaint = Paint()..color = Colors.white.withValues(alpha: 0.72);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(size.width * 0.14, size.height * 0.20, 50, 12),
-        const Radius.circular(99),
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final accent = paid ? NovaColors.success : NovaColors.greenPrimary;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 26),
+      decoration: BoxDecoration(
+        color: NovaColors.greenSoft,
+        borderRadius: BorderRadius.circular(NovaRadius.card),
+        border: Border.all(
+          color: NovaColors.greenPrimary.withValues(alpha: 0.12),
+        ),
       ),
-      cloudPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(size.width * 0.74, size.height * 0.22, 42, 11),
-        const Radius.circular(99),
+      child: Center(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: reduceMotion ? 1.0 : 0.76, end: 1.0),
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 560),
+          curve: Curves.easeOutCubic,
+          builder: (_, val, child) => Opacity(
+            opacity: val.clamp(0.0, 1.0),
+            child: Transform.scale(scale: val, child: child),
+          ),
+          child: Container(
+            width: 82,
+            height: 82,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: accent.withValues(alpha: 0.2),
+                width: 6,
+              ),
+              boxShadow: NovaShadows.subtle,
+            ),
+            child: Center(
+              child: Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: accent,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.check_rounded,
+                  color: Colors.white,
+                  size: 30,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
-      cloudPaint,
     );
-
-    const flagWidth = 96.0;
-    const flagHeight = 56.0;
-    final poleX = (size.width - flagWidth) / 2;
-    final flagTop = size.height * 0.22;
-
-    final flagRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(poleX, flagTop, flagWidth, flagHeight),
-      const Radius.circular(10),
-    );
-    canvas.drawShadow(
-      Path()..addRRect(flagRect),
-      Colors.black.withValues(alpha: 0.12),
-      8,
-      false,
-    );
-    canvas.drawRRect(flagRect, Paint()..color = Colors.white);
-
-    final polePaint = Paint()
-      ..color = const Color(0xFF4E7A69)
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(
-      Offset(poleX, flagTop - 7),
-      Offset(poleX, size.height * 0.86),
-      polePaint,
-    );
-    canvas.drawCircle(
-      Offset(poleX, flagTop - 9),
-      3.2,
-      Paint()..color = NovaColors.greenPrimary,
-    );
-
-    final center = Offset(poleX + flagWidth / 2, flagTop + flagHeight / 2);
-    canvas.drawCircle(center, 18, Paint()..color = const Color(0xFF22A05B));
-    final checkPaint = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 3.0
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final check = Path()
-      ..moveTo(center.dx - 7.5, center.dy + 0.5)
-      ..lineTo(center.dx - 2.0, center.dy + 6.0)
-      ..lineTo(center.dx + 8.0, center.dy - 5.0);
-    canvas.drawPath(check, checkPaint);
   }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

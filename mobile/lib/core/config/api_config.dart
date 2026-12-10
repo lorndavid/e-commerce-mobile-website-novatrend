@@ -1,15 +1,45 @@
+import 'package:flutter/foundation.dart';
+
 class ApiConfig {
   ApiConfig._();
 
-  /// Override at build/run time with:
-  /// flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8080
-  static const String envBaseUrl = String.fromEnvironment(
+  static const String _definedBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8080',
+    defaultValue: '',
   );
 
   static const String androidEmulatorOrigin = 'http://10.0.2.2:8080';
   static const String adbReverseOrigin = 'http://127.0.0.1:8080';
+  static const String webLocalhostOrigin = 'http://localhost:8080';
+
+  /// Platform-aware default backend origin:
+  /// - Uses `--dart-define=API_BASE_URL=...` when explicitly supplied.
+  /// - On Flutter Web (Chrome/browsers), defaults to `http://localhost:8080`
+  ///   (since `10.0.2.2` only exists inside the Android emulator).
+  /// - On Android / native targets, defaults to `http://10.0.2.2:8080`.
+  static String get envBaseUrl {
+    if (_definedBaseUrl.trim().isNotEmpty) {
+      return _definedBaseUrl.trim();
+    }
+    if (kIsWeb) {
+      final host = Uri.base.host.trim();
+      if (host == '127.0.0.1') return adbReverseOrigin;
+      return webLocalhostOrigin;
+    }
+    return androidEmulatorOrigin;
+  }
+
+  /// Resolves a saved origin safely for the active runtime platform.
+  /// Automatically replaces an unreachable `10.0.2.2` emulator origin on Web.
+  static String resolveInitialOrigin(String? savedOrigin) {
+    final raw = savedOrigin?.trim() ?? '';
+    if (raw.isEmpty) return envBaseUrl;
+    final normalized = normalizeOrigin(raw);
+    if (kIsWeb && Uri.tryParse(normalized)?.host == '10.0.2.2') {
+      return envBaseUrl;
+    }
+    return normalized;
+  }
 
   static String normalizeOrigin(String raw) {
     var trimmed = raw.trim();

@@ -20,12 +20,14 @@ class CartItemProductSummary {
     required this.name,
     required this.slug,
     this.brandName,
+    this.imageUrl,
   });
 
   final int id;
   final String name;
   final String slug;
   final String? brandName;
+  final String? imageUrl;
 
   factory CartItemProductSummary.fromJson(Map<String, dynamic> json) {
     return CartItemProductSummary(
@@ -33,6 +35,9 @@ class CartItemProductSummary {
       name: json['name']?.toString() ?? '',
       slug: json['slug']?.toString() ?? '',
       brandName: json['brand_name']?.toString(),
+      imageUrl: json['image_url']?.toString() ??
+          json['primary_image_url']?.toString() ??
+          json['image']?.toString(),
     );
   }
 }

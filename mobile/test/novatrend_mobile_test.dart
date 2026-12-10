@@ -544,12 +544,12 @@ void main() {
       await tester.pumpWidget(NovaTrendApp(appState: state));
       await tester.pumpAndSettle();
 
-      // Website-matching editorial hero renders with zero overflow
-      expect(find.textContaining('SCIENCE-DRIVEN'), findsOneWidget);
-      expect(find.text('NOVATREND SKIN'), findsOneWidget);
-      expect(find.text('PANTHENOL (VITAMIN B5)'), findsOneWidget);
+      // Redesigned editorial hero renders cleanly with zero overflow
+      expect(find.textContaining('Your Skin,'), findsOneWidget);
+      expect(find.textContaining('Naturally Refined.'), findsOneWidget);
+      expect(find.text('Panthenol (Vitamin B5)'), findsOneWidget);
 
-      // Scroll down to featured products carousel and verify cleaned catalog labels & live pricing
+      // Scroll down to featured products carousel and verify cleaned catalog labels, discount % & live pricing
       await tester.scrollUntilVisible(
         find.text('Advanced Snail 96 Mucin Essence'),
         220,
@@ -560,6 +560,8 @@ void main() {
       expect(find.text('Advanced Snail 96 Mucin Essence'), findsOneWidget);
       expect(find.textContaining('[Dev Seed]'), findsNothing);
       expect(find.text('\$15.50'), findsOneWidget);
+      expect(find.text('\$18.00'), findsOneWidget);
+      expect(find.text('-14%'), findsOneWidget);
 
       // Currency switch USD -> KHR updates displayed product price
       await tester.tap(find.text('USD'));
@@ -671,34 +673,35 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Official compact NBC KHQR card elements, live auto-verify pill & pinned bar
-      expect(find.text('Pay with ABA KHQR'), findsOneWidget);
+      // Minimal official NBC KHQR card + single ABA deep-link CTA (no clutter or status pill)
+      expect(find.text('ABA KHQR'), findsOneWidget);
       expect(find.text('KHQR'), findsWidgets);
       expect(find.text('NovaTrend Skin'), findsOneWidget);
       expect(find.text('44.00'), findsOneWidget);
       expect(find.text('USD'), findsOneWidget);
-      expect(find.text('Auto-verifying · Scan with ABA Mobile'), findsOneWidget);
-      expect(find.text('Download QR'), findsOneWidget);
-      expect(find.text('Copy KHQR'), findsOneWidget);
-      expect(find.text('Verify Now'), findsOneWidget);
-      expect(find.text('OPEN ABA MOBILE APP'), findsOneWidget);
-      expect(find.text('Cancel Payment'), findsOneWidget);
-      expect(find.textContaining('Subtotal \$42.00'), findsOneWidget);
-      expect(find.text('TOTAL:'), findsOneWidget);
-      expect(find.text('44.00 USD'), findsOneWidget);
+      expect(find.text('Open with ABA Bank'), findsOneWidget);
       expect(find.textContaining(RegExp(r'^(14:\d{2}|15:00)$')), findsOneWidget);
+      expect(find.textContaining('Auto-verifying'), findsNothing);
+      expect(find.text('Download QR'), findsNothing);
+      expect(find.text('Copy KHQR'), findsNothing);
+      expect(find.text('Verify Now'), findsNothing);
+      expect(find.text('Cancel Payment'), findsNothing);
+      expect(find.text('New QR'), findsNothing);
+      expect(find.textContaining('Subtotal'), findsNothing);
+      expect(find.text('TOTAL:'), findsNothing);
+      expect(find.textContaining('Ref '), findsNothing);
 
-      // Tap Open ABA Mobile App -> invokes abamobilebank:// deep link (does NOT mark paid client-side)
-      await tester.ensureVisible(find.text('OPEN ABA MOBILE APP'));
-      await tester.tap(find.text('OPEN ABA MOBILE APP'));
+      // Tap Open with ABA Bank -> invokes abamobilebank:// deep link (does NOT mark paid client-side)
+      await tester.ensureVisible(find.text('Open with ABA Bank'));
+      await tester.tap(find.text('Open with ABA Bank'));
       await tester.pump();
       expect(launchedUri?.scheme, 'abamobilebank');
       expect(verifyCalls, 0);
 
-      // Simulate 1st 2.5s auto-poll (still pending)
+      // Simulate 1st 2.5s silent auto-poll (still pending)
       await tester.pump(const Duration(milliseconds: 2600));
       expect(verifyCalls, 1);
-      expect(find.text('Pay with ABA KHQR'), findsOneWidget);
+      expect(find.text('ABA KHQR'), findsOneWidget);
 
       // Simulate 2nd 2.5s auto-poll after scanning in ABA Mobile UAT -> auto shows celebration & opens OrderSuccessScreen
       await tester.pump(const Duration(milliseconds: 2600));
@@ -714,16 +717,137 @@ void main() {
       expect(find.textContaining('APV-445566'), findsOneWidget);
     });
 
-    testWidgets('KhqrCheckoutView Cancel Payment calls close-transaction API after confirmation',
+    testWidgets('CheckoutScreen Close Transaction calls close-transaction API after dismissing KHQR modal',
         (tester) async {
       var closeCalls = 0;
+
+      final populatedCart = {
+        'success': true,
+        'message': 'Cart retrieved',
+        'meta': {},
+        'data': {
+          'id': 1,
+          'user_id': null,
+          'guest_token': 'guest-cls-1',
+          'items_count': 1,
+          'subtotal': '15.50',
+          'pricing': {
+            'usd': '15.50',
+            'khr': '63550',
+            'formatted_usd': '\$15.50',
+            'formatted_khr': '63,550 ៛',
+            'exchange_rate': '4100.0000',
+          },
+          'items': [
+            {
+              'id': 11,
+              'product_variant_id': 22,
+              'quantity': 1,
+              'unit_price': '15.50',
+              'line_total': '15.50',
+              'available_quantity': 50,
+              'has_sufficient_stock': true,
+              'variant': {
+                'id': 22,
+                'sku': 'NT-COSRX-SNAIL96-100ML',
+                'variant_name': '100ml Standard Bottle',
+                'product': {
+                  'id': 5,
+                  'name': 'Advanced Snail 96 Mucin Essence',
+                  'slug': 'snail-essence',
+                  'brand_name': 'COSRX',
+                },
+              },
+            },
+          ],
+        },
+      };
 
       final mockClient = MockClient((request) async {
         if (request.url.path.endsWith('/home')) {
           return _jsonResponse(_sampleHomePayload());
         }
         if (request.url.path.endsWith('/cart')) {
-          return _jsonResponse(_emptyCartPayload());
+          return _jsonResponse(populatedCart);
+        }
+        if (request.url.path.endsWith('/checkout')) {
+          return _jsonResponse(
+            {
+              'success': true,
+              'message': 'Order placed',
+              'meta': {},
+              'data': {
+                'id': 102,
+                'order_number': 'NT-20261207-CLS1',
+                'customer': {'name': 'Dara Sok', 'phone': '+85512999888'},
+                'shipping_address': {
+                  'city_province': 'Phnom Penh',
+                  'address_line_1': 'Street 200',
+                },
+                'financials': {
+                  'currency': 'USD',
+                  'subtotal': '15.50',
+                  'discount_total': '0.00',
+                  'shipping_fee': '2.00',
+                  'grand_total': '17.50',
+                },
+                'payment_method': 'aba_payway',
+                'order_status': 'pending',
+                'payment_status': 'pending',
+                'items': [],
+                'payments': [
+                  {
+                    'id': 901,
+                    'payment_method': 'aba_payway',
+                    'provider': 'aba_payway',
+                    'amount': '17.50',
+                    'currency': 'USD',
+                    'status': 'unpaid',
+                    'provider_reference': 'NT261207CLS1',
+                  },
+                ],
+              },
+            },
+            status: 201,
+          );
+        }
+        if (request.url.path.endsWith('/payments/aba-payway/mobile-khqr')) {
+          return _jsonResponse({
+            'success': true,
+            'message': 'OK',
+            'meta': {},
+            'data': {
+              'provider': 'ABA PayWay',
+              'checkout_mode': 'mobile_khqr_deeplink',
+              'payment_option': 'abapay_khqr_deeplink',
+              'order_number': 'NT-20261207-CLS1',
+              'tran_id': 'NT261207CLS1',
+              'merchant_name': 'NovaTrend Skin',
+              'amount': '17.50',
+              'currency': 'USD',
+              'qr_string': '00020101021229360016abaakhppxxx@abaa5303840540517.506304MOCK',
+              'abapay_deeplink': 'abamobilebank://ababank.com?type=payway&tran_id=NT261207CLS1',
+              'lifetime_minutes': 15,
+              'expires_at':
+                  DateTime.now().toUtc().add(const Duration(minutes: 15)).toIso8601String(),
+            },
+          });
+        }
+        if (request.url.path.endsWith('/payments/aba-payway/verify')) {
+          return _jsonResponse({
+            'success': true,
+            'message': 'Pending',
+            'meta': {},
+            'data': {
+              'order_number': 'NT-20261207-CLS1',
+              'tran_id': 'NT261207CLS1',
+              'state': 'pending',
+              'payment_status': 'pending',
+              'amount': '17.50',
+              'currency': 'USD',
+              'message': 'Pending',
+            },
+          });
         }
         if (request.url.path.endsWith('/payments/aba-payway/close')) {
           closeCalls += 1;
@@ -747,56 +871,39 @@ void main() {
       final state = AppState(httpClient: mockClient);
       await state.initialize();
 
-      const order = OrderRecord(
-        id: 102,
-        orderNumber: 'NT-20261207-CLS1',
-        customerName: 'Dara Sok',
-        customerPhone: '+85512999888',
-        subtotal: '15.50',
-        shippingFee: '2.00',
-        grandTotal: '17.50',
-        currency: 'USD',
-        paymentMethod: 'aba_payway',
-        orderStatus: 'pending',
-        paymentStatus: 'pending',
-      );
-
-      final initialSession = PayWayMobileKhqrSession(
-        provider: 'ABA PayWay',
-        checkoutMode: 'mobile_khqr_deeplink',
-        paymentOption: 'abapay_khqr_deeplink',
-        orderNumber: 'NT-20261207-CLS1',
-        tranId: 'NT261207CLS1',
-        merchantName: 'NovaTrend Skin',
-        amount: '17.50',
-        currency: 'USD',
-        qrString: '00020101021229360016abaakhppxxx@abaa5303840540517.506304MOCK',
-        abapayDeeplink: 'abamobilebank://ababank.com?type=payway&tran_id=NT261207CLS1',
-        lifetimeMinutes: 15,
-        expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 15)).toIso8601String(),
-      );
+      await tester.binding.setSurfaceSize(const Size(1200, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
       await tester.pumpWidget(
         ChangeNotifierProvider<AppState>.value(
           value: state,
           child: MaterialApp(
             theme: NovaTheme.light(),
-            home: KhqrCheckoutView(
-              order: order,
-              initialSession: initialSession,
-              enablePolling: false,
-            ),
+            home: const CheckoutScreen(khqrCelebrationDelay: Duration.zero),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Cancel Payment'));
-      await tester.tap(find.text('Cancel Payment'));
+      await tester.enterText(find.widgetWithText(TextFormField, 'Full Name *'), 'Dara Sok');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Phone Number *'), '+85512999888');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Street & House Address *'), 'Street 200');
       await tester.pumpAndSettle();
-      expect(find.text('Cancel & Close Payment?'), findsOneWidget);
 
-      await tester.tap(find.text('Close Payment'));
+      await tester.ensureVisible(find.text('PAY WITH ABA KHQR'));
+      await tester.tap(find.text('PAY WITH ABA KHQR'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Close KHQR checkout'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Close Transaction'));
+      await tester.tap(find.text('Close Transaction'));
+      await tester.pumpAndSettle();
+      expect(find.text('Close Open Payment?'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Close Transaction'));
       await tester.pumpAndSettle();
       expect(closeCalls, 1);
     });
@@ -1004,9 +1111,9 @@ void main() {
       await tester.tap(find.text('PAY WITH ABA KHQR'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Pay with ABA KHQR'), findsOneWidget);
+      expect(find.text('ABA KHQR'), findsWidgets);
       expect(find.text('KHQR'), findsWidgets);
-      expect(find.text('Download QR'), findsOneWidget);
+      expect(find.text('Open with ABA Bank'), findsOneWidget);
 
       // Close modal -> Step 1 collapsed to reserved card & inline Re-open panel visible
       await tester.tap(find.byTooltip('Close KHQR checkout'));
@@ -1027,6 +1134,109 @@ void main() {
       expect(find.text('APV-889900'), findsOneWidget);
       expect(find.text('Download Receipt'), findsOneWidget);
       expect(find.text('Continue Shopping'), findsOneWidget);
+    });
+
+    test('computes real discount percentage only when salePrice < sellingPrice', () {
+      expect(computeDiscountPercent(sellingPrice: '18.00', salePrice: '15.50'), 14);
+      expect(computeDiscountPercent(sellingPrice: '20.00', salePrice: '20.00'), isNull);
+      expect(computeDiscountPercent(sellingPrice: '20.00', salePrice: '25.00'), isNull);
+      expect(computeDiscountPercent(sellingPrice: '20.00', salePrice: null), isNull);
+    });
+
+    testWidgets(
+        'renders Home, Shop, Bag, Orders, Account cleanly without RenderFlex overflow across 360px–1200px and Khmer locale',
+        (tester) async {
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/home')) {
+          return _jsonResponse(_sampleHomePayload());
+        }
+        if (request.url.path.endsWith('/cart')) {
+          return _jsonResponse({
+            'success': true,
+            'message': 'Cart retrieved',
+            'meta': {},
+            'data': {
+              'id': 1,
+              'items_count': 1,
+              'subtotal': '15.50',
+              'items': [
+                {
+                  'id': 9,
+                  'product_variant_id': 22,
+                  'quantity': 1,
+                  'unit_price': '15.50',
+                  'line_total': '15.50',
+                  'available_quantity': 40,
+                  'has_sufficient_stock': true,
+                  'variant': {
+                    'id': 22,
+                    'sku': 'NT-COSRX-SNAIL96-100ML',
+                    'variant_name': '100ml Standard Bottle',
+                    'product': {
+                      'id': 5,
+                      'name': 'Advanced Snail 96 Mucin Essence [Dev Seed]',
+                      'slug': 'advanced-snail-96-mucin-power-essence-sample',
+                      'brand_name': 'COSRX (Dev Sample)',
+                    },
+                  },
+                },
+              ],
+            },
+          });
+        }
+        if (request.url.path.endsWith('/products')) {
+          return _jsonResponse({
+            'success': true,
+            'message': 'Products',
+            'data': _sampleHomePayload()['data']['featured_products'],
+            'meta': {'current_page': 1, 'last_page': 1, 'total': 1},
+          });
+        }
+        return _jsonResponse({'success': true, 'data': [], 'meta': {}});
+      });
+
+      final state = AppState(httpClient: mockClient);
+      await state.initialize();
+
+      const viewports = [
+        Size(360, 780),
+        Size(375, 812),
+        Size(390, 844),
+        Size(412, 915),
+        Size(600, 900),
+        Size(860, 900),
+        Size(1200, 900),
+      ];
+
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      for (final size in viewports) {
+        await tester.binding.setSurfaceSize(size);
+        await tester.pumpWidget(NovaTrendApp(appState: state));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'Home failed at $size');
+      }
+
+      // Verify all 5 tabs on compact 360px phone -> zero RenderFlex overflow
+      await tester.binding.setSurfaceSize(const Size(360, 780));
+      for (final tab in [1, 2, 3, 4]) {
+        state.setSelectedTab(tab);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'Tab $tab failed at 360px');
+      }
+      state.setSelectedTab(2);
+      await tester.pumpAndSettle();
+      expect(find.text('COSRX'), findsWidgets);
+      expect(find.textContaining('(Dev Sample)'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      // Switch to Khmer (`km`) locale & inspect bottom nav + Home + Account at 360px
+      await state.setLanguage('km');
+      state.setSelectedTab(0);
+      await tester.pumpAndSettle();
+      expect(find.text('ទំព័រដើម'), findsOneWidget);
+      expect(find.text('កន្ត្រក'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

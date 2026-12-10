@@ -523,13 +523,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         : (subtotalNum + shippingNum);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: NovaColors.bgWarm,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: NovaColors.bgMain,
         foregroundColor: NovaColors.inkPrimary,
         surfaceTintColor: Colors.white,
         elevation: 0,
         title: const Text('Checkout'),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -1008,8 +1012,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _buildPaymentMethodCard(bool hasActiveOrder, bool isApproved) {
     return _WebsiteSectionCard(
       stepLabel: '2. PAYMENT METHOD',
-      stepLabelColor: const Color(0xFF64748B),
-      backgroundColor: const Color(0xFFF8FAFC),
+      stepLabelColor: NovaColors.inkPrimary,
+      backgroundColor: NovaColors.bgSoft,
       child: Column(
         children: [
           _PaymentOptionCard(
@@ -1030,7 +1034,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: const Color(0xFFEEF5F1),
+                color: NovaColors.greenSoft,
                 borderRadius: BorderRadius.circular(11),
               ),
               child: const Icon(
@@ -1121,6 +1125,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           pair: cart.items[i].linePricing,
                           usdAmount: cart.items[i].lineTotal,
                         ),
+                        thumbnailUrl: state.resolveCartItemImageUrl(cart.items[i]),
                       ),
                     ],
                 ],
@@ -1621,11 +1626,11 @@ class _WebsiteStepIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     const labels = ['Shipping', 'Payment', 'Complete'];
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE8ECF2)),
+        color: NovaColors.bgMain,
+        borderRadius: BorderRadius.circular(NovaRadius.card),
+        border: Border.all(color: NovaColors.border),
       ),
       child: Row(
         children: [
@@ -1638,13 +1643,14 @@ class _WebsiteStepIndicator extends StatelessWidget {
             ),
             if (i < labels.length - 1)
               Expanded(
-                child: Container(
-                  height: 2,
-                  margin: const EdgeInsets.symmetric(horizontal: 10),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  height: 1.5,
+                  margin: const EdgeInsets.symmetric(horizontal: 8),
                   decoration: BoxDecoration(
                     color: (completed || currentStep > i + 1)
-                        ? NovaColors.greenPrimary.withValues(alpha: 0.4)
-                        : const Color(0xFFE2E8F0),
+                        ? NovaColors.greenPrimary.withValues(alpha: 0.45)
+                        : NovaColors.border,
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
@@ -1674,51 +1680,53 @@ class _StepItem extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 28,
-          height: 28,
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          width: 26,
+          height: 26,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: isDone
                 ? NovaColors.greenPrimary
                 : isCurrent
-                    ? NovaColors.abaBlue
-                    : Colors.white,
+                    ? NovaColors.greenPrimary
+                    : NovaColors.bgSoft,
             border: (!isDone && !isCurrent)
-                ? Border.all(color: const Color(0xFFCBD5E1))
+                ? Border.all(color: NovaColors.borderStrong)
                 : null,
             boxShadow: isCurrent
                 ? [
                     BoxShadow(
-                      color: NovaColors.abaBlue.withValues(alpha: 0.16),
-                      spreadRadius: 4,
+                      color: NovaColors.greenPrimary.withValues(alpha: 0.14),
+                      spreadRadius: 3,
                     ),
                   ]
                 : null,
           ),
           alignment: Alignment.center,
           child: isDone
-              ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+              ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
               : Text(
                   '$number',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: isCurrent ? Colors.white : const Color(0xFF64748B),
+                    color: isCurrent ? Colors.white : NovaColors.inkSecondary,
+                    fontFeatures: NovaTypography.tabular,
                   ),
                 ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 7),
         Text(
           label,
           style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
+            fontSize: 12,
+            fontWeight: isCurrent || isDone ? FontWeight.w600 : FontWeight.w500,
             color: isDone
                 ? NovaColors.greenPrimary
                 : isCurrent
-                    ? const Color(0xFF0F172A)
-                    : const Color(0xFF64748B),
+                    ? NovaColors.inkPrimary
+                    : NovaColors.inkSecondary,
           ),
         ),
       ],
@@ -1747,15 +1755,8 @@ class _WebsiteSectionCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(NovaRadius.card),
         border: Border.all(color: NovaColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.045),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1768,7 +1769,7 @@ class _WebsiteSectionCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 1.0,
+                    letterSpacing: 0.9,
                     color: stepLabelColor,
                   ),
                 ),
@@ -1776,7 +1777,7 @@ class _WebsiteSectionCard extends StatelessWidget {
               ?trailingHeader,
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           child,
         ],
       ),
@@ -1789,19 +1790,38 @@ class _SummaryItemRow extends StatelessWidget {
     required this.name,
     required this.variantQty,
     required this.price,
+    this.thumbnailUrl,
   });
 
   final String name;
   final String variantQty;
   final String price;
+  final String? thumbnailUrl;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (thumbnailUrl != null && thumbnailUrl!.isNotEmpty) ...[
+            Container(
+              width: 40,
+              height: 46,
+              decoration: BoxDecoration(
+                color: NovaColors.bgMain,
+                borderRadius: BorderRadius.circular(NovaRadius.sm),
+                border: Border.all(color: NovaColors.border),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: NovaNetworkImage(
+                url: thumbnailUrl!,
+                compactFallback: true,
+              ),
+            ),
+            const SizedBox(width: 11),
+          ],
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(right: 12),
@@ -1810,6 +1830,8 @@ class _SummaryItemRow extends StatelessWidget {
                 children: [
                   Text(
                     name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -1819,6 +1841,8 @@ class _SummaryItemRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     variantQty,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: NovaColors.inkSecondary,
@@ -1830,10 +1854,9 @@ class _SummaryItemRow extends StatelessWidget {
           ),
           Text(
             price,
-            style: const TextStyle(
+            style: NovaTypography.price(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              color: NovaColors.inkPrimary,
             ),
           ),
         ],
@@ -1864,39 +1887,22 @@ class _PaymentOptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Opacity(
-      opacity: disabled ? 0.65 : 1.0,
+      opacity: disabled ? 0.62 : 1.0,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(NovaRadius.productCard),
         onTap: disabled ? null : onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            color: NovaColors.bgMain,
+            borderRadius: BorderRadius.circular(NovaRadius.productCard),
             border: Border.all(
-              color: selected ? accentColor : const Color(0xFFE8ECF2),
+              color: selected ? accentColor : NovaColors.border,
               width: selected ? 1.6 : 1,
             ),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: accentColor.withValues(alpha: 0.12),
-                      spreadRadius: 2,
-                    ),
-                    BoxShadow(
-                      color: accentColor.withValues(alpha: 0.16),
-                      blurRadius: 18,
-                      offset: const Offset(0, 8),
-                    ),
-                  ]
-                : [
-                    BoxShadow(
-                      color: const Color(0xFF0F172A).withValues(alpha: 0.04),
-                      blurRadius: 12,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+            boxShadow: selected ? NovaShadows.subtle : NovaShadows.none,
           ),
           child: Row(
             children: [
@@ -1909,9 +1915,9 @@ class _PaymentOptionCard extends StatelessWidget {
                     Text(
                       title,
                       style: const TextStyle(
-                        fontSize: 15,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF0F172A),
+                        color: NovaColors.inkPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -1919,25 +1925,32 @@ class _PaymentOptionCard extends StatelessWidget {
                       subtitle,
                       style: const TextStyle(
                         fontSize: 12.5,
-                        color: Color(0xFF64748B),
+                        color: NovaColors.inkSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Container(
-                width: 32,
-                height: 32,
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 24,
+                height: 24,
                 decoration: BoxDecoration(
-                  color: selected ? accentColor : const Color(0xFFEEF2F6),
-                  borderRadius: BorderRadius.circular(9),
+                  shape: BoxShape.circle,
+                  color: selected ? accentColor : Colors.transparent,
+                  border: Border.all(
+                    color: selected ? accentColor : NovaColors.borderStrong,
+                    width: 1.5,
+                  ),
                 ),
-                child: Icon(
-                  Icons.chevron_right_rounded,
-                  size: 18,
-                  color: selected ? Colors.white : const Color(0xFF64748B),
-                ),
+                child: selected
+                    ? const Icon(
+                        Icons.check_rounded,
+                        size: 14,
+                        color: Colors.white,
+                      )
+                    : null,
               ),
             ],
           ),
@@ -1968,16 +1981,16 @@ class _PriceRow extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: bold ? 14.5 : 12.5,
+            fontSize: bold ? 14.5 : 13,
             fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
             color: bold ? NovaColors.inkPrimary : NovaColors.inkSecondary,
           ),
         ),
         Text(
           value,
-          style: TextStyle(
-            fontSize: bold ? 15.5 : 12.5,
-            fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+          style: NovaTypography.price(
+            fontSize: bold ? 16 : 13,
+            fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
             color: valueColor ?? NovaColors.inkPrimary,
           ),
         ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import '../core/l10n/nova_strings.dart';
 import '../core/theme/app_theme.dart';
 import '../providers/app_state.dart';
 import '../screens/account/account_screen.dart';
@@ -7,6 +9,7 @@ import '../screens/cart/cart_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/orders/orders_screen.dart';
 import '../screens/shop/shop_screen.dart';
+import '../widgets/navigation/nova_bottom_navigation.dart';
 
 class NovaTrendApp extends StatelessWidget {
   const NovaTrendApp({super.key, required this.appState});
@@ -17,11 +20,25 @@ class NovaTrendApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<AppState>.value(
       value: appState,
-      child: MaterialApp(
-        title: 'NovaTrend Skin',
-        debugShowCheckedModeBanner: false,
-        theme: NovaTheme.light(),
-        home: const NovaMainShell(),
+      child: Selector<AppState, String>(
+        selector: (_, s) => s.language,
+        builder: (_, lang, _) {
+          final isKhmer = lang.toLowerCase() == 'km';
+          return MaterialApp(
+            title: 'NovaTrend Skin',
+            debugShowCheckedModeBanner: false,
+            locale: Locale(isKhmer ? 'km' : 'en'),
+            supportedLocales: NovaStrings.supportedLocales,
+            localizationsDelegates: const [
+              NovaStrings.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            theme: NovaTheme.light(isKhmer: isKhmer),
+            home: const NovaMainShell(),
+          );
+        },
       ),
     );
   }
@@ -40,66 +57,20 @@ class NovaMainShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final selectedTab = context.select<AppState, int>((s) => s.selectedTab);
+    final cartCount = context.select<AppState, int>((s) => s.cartCount);
+    final isStaff = context.select<AppState, bool>((s) => s.isStaff);
 
     return Scaffold(
       body: IndexedStack(
-        index: state.selectedTab,
+        index: selectedTab,
         children: _pages,
       ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: NovaColors.border)),
-        ),
-        child: NavigationBar(
-          selectedIndex: state.selectedTab,
-          backgroundColor: Colors.white,
-          indicatorColor: NovaColors.greenSoft,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          onDestinationSelected: state.setSelectedTab,
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded, color: NovaColors.greenPrimary),
-              label: 'Home',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.storefront_outlined),
-              selectedIcon: Icon(Icons.storefront_rounded, color: NovaColors.greenPrimary),
-              label: 'Shop',
-            ),
-            NavigationDestination(
-              icon: Badge(
-                isLabelVisible: state.cartCount > 0,
-                backgroundColor: NovaColors.greenPrimary,
-                label: Text('${state.cartCount}'),
-                child: const Icon(Icons.shopping_bag_outlined),
-              ),
-              selectedIcon: Badge(
-                isLabelVisible: state.cartCount > 0,
-                backgroundColor: NovaColors.greenPrimary,
-                label: Text('${state.cartCount}'),
-                child: const Icon(Icons.shopping_bag_rounded, color: NovaColors.greenPrimary),
-              ),
-              label: 'Bag',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.local_shipping_outlined),
-              selectedIcon: Icon(Icons.local_shipping_rounded, color: NovaColors.greenPrimary),
-              label: 'Orders',
-            ),
-            NavigationDestination(
-              icon: Icon(
-                state.isStaff ? Icons.admin_panel_settings_outlined : Icons.person_outline,
-              ),
-              selectedIcon: Icon(
-                state.isStaff ? Icons.admin_panel_settings_rounded : Icons.person_rounded,
-                color: NovaColors.greenPrimary,
-              ),
-              label: state.isStaff ? 'Admin' : 'Account',
-            ),
-          ],
-        ),
+      bottomNavigationBar: NovaBottomNavigation(
+        selectedIndex: selectedTab,
+        cartCount: cartCount,
+        isStaff: isStaff,
+        onSelected: context.read<AppState>().setSelectedTab,
       ),
     );
   }

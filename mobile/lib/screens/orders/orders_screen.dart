@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../core/animations/app_motion.dart';
+import '../../core/l10n/nova_strings.dart';
+import '../../core/responsive/responsive_layout.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/cart_order_models.dart';
@@ -15,6 +19,8 @@ class OrdersScreen extends StatefulWidget {
 
 class _OrdersScreenState extends State<OrdersScreen> {
   final _trackCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
+
   List<OrderRecord> _orders = const [];
   bool _loadingOrders = false;
   String? _ordersError;
@@ -29,6 +35,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final auth = context.read<AppState>().isAuthenticated;
       _lastAuthState = auth;
       if (auth) _loadOrders();
@@ -52,6 +59,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   @override
   void dispose() {
     _trackCtrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
   }
 
@@ -74,7 +82,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
   Future<void> _trackByNumber([String? preset]) async {
     final code = (preset ?? _trackCtrl.text).trim();
     if (code.isEmpty) return;
-    if (preset != null) _trackCtrl.text = preset;
+    NovaMotion.hapticSelection();
+    if (preset != null) {
+      _trackCtrl.text = preset;
+      if (_scrollCtrl.hasClients && _scrollCtrl.offset > 40) {
+        _scrollCtrl.animateTo(
+          0,
+          duration: NovaMotion.medium,
+          curve: NovaMotion.easeOut,
+        );
+      }
+    }
 
     setState(() {
       _trackingLoading = true;
@@ -88,7 +106,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       if (mounted) {
         setState(() {
           _tracked = null;
-          _trackingError = e.toString();
+          _trackingError = cleanCatalogLabel(e.toString());
         });
       }
     } finally {
@@ -96,245 +114,327 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
   }
 
+  Future<void> _copyOrderNumber(String orderNumber) async {
+    NovaMotion.hapticSelection();
+    await Clipboard.setData(ClipboardData(text: orderNumber));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Copied $orderNumber'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final l10n = NovaStrings.of(context);
 
     return Scaffold(
+      backgroundColor: NovaColors.bgWarm,
       appBar: AppBar(
-        title: const Text('Orders & Tracking'),
+        backgroundColor: NovaColors.bgMain,
+        title: Text(l10n.ordersTitle),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
         actions: [
           if (state.isAuthenticated)
             IconButton(
-              icon: const Icon(Icons.refresh_rounded),
-              onPressed: _loadOrders,
+              tooltip: 'Refresh orders',
+              icon: const Icon(Icons.refresh_rounded, size: 21),
+              onPressed: () {
+                NovaMotion.hapticSelection();
+                _loadOrders();
+              },
             ),
+          const SizedBox(width: 6),
         ],
       ),
-      body: RefreshIndicator(
-        color: NovaColors.greenPrimary,
-        onRefresh: () async {
-          if (state.isAuthenticated) await _loadOrders();
-          if (_trackCtrl.text.trim().isNotEmpty) await _trackByNumber();
-        },
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          children: [
-            // Instant Guest / Customer Order Tracking Box
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: NovaColors.bgSecondary,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: NovaColors.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'TRACK AN ORDER',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.9,
-                      color: NovaColors.inkSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final hPad = NovaBreakpoints.horizontalPadding(constraints.maxWidth);
+          return RefreshIndicator(
+            color: NovaColors.greenPrimary,
+            onRefresh: () async {
+              if (state.isAuthenticated) await _loadOrders();
+              if (_trackCtrl.text.trim().isNotEmpty) await _trackByNumber();
+            },
+            child: ListView(
+              controller: _scrollCtrl,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(hPad, 20, hPad, 36),
+              children: [
+                NovaMaxWidth(
+                  maxWidth: 820,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _trackCtrl,
-                          textCapitalization: TextCapitalization.characters,
-                          decoration: const InputDecoration(
-                            hintText: 'NT-20261206-XXXXXX',
-                            fillColor: Colors.white,
-                          ),
-                          onSubmitted: (_) => _trackByNumber(),
+                      // Instant Guest / Customer Order Lookup Card
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: NovaColors.bgMain,
+                          borderRadius: BorderRadius.circular(NovaRadius.card),
+                          border: Border.all(color: NovaColors.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.trackOrderTitle,
+                              style: NovaTypography.headingSmall(
+                                isKhmer: l10n.isKhmer,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Enter your order number to check live payment & delivery progress.',
+                              style: NovaTypography.bodySmall(
+                                color: NovaColors.inkSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _trackCtrl,
+                                    textCapitalization:
+                                        TextCapitalization.characters,
+                                    style: NovaTypography.mono(fontSize: 13.5),
+                                    decoration: InputDecoration(
+                                      hintText: 'NT-20261207-XXXXXX',
+                                      hintStyle: const TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 13,
+                                        color: NovaColors.inkMuted,
+                                      ),
+                                      prefixIcon: const Icon(
+                                        Icons.search_rounded,
+                                        size: 19,
+                                        color: NovaColors.inkMuted,
+                                      ),
+                                      suffixIcon: _trackCtrl.text.isNotEmpty
+                                          ? IconButton(
+                                              tooltip: 'Clear order number',
+                                              icon: const Icon(
+                                                Icons.close_rounded,
+                                                size: 17,
+                                              ),
+                                              onPressed: () {
+                                                _trackCtrl.clear();
+                                                setState(() {
+                                                  _tracked = null;
+                                                  _trackingError = null;
+                                                });
+                                              },
+                                            )
+                                          : null,
+                                    ),
+                                    onChanged: (_) => setState(() {}),
+                                    onSubmitted: (_) => _trackByNumber(),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                ElevatedButton(
+                                  onPressed: _trackingLoading
+                                      ? null
+                                      : () => _trackByNumber(),
+                                  style: ElevatedButton.styleFrom(
+                                    minimumSize: const Size(82, 50),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 18,
+                                    ),
+                                  ),
+                                  child: _trackingLoading
+                                      ? const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : Text(l10n.trackBtn),
+                                ),
+                              ],
+                            ),
+                            if (_trackingError != null) ...[
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 9,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: NovaColors.dangerSoft,
+                                  borderRadius:
+                                      BorderRadius.circular(NovaRadius.sm),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.info_outline_rounded,
+                                      size: 15,
+                                      color: NovaColors.danger,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        _trackingError!,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          color: NovaColors.danger,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            AnimatedSwitcher(
+                              duration:
+                                  NovaMotion.duration(context, NovaMotion.medium),
+                              child: _tracked == null
+                                  ? const SizedBox.shrink()
+                                  : Padding(
+                                      key: ValueKey(_tracked!.orderNumber),
+                                      padding: const EdgeInsets.only(top: 16),
+                                      child: _TrackingResultPanel(
+                                        tracking: _tracked!,
+                                        onCopy: () => _copyOrderNumber(
+                                          _tracked!.orderNumber,
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      ElevatedButton(
-                        onPressed: _trackingLoading ? null : () => _trackByNumber(),
-                        child: _trackingLoading
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text('TRACK'),
+
+                      const SizedBox(height: 28),
+                      Text(
+                        l10n.orderHistory,
+                        style: NovaTypography.headingMedium(
+                          isKhmer: l10n.isKhmer,
+                        ),
                       ),
+                      const SizedBox(height: 12),
+
+                      if (!state.isAuthenticated)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: NovaColors.bgMain,
+                            borderRadius: BorderRadius.circular(NovaRadius.card),
+                            border: Border.all(color: NovaColors.border),
+                          ),
+                          child: NovaEmptyView(
+                            compact: true,
+                            icon: Icons.person_outline_rounded,
+                            title: 'Sign in to view your orders',
+                            subtitle:
+                                'Access your complete purchase history, saved delivery addresses, and verified ABA PayWay receipts.',
+                            actionLabel: 'Go to Account',
+                            onAction: () => state.setSelectedTab(4),
+                          ),
+                        )
+                      else if (_loadingOrders)
+                        NovaShimmer(
+                          child: Column(
+                            children: const [
+                              NovaOrderCardSkeleton(),
+                              NovaOrderCardSkeleton(),
+                              NovaOrderCardSkeleton(),
+                            ],
+                          ),
+                        )
+                      else if (_ordersError != null)
+                        NovaErrorView(
+                          message: _ordersError!,
+                          onRetry: _loadOrders,
+                        )
+                      else if (_orders.isEmpty)
+                        Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: NovaColors.bgMain,
+                            borderRadius: BorderRadius.circular(NovaRadius.card),
+                            border: Border.all(color: NovaColors.border),
+                          ),
+                          child: NovaEmptyView(
+                            icon: Icons.receipt_long_outlined,
+                            title: 'No orders yet',
+                            subtitle:
+                                'Orders you place in the app or on the website will sync automatically here.',
+                            actionLabel: l10n.heroCta,
+                            onAction: () => state.setSelectedTab(1),
+                          ),
+                        )
+                      else
+                        for (final ord in _orders)
+                          _OrderHistoryCard(
+                            order: ord,
+                            formattedTotal: state.formatPrice(
+                              usdAmount: ord.grandTotal,
+                            ),
+                            onCopyNumber: () =>
+                                _copyOrderNumber(ord.orderNumber),
+                            onTrack: () => _trackByNumber(ord.orderNumber),
+                            onOpenAbaDetail: ord.paymentMethod == 'aba_payway'
+                                ? () {
+                                    final repo =
+                                        context.read<AppState>().repository;
+                                    showPayWayTransactionDetailSheet(
+                                      context,
+                                      orderLabel: ord.orderNumber,
+                                      loader: () =>
+                                          repo.getPayWayTransactionDetail(
+                                        orderNumber: ord.orderNumber,
+                                        tranId: ord.payments.firstOrNull
+                                            ?.providerReference,
+                                        email: ord.customerEmail,
+                                        phone: ord.customerPhone,
+                                      ),
+                                    );
+                                  }
+                                : null,
+                          ),
                     ],
                   ),
-                  if (_trackingError != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      _trackingError!,
-                      style: const TextStyle(fontSize: 12.5, color: NovaColors.danger),
-                    ),
-                  ],
-                  if (_tracked != null) ...[
-                    const SizedBox(height: 14),
-                    _TrackingTimelineCard(tracking: _tracked!),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
-
-            const SizedBox(height: 22),
-            Text('MY ORDER HISTORY', style: NovaTheme.display(fontSize: 16)),
-            const SizedBox(height: 10),
-
-            if (!state.isAuthenticated)
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: NovaColors.border),
-                ),
-                child: Column(
-                  children: [
-                    const Text(
-                      'Sign in to view your full order history, saved addresses, and instant ABA PayWay receipts.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: NovaColors.inkSecondary),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: () => state.setSelectedTab(4),
-                      child: const Text('GO TO ACCOUNT'),
-                    ),
-                  ],
-                ),
-              )
-            else if (_loadingOrders)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(
-                  child: CircularProgressIndicator(color: NovaColors.greenPrimary),
-                ),
-              )
-            else if (_ordersError != null)
-              NovaErrorView(message: _ordersError!, onRetry: _loadOrders)
-            else if (_orders.isEmpty)
-              NovaEmptyView(
-                icon: Icons.receipt_long_outlined,
-                title: 'No orders yet',
-                subtitle: 'Orders you place in the app or on the website will appear here.',
-                actionLabel: 'SHOP NOW',
-                onAction: () => state.setSelectedTab(1),
-              )
-            else
-              for (final ord in _orders)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Container(
-                    padding: const EdgeInsets.all(15),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: NovaColors.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                ord.orderNumber,
-                                style: const TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                  color: NovaColors.greenPrimary,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              state.formatPrice(usdAmount: ord.grandTotal),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${formatOrderTimestamp(ord.placedAt)} • ${ord.paymentMethod == 'aba_payway' ? 'ABA PayWay' : 'COD'}',
-                          style: const TextStyle(fontSize: 12, color: NovaColors.inkMuted),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            NovaStatusPill(status: ord.paymentStatus),
-                            const SizedBox(width: 6),
-                            NovaStatusPill(status: ord.orderStatus),
-                            const Spacer(),
-                            if (ord.paymentMethod == 'aba_payway')
-                              TextButton(
-                                style: TextButton.styleFrom(
-                                  foregroundColor: NovaColors.abaBlue,
-                                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                                  minimumSize: Size.zero,
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                onPressed: () {
-                                  final repo = context.read<AppState>().repository;
-                                  showPayWayTransactionDetailSheet(
-                                    context,
-                                    orderLabel: ord.orderNumber,
-                                    loader: () => repo.getPayWayTransactionDetail(
-                                      orderNumber: ord.orderNumber,
-                                      tranId: ord.payments.firstOrNull?.providerReference,
-                                      email: ord.customerEmail,
-                                      phone: ord.customerPhone,
-                                    ),
-                                  );
-                                },
-                                child: const Text('ABA Detail', style: TextStyle(fontSize: 12.5)),
-                              ),
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 8),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              onPressed: () => _trackByNumber(ord.orderNumber),
-                              child: const Text('Track', style: TextStyle(fontSize: 12.5)),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 }
 
-class _TrackingTimelineCard extends StatelessWidget {
-  const _TrackingTimelineCard({required this.tracking});
+class _TrackingResultPanel extends StatelessWidget {
+  const _TrackingResultPanel({
+    required this.tracking,
+    required this.onCopy,
+  });
 
   final OrderTrackingResponse tracking;
+  final VoidCallback onCopy;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        color: NovaColors.bgSoft,
+        borderRadius: BorderRadius.circular(NovaRadius.productCard),
         border: Border.all(color: NovaColors.border),
       ),
       child: Column(
@@ -343,69 +443,234 @@ class _TrackingTimelineCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  tracking.orderNumber,
-                  style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: onCopy,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          tracking.orderNumber,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: NovaTypography.mono(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: NovaColors.greenPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Icon(
+                        Icons.copy_rounded,
+                        size: 13.5,
+                        color: NovaColors.inkMuted,
+                      ),
+                    ],
                   ),
                 ),
               ),
-              NovaStatusPill(status: tracking.paymentStatus),
-              const SizedBox(width: 6),
-              NovaStatusPill(status: tracking.orderStatus),
+              const SizedBox(width: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  NovaStatusPill(status: tracking.paymentStatus),
+                  NovaStatusPill(status: tracking.orderStatus),
+                ],
+              ),
             ],
           ),
+          if (tracking.placedAt != null && tracking.placedAt!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Placed ${formatOrderTimestamp(tracking.placedAt)}',
+              style: NovaTypography.caption(),
+            ),
+          ],
           if (tracking.timeline.isNotEmpty) ...[
-            const Divider(height: 20),
-            for (final entry in tracking.timeline)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      margin: const EdgeInsets.only(top: 4),
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: NovaColors.greenPrimary,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            entry.toStatus.toUpperCase(),
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: NovaColors.greenPrimary,
-                            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Divider(height: 1),
+            ),
+            NovaDeliveryTimeline(entries: tracking.timeline),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _OrderHistoryCard extends StatelessWidget {
+  const _OrderHistoryCard({
+    required this.order,
+    required this.formattedTotal,
+    required this.onCopyNumber,
+    required this.onTrack,
+    this.onOpenAbaDetail,
+  });
+
+  final OrderRecord order;
+  final String formattedTotal;
+  final VoidCallback onCopyNumber;
+  final VoidCallback onTrack;
+  final VoidCallback? onOpenAbaDetail;
+
+  @override
+  Widget build(BuildContext context) {
+    final location = [
+      if (order.addressLine1.trim().isNotEmpty) order.addressLine1.trim(),
+      if (order.cityProvince.trim().isNotEmpty) order.cityProvince.trim(),
+    ].join(', ');
+    final paymentLabel =
+        order.paymentMethod == 'aba_payway' ? 'ABA KHQR' : 'Cash on Delivery';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: NovaColors.bgMain,
+        borderRadius: BorderRadius.circular(NovaRadius.card),
+        border: Border.all(color: NovaColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: onCopyNumber,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          order.orderNumber,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: NovaTypography.mono(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: NovaColors.greenPrimary,
                           ),
-                          if (entry.comment != null && entry.comment!.isNotEmpty)
-                            Text(
-                              entry.comment!,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: NovaColors.inkPrimary,
-                              ),
-                            ),
-                          Text(
-                            formatOrderTimestamp(entry.timestamp),
-                            style: const TextStyle(fontSize: 11, color: NovaColors.inkMuted),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      const Icon(
+                        Icons.copy_rounded,
+                        size: 13.5,
+                        color: NovaColors.inkMuted,
+                      ),
+                    ],
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
+              Text(
+                formattedTotal,
+                style: NovaTypography.price(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(
+            '${formatOrderTimestamp(order.placedAt)} · $paymentLabel',
+            style: NovaTypography.caption(color: NovaColors.inkSecondary),
+          ),
+          if (location.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(
+                  Icons.location_on_outlined,
+                  size: 13,
+                  color: NovaColors.inkMuted,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    location,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: NovaTypography.caption(),
+                  ),
+                ),
+              ],
+            ),
           ],
+          if (order.items.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              order.items
+                  .take(2)
+                  .map((i) => '${cleanCatalogLabel(i.productName)} ×${i.quantity}')
+                  .join(' · ') +
+                  (order.items.length > 2
+                      ? ' +${order.items.length - 2} more'
+                      : ''),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: NovaTypography.bodySmall(color: NovaColors.inkSecondary),
+            ),
+          ],
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Divider(height: 1),
+          ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  NovaStatusPill(status: order.paymentStatus),
+                  const SizedBox(width: 6),
+                  NovaStatusPill(status: order.orderStatus),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (onOpenAbaDetail != null)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: NovaColors.abaBlue,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        minimumSize: const Size(0, 34),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: onOpenAbaDetail,
+                      child: const Text(
+                        'ABA Detail',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 34),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: onTrack,
+                    child: const Text(
+                      'Track',
+                      style: TextStyle(fontSize: 12.5),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ],
       ),
     );
