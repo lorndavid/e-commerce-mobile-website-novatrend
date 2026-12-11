@@ -396,6 +396,22 @@ class NovaStrings {
       : 'Live KPIs, order operations, and catalog publishing';
   String get signOut => isKhmer ? 'ចាកចេញ' : 'Sign Out';
   String get preferencesLabel => isKhmer ? 'ការកំណត់' : 'Preferences';
+  String get orLabel => isKhmer ? 'ឬ' : 'or';
+  String get continueWithGoogle =>
+      isKhmer ? 'បន្តជាមួយ Google' : 'Continue with Google';
+  String get connectingToGoogle =>
+      isKhmer ? 'កំពុងភ្ជាប់ទៅ Google...' : 'Connecting to Google...';
+  String get googleSignInNotConfigured => isKhmer
+      ? 'ការចូលដោយ Google មិនទាន់ត្រូវបានកំណត់រចនាសម្ព័ន្ធនៅលើម៉ាស៊ីនមេទេ (GOOGLE_CLIENT_ID)។'
+      : 'Google Sign-In is not configured yet. Add GOOGLE_CLIENT_ID in backend/.env.';
+  String get googleSignInNeedsRedirect => isKhmer
+      ? 'សូមបន្ថែម GOOGLE_CLIENT_SECRET នៅលើម៉ាស៊ីនមេ ដើម្បីប្រើការចូលតាមកម្មវិធីរុករក។'
+      : 'Add GOOGLE_CLIENT_SECRET in backend/.env to finish Google sign-in via browser.';
+  String get googleSignInFailed => isKhmer
+      ? 'មិនអាចចូលគណនីដោយ Google បានទេ។ សូមសាកល្បងម្តងទៀត។'
+      : 'Google sign-in failed. Please try again.';
+  String welcomeMessage(String name) =>
+      isKhmer ? 'សូមស្វាគមន៍, $name!' : 'Welcome, $name!';
 
   // Admin Hub
   String get adminTabKpis => isKhmer ? 'សង្ខេបផ្ទាល់' : 'Live KPIs';

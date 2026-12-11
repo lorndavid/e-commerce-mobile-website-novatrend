@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Container } from '../../components/common/Container';
 import { PageMeta } from '../../components/common/PageMeta';
 import { FormField, Input } from '../../components/common/FormControls';
+import { GoogleSignInButton } from '../../components/auth/GoogleSignInButton';
 import { authApi } from '../../services/auth-api';
 import { extractApiErrorMessage } from '../../services/api-client';
 import { useAuthStore } from '../../stores/auth-store';
@@ -115,6 +116,8 @@ export function LoginPage() {
               {mutation.isPending ? 'Signing In...' : 'Sign In'}
             </button>
           </form>
+
+          <GoogleSignInButton mode="signin" />
 
           <div className="mt-6 border-t border-[#E7EAE7] pt-5 text-center text-xs text-[#5F665F]">
             New to NovaTrend?{' '}

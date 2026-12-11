@@ -73,6 +73,7 @@ class AccountProfileCard extends StatelessWidget {
           Container(
             width: 56,
             height: 56,
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.14),
               shape: BoxShape.circle,
@@ -81,10 +82,19 @@ class AccountProfileCard extends StatelessWidget {
               ),
             ),
             alignment: Alignment.center,
-            child: Text(
-              initial,
-              style: NovaTypography.headingLarge(color: Colors.white),
-            ),
+            child: (user.avatarUrl != null && user.avatarUrl!.isNotEmpty)
+                ? NovaNetworkImage(
+                    url: user.avatarUrl!,
+                    width: 56,
+                    height: 56,
+                    fit: BoxFit.cover,
+                    compactFallback: true,
+                    backgroundColor: Colors.white.withValues(alpha: 0.14),
+                  )
+                : Text(
+                    initial,
+                    style: NovaTypography.headingLarge(color: Colors.white),
+                  ),
           ),
           const SizedBox(width: 16),
           Expanded(

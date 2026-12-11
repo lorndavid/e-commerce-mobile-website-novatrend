@@ -129,6 +129,9 @@ export interface UserProfile {
   id: number;
   name: string;
   email: string | null;
+  avatar_url?: string | null;
+  auth_provider?: 'local' | 'google' | 'both' | string;
+  has_google_linked?: boolean;
   phone: string | null;
   user_type: 'customer' | 'staff';
   status: string;
@@ -144,6 +147,15 @@ export interface AuthPayload {
   user: UserProfile;
   access_token: string;
   token_type: string;
+  is_new_user?: boolean;
+}
+
+export interface GoogleAuthConfig {
+  enabled: boolean;
+  client_id: string | null;
+  android_client_id: string | null;
+  redirect_enabled: boolean;
+  gmail_only: boolean;
 }
 
 export interface CustomerAddress {

@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config/api_config.dart';
 import '../core/network/api_client.dart';
+import '../core/services/google_auth_service.dart';
 import '../core/storage/secure_token_storage.dart';
 import '../core/utils/formatters.dart';
 import '../models/cart_order_models.dart';
@@ -563,10 +564,59 @@ class AppState extends ChangeNotifier {
     await Future.wait([loadCart(), loadWishlist()]);
   }
 
+  Uri buildGoogleOAuthRedirectUri({
+    required String platform,
+    required String redirectUri,
+  }) {
+    final base = Uri.parse('${ApiConfig.apiBaseUrl(_apiOrigin)}/auth/google/redirect');
+    return base.replace(
+      queryParameters: {
+        'platform': platform,
+        'redirect_uri': redirectUri,
+        'preferred_language': _language,
+        'preferred_currency': _currency,
+        if (_guestCartToken != null && _guestCartToken!.isNotEmpty)
+          'guest_cart_token': _guestCartToken!,
+      },
+    );
+  }
+
+  Future<AuthPayload> loginWithGoogleIdToken(String idToken) async {
+    final payload = await repository.loginWithGoogle(
+      idToken: idToken,
+      preferredLanguage: _language,
+      preferredCurrency: _currency,
+      guestCartToken: _guestCartToken,
+      deviceName: kIsWeb ? 'novatrend-mobile-web' : 'novatrend-android',
+    );
+    await _applyAuthenticatedSession(payload);
+    return payload;
+  }
+
+  Future<AuthPayload> completeGoogleOAuthCode(String code) async {
+    final payload = await repository.exchangeGoogleAuthCode(
+      code: code,
+      guestCartToken: _guestCartToken,
+      deviceName: kIsWeb ? 'novatrend-mobile-web' : 'novatrend-android',
+    );
+    await _applyAuthenticatedSession(payload);
+    return payload;
+  }
+
+  Future<void> _applyAuthenticatedSession(AuthPayload payload) async {
+    _accessToken = payload.accessToken;
+    _user = payload.user;
+    await _tokenStorage.writeAccessToken(payload.accessToken);
+    await _prefs?.remove(_kLegacyAccessToken);
+    notifyListeners();
+    await Future.wait([loadCart(), loadWishlist()]);
+  }
+
   Future<void> logout() async {
     try {
       await repository.logout();
     } catch (_) {}
+    await NovaGoogleAuthService.signOutSilently();
     _accessToken = null;
     _user = null;
     _wishlist = const [];

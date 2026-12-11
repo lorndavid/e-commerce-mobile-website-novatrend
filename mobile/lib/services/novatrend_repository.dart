@@ -114,6 +114,51 @@ class NovaTrendRepository {
     return AuthPayload.fromJson((env.data as Map<String, dynamic>?) ?? const {});
   }
 
+  Future<GoogleAuthConfig> getGoogleAuthConfig() async {
+    final env = await client.get('/auth/google/config');
+    return GoogleAuthConfig.fromJson(
+      (env.data as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
+  Future<AuthPayload> loginWithGoogle({
+    required String idToken,
+    String preferredLanguage = 'en',
+    String preferredCurrency = 'USD',
+    String? guestCartToken,
+    String deviceName = 'novatrend-mobile',
+  }) async {
+    final env = await client.post(
+      '/auth/google',
+      body: {
+        'id_token': idToken,
+        'preferred_language': preferredLanguage,
+        'preferred_currency': preferredCurrency,
+        'device_name': deviceName,
+        if (guestCartToken != null && guestCartToken.isNotEmpty)
+          'guest_cart_token': guestCartToken,
+      },
+    );
+    return AuthPayload.fromJson((env.data as Map<String, dynamic>?) ?? const {});
+  }
+
+  Future<AuthPayload> exchangeGoogleAuthCode({
+    required String code,
+    String? guestCartToken,
+    String deviceName = 'novatrend-mobile',
+  }) async {
+    final env = await client.post(
+      '/auth/google/exchange',
+      body: {
+        'code': code.trim(),
+        'device_name': deviceName,
+        if (guestCartToken != null && guestCartToken.isNotEmpty)
+          'guest_cart_token': guestCartToken,
+      },
+    );
+    return AuthPayload.fromJson((env.data as Map<String, dynamic>?) ?? const {});
+  }
+
   Future<AuthPayload> register({
     required String name,
     String? email,

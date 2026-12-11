@@ -9,6 +9,9 @@ class UserProfile {
     required this.id,
     required this.name,
     this.email,
+    this.avatarUrl,
+    this.authProvider = 'local',
+    this.hasGoogleLinked = false,
     this.phone,
     required this.userType,
     this.status = 'active',
@@ -21,6 +24,9 @@ class UserProfile {
   final int id;
   final String name;
   final String? email;
+  final String? avatarUrl;
+  final String authProvider;
+  final bool hasGoogleLinked;
   final String? phone;
   final String userType;
   final String status;
@@ -37,10 +43,14 @@ class UserProfile {
   factory UserProfile.fromJson(Map<String, dynamic> json) {
     List<String> listStr(dynamic v) =>
         v is List ? v.map((e) => e.toString()).toList() : const [];
+    final rawAvatar = json['avatar_url']?.toString().trim();
     return UserProfile(
       id: _parseInt(json['id']),
       name: json['name']?.toString() ?? '',
       email: json['email']?.toString(),
+      avatarUrl: (rawAvatar != null && rawAvatar.isNotEmpty) ? rawAvatar : null,
+      authProvider: json['auth_provider']?.toString() ?? 'local',
+      hasGoogleLinked: json['has_google_linked'] == true,
       phone: json['phone']?.toString(),
       userType: json['user_type']?.toString() ?? 'customer',
       status: json['status']?.toString() ?? 'active',
@@ -56,10 +66,12 @@ class AuthPayload {
   const AuthPayload({
     required this.user,
     required this.accessToken,
+    this.isNewUser = false,
   });
 
   final UserProfile user;
   final String accessToken;
+  final bool isNewUser;
 
   factory AuthPayload.fromJson(Map<String, dynamic> json) {
     return AuthPayload(
@@ -67,6 +79,38 @@ class AuthPayload {
         (json['user'] as Map<String, dynamic>?) ?? const {},
       ),
       accessToken: json['access_token']?.toString() ?? '',
+      isNewUser: json['is_new_user'] == true,
+    );
+  }
+}
+
+class GoogleAuthConfig {
+  const GoogleAuthConfig({
+    required this.enabled,
+    this.clientId,
+    this.androidClientId,
+    this.redirectEnabled = false,
+    this.gmailOnly = false,
+  });
+
+  final bool enabled;
+  final String? clientId;
+  final String? androidClientId;
+  final bool redirectEnabled;
+  final bool gmailOnly;
+
+  factory GoogleAuthConfig.fromJson(Map<String, dynamic> json) {
+    String? optStr(String key) {
+      final v = json[key]?.toString().trim();
+      return (v != null && v.isNotEmpty) ? v : null;
+    }
+
+    return GoogleAuthConfig(
+      enabled: json['enabled'] == true,
+      clientId: optStr('client_id'),
+      androidClientId: optStr('android_client_id'),
+      redirectEnabled: json['redirect_enabled'] == true,
+      gmailOnly: json['gmail_only'] == true,
     );
   }
 }

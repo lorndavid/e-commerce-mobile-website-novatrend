@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/animations/app_motion.dart';
 import '../../core/l10n/nova_strings.dart';
+import '../../core/services/google_auth_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../providers/app_state.dart';
@@ -28,6 +29,7 @@ class _AccountAuthViewState extends State<AccountAuthView> {
   bool _obscureLoginPass = true;
   bool _obscureRegPass = true;
   bool _authBusy = false;
+  bool _googleBusy = false;
   String? _authError;
 
   @override
@@ -49,7 +51,7 @@ class _AccountAuthViewState extends State<AccountAuthView> {
   }
 
   Future<void> _submitAuth() async {
-    if (_authBusy) return;
+    if (_authBusy || _googleBusy) return;
     if (_formKey.currentState != null && !_formKey.currentState!.validate()) {
       return;
     }
@@ -85,6 +87,62 @@ class _AccountAuthViewState extends State<AccountAuthView> {
       }
     } finally {
       if (mounted) setState(() => _authBusy = false);
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    if (_authBusy || _googleBusy) return;
+    NovaMotion.hapticLight();
+    setState(() {
+      _googleBusy = true;
+      _authError = null;
+    });
+
+    final state = context.read<AppState>();
+    final l10n = NovaStrings.of(context);
+    try {
+      final config = await state.repository.getGoogleAuthConfig();
+      if (!mounted) return;
+      final outcome = await NovaGoogleAuthService.startSignIn(
+        config: config,
+        buildRedirectUri: (platform, redirectUri) =>
+            state.buildGoogleOAuthRedirectUri(
+          platform: platform,
+          redirectUri: redirectUri,
+        ),
+      );
+      if (!mounted) return;
+
+      switch (outcome.status) {
+        case GoogleSignInStatus.idToken:
+          final payload = await state.loginWithGoogleIdToken(outcome.idToken!);
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(l10n.welcomeMessage(payload.user.name)),
+              backgroundColor: NovaColors.greenPrimary,
+            ),
+          );
+        case GoogleSignInStatus.redirected:
+        case GoogleSignInStatus.cancelled:
+          break;
+        case GoogleSignInStatus.notConfigured:
+          setState(() => _authError = l10n.googleSignInNotConfigured);
+        case GoogleSignInStatus.needsRedirectConfig:
+          setState(() => _authError = l10n.googleSignInNeedsRedirect);
+        case GoogleSignInStatus.failed:
+          final msg = outcome.message?.trim();
+          setState(
+            () => _authError =
+                (msg != null && msg.isNotEmpty) ? msg : l10n.googleSignInFailed,
+          );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _authError = cleanCatalogLabel(e.toString()));
+      }
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
     }
   }
 
@@ -191,7 +249,7 @@ class _AccountAuthViewState extends State<AccountAuthView> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _authBusy ? null : _submitAuth,
+                onPressed: (_authBusy || _googleBusy) ? null : _submitAuth,
                 child: _authBusy
                     ? const SizedBox(
                         width: 18,
@@ -210,9 +268,80 @@ class _AccountAuthViewState extends State<AccountAuthView> {
                               ? NovaTypography.khmerFamily
                               : NovaTypography.sansFamily,
                           fontFamilyFallback: NovaTypography.khmerFallback,
-                          letterSpacing: isKhmer ? 0 : 0.35,
+                          letterSpacing: isKhmer ? 0 : 0.1,
                         ),
                       ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Expanded(child: Divider(height: 1, color: NovaColors.border)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    l10n.orLabel,
+                    style: NovaTypography.caption(
+                      color: NovaColors.inkMuted,
+                      isKhmer: isKhmer,
+                    ),
+                  ),
+                ),
+                const Expanded(child: Divider(height: 1, color: NovaColors.border)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: NovaColors.inkPrimary,
+                  side: const BorderSide(color: NovaColors.borderStrong),
+                  minimumSize: const Size(double.infinity, 48),
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: (_authBusy || _googleBusy) ? null : _signInWithGoogle,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_googleBusy)
+                      const SizedBox(
+                        width: 17,
+                        height: 17,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: NovaColors.inkPrimary,
+                        ),
+                      )
+                    else
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CustomPaint(painter: _GoogleMarkPainter()),
+                      ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        _googleBusy
+                            ? l10n.connectingToGoogle
+                            : l10n.continueWithGoogle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: isKhmer
+                              ? NovaTypography.khmerFamily
+                              : NovaTypography.sansFamily,
+                          fontFamilyFallback: NovaTypography.khmerFallback,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: NovaColors.inkPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -373,4 +502,44 @@ class _ModeTab extends StatelessWidget {
       ),
     );
   }
+}
+
+class _GoogleMarkPainter extends CustomPainter {
+  const _GoogleMarkPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+    final stroke = s * 0.2;
+    final rect = Rect.fromLTWH(stroke / 2, stroke / 2, s - stroke, s - stroke);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+
+    // Red top-left arc
+    paint.color = const Color(0xFFEA4335);
+    canvas.drawArc(rect, -2.38, 1.62, false, paint);
+    // Yellow left arc
+    paint.color = const Color(0xFFFBBC05);
+    canvas.drawArc(rect, 2.52, 1.40, false, paint);
+    // Green bottom arc
+    paint.color = const Color(0xFF34A853);
+    canvas.drawArc(rect, 0.72, 1.84, false, paint);
+    // Blue right arc
+    paint.color = const Color(0xFF4285F4);
+    canvas.drawArc(rect, -0.04, 0.80, false, paint);
+
+    // Horizontal blue crossbar
+    final barPaint = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..style = PaintingStyle.fill;
+    canvas.drawRect(
+      Rect.fromLTWH(s * 0.51, s * 0.405, s * 0.48, stroke),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

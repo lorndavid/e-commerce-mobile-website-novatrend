@@ -1368,6 +1368,94 @@ void main() {
       expect(find.text('NT-20261210-COLD1'), findsWidgets);
       expect(find.text('APV-771122'), findsOneWidget);
     });
+
+    testWidgets(
+        'AccountScreen shows Continue with Google notice when unconfigured and deep-link auth-callback completes Google exchange',
+        (tester) async {
+      final secure = _MemoryTokenStorage();
+      var exchangedCode = '';
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/home')) return _jsonResponse(_sampleHomePayload());
+        if (request.url.path.endsWith('/cart')) return _jsonResponse(_emptyCartPayload());
+        if (request.url.path.endsWith('/wishlist')) return _jsonResponse({'success': true, 'data': {'items': []}, 'meta': {}});
+        if (request.url.path.endsWith('/auth/google/config')) {
+          return _jsonResponse({
+            'success': true,
+            'meta': {},
+            'data': {
+              'enabled': false,
+              'client_id': null,
+              'android_client_id': null,
+              'redirect_enabled': false,
+              'gmail_only': false,
+            },
+          });
+        }
+        if (request.url.path.endsWith('/auth/google/exchange')) {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          exchangedCode = (body['code'] as String?) ?? '';
+          return _jsonResponse({
+            'success': true,
+            'message': 'Signed in with Google',
+            'meta': {},
+            'data': {
+              'access_token': 'sanctum-mobile-google-jwt',
+              'token_type': 'Bearer',
+              'is_new_user': true,
+              'user': {
+                'id': 88,
+                'name': 'Malis Dara',
+                'email': 'malis.dara@gmail.com',
+                'avatar_url': '',
+                'auth_provider': 'google',
+                'has_google_linked': true,
+                'user_type': 'customer',
+                'status': 'active',
+                'preferred_language': 'en',
+                'preferred_currency': 'USD',
+              },
+            },
+          });
+        }
+        return _jsonResponse({'success': true, 'data': [], 'meta': {}});
+      });
+
+      final state = AppState(httpClient: mockClient, tokenStorage: secure);
+      await state.initialize();
+      state.setSelectedTab(4);
+
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(NovaTrendApp(appState: state));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('GOOGLE_CLIENT_ID in backend/.env'), findsOneWidget);
+
+      final deepLinks = NovaDeepLinkService(
+        getInitialUriOverride: () async =>
+            Uri.parse('novatrend://auth-callback?google_code=opaque-mob-code-999'),
+      );
+      addTearDown(deepLinks.dispose);
+
+      await tester.pumpWidget(
+        NovaTrendApp(key: const ValueKey('restarted'), appState: state, deepLinkService: deepLinks),
+      );
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+
+      expect(exchangedCode, 'opaque-mob-code-999');
+      expect(await secure.readAccessToken(), 'sanctum-mobile-google-jwt');
+      expect(state.isAuthenticated, isTrue);
+      expect(state.user?.hasGoogleLinked, isTrue);
+      expect(find.text('Malis Dara'), findsOneWidget);
+      expect(find.text('malis.dara@gmail.com'), findsOneWidget);
+    });
   });
 }
 

@@ -81,4 +81,32 @@ return [
         'timeout_seconds' => (int) env('PAYWAY_HTTP_TIMEOUT', 15),
     ],
 
+    'google' => [
+        'client_id' => trim((string) env('GOOGLE_CLIENT_ID', '')),
+        'client_secret' => trim((string) env('GOOGLE_CLIENT_SECRET', '')),
+        'android_client_id' => trim((string) env('GOOGLE_ANDROID_CLIENT_ID', '')),
+        'ios_client_id' => trim((string) env('GOOGLE_IOS_CLIENT_ID', '')),
+        'redirect_uri' => trim((string) env(
+            'GOOGLE_REDIRECT_URI',
+            rtrim((string) env('APP_URL', 'http://localhost:8080'), '/').'/api/v1/auth/google/callback'
+        )),
+        'allowed_redirect_uris' => array_values(array_filter(array_map(
+            fn (string $u) => trim($u),
+            explode(',', (string) env(
+                'GOOGLE_ALLOWED_REDIRECT_URIS',
+                implode(',', [
+                    rtrim((string) env('FRONTEND_URL', 'http://localhost:3002'), '/').'/login',
+                    rtrim((string) env('FRONTEND_URL', 'http://localhost:3002'), '/').'/register',
+                    'http://localhost:3003',
+                    'http://127.0.0.1:3003',
+                    'novatrend://auth-callback',
+                ])
+            ))
+        ))),
+        'jwks_url' => env('GOOGLE_JWKS_URL', 'https://www.googleapis.com/oauth2/v3/certs'),
+        'token_url' => env('GOOGLE_TOKEN_URL', 'https://oauth2.googleapis.com/token'),
+        'gmail_only' => filter_var(env('GOOGLE_GMAIL_ONLY', false), FILTER_VALIDATE_BOOL),
+        'timeout_seconds' => (int) env('GOOGLE_HTTP_TIMEOUT', 15),
+    ],
+
 ];

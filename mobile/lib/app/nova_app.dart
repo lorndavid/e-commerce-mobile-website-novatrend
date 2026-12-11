@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import '../core/l10n/nova_strings.dart';
 import '../core/services/deep_link_service.dart';
 import '../core/theme/app_theme.dart';
+import '../core/utils/formatters.dart';
+import '../core/utils/web_callback_helper.dart';
 import '../models/cart_order_models.dart';
 import '../providers/app_state.dart';
 import '../screens/account/account_screen.dart';
@@ -38,7 +41,9 @@ class _NovaTrendAppState extends State<NovaTrendApp> {
   late final NovaDeepLinkService _deepLinks;
   late final bool _ownsDeepLinkService;
   StreamSubscription<PayWayCallbackPayload>? _deepLinkSub;
+  StreamSubscription<GoogleAuthCallbackPayload>? _googleAuthSub;
   bool _handlingCallback = false;
+  bool _handlingGoogleAuth = false;
 
   @override
   void initState() {
@@ -46,18 +51,77 @@ class _NovaTrendAppState extends State<NovaTrendApp> {
     _ownsDeepLinkService = widget.deepLinkService == null;
     _deepLinks = widget.deepLinkService ?? NovaDeepLinkService();
     _deepLinkSub = _deepLinks.payWayCallbacks.listen(_handlePayWayCallback);
+    _googleAuthSub =
+        _deepLinks.googleAuthCallbacks.listen(_handleGoogleAuthCallback);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _deepLinks.start();
+      if (!mounted) return;
+      _deepLinks.start();
+      if (kIsWeb) {
+        final webParams = consumeWebGoogleCallbackParams();
+        if (webParams.code != null || webParams.error != null) {
+          _completeGoogleCallback(code: webParams.code, error: webParams.error);
+        }
+      }
     });
   }
 
   @override
   void dispose() {
     _deepLinkSub?.cancel();
+    _googleAuthSub?.cancel();
     if (_ownsDeepLinkService) {
       _deepLinks.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _handleGoogleAuthCallback(
+    GoogleAuthCallbackPayload payload,
+  ) async {
+    await _completeGoogleCallback(code: payload.code, error: payload.error);
+  }
+
+  Future<void> _completeGoogleCallback({String? code, String? error}) async {
+    if (_handlingGoogleAuth) return;
+    final state = widget.appState;
+    final s = NovaStrings(Locale(state.language));
+
+    if (error != null && error.isNotEmpty) {
+      state.setSelectedTab(4);
+      _messengerKey.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(cleanCatalogLabel(error))));
+      return;
+    }
+
+    if (code == null || code.isEmpty) return;
+    _handlingGoogleAuth = true;
+    try {
+      final payload = await state.completeGoogleOAuthCode(code);
+      if (!mounted) return;
+      state.setSelectedTab(4);
+      _messengerKey.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(s.welcomeMessage(payload.user.name)),
+            backgroundColor: NovaColors.greenPrimary,
+          ),
+        );
+    } catch (e) {
+      if (!mounted) return;
+      state.setSelectedTab(4);
+      _messengerKey.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(cleanCatalogLabel(e.toString())),
+            backgroundColor: NovaColors.danger,
+          ),
+        );
+    } finally {
+      _handlingGoogleAuth = false;
+    }
   }
 
   Future<void> _handlePayWayCallback(PayWayCallbackPayload payload) async {

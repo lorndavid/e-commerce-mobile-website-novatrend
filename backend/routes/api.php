@@ -2,6 +2,7 @@
 
 use App\Http\Responses\ApiResponse;
 use App\Modules\Authentication\Controllers\AuthController;
+use App\Modules\Authentication\Controllers\GoogleAuthController;
 use App\Modules\Catalog\Controllers\AdminBrandController;
 use App\Modules\Catalog\Controllers\AdminCategoryController;
 use App\Modules\Catalog\Controllers\AdminProductController;
@@ -55,6 +56,11 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
     Route::prefix('auth')->group(function () {
         Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:auth');
         Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:auth');
+        Route::get('/google/config', [GoogleAuthController::class, 'config']);
+        Route::post('/google', [GoogleAuthController::class, 'authenticate'])->middleware('throttle:auth');
+        Route::get('/google/redirect', [GoogleAuthController::class, 'redirect'])->middleware('throttle:auth');
+        Route::get('/google/callback', [GoogleAuthController::class, 'callback']);
+        Route::post('/google/exchange', [GoogleAuthController::class, 'exchange'])->middleware('throttle:auth');
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:auth');
         Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:auth');
 

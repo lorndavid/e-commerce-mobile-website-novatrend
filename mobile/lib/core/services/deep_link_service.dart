@@ -15,6 +15,19 @@ class PayWayCallbackPayload {
   final String? tranId;
 }
 
+/// Parsed one-time exchange ticket or error returned on `novatrend://auth-callback`.
+class GoogleAuthCallbackPayload {
+  const GoogleAuthCallbackPayload({
+    required this.rawUri,
+    this.code,
+    this.error,
+  });
+
+  final Uri rawUri;
+  final String? code;
+  final String? error;
+}
+
 /// Shared native Android platform channel for public Downloads export,
 /// `FileProvider` sharing, and cold/warm-start deep-link delivery.
 class NovaPlatformChannel {
@@ -24,9 +37,8 @@ class NovaPlatformChannel {
       MethodChannel('com.novatrend.novatrend_mobile/platform');
 }
 
-/// Listens for cold-start and warm-start `novatrend://payway-callback` links
-/// emitted by `MainActivity` so ABA PayWay verification recovers even when
-/// Android destroys the activity while the customer is inside ABA Mobile.
+/// Listens for cold-start and warm-start `novatrend://payway-callback` and
+/// `novatrend://auth-callback` links emitted by `MainActivity`.
 class NovaDeepLinkService {
   NovaDeepLinkService({
     Future<Uri?> Function()? getInitialUriOverride,
@@ -36,13 +48,17 @@ class NovaDeepLinkService {
 
   final Future<Uri?> Function()? _getInitialUriOverride;
   final Stream<Uri>? _uriStreamOverride;
-  final StreamController<PayWayCallbackPayload> _controller =
+  final StreamController<PayWayCallbackPayload> _payWayController =
       StreamController<PayWayCallbackPayload>.broadcast();
+  final StreamController<GoogleAuthCallbackPayload> _googleAuthController =
+      StreamController<GoogleAuthCallbackPayload>.broadcast();
   StreamSubscription<Uri>? _overrideSub;
   bool _started = false;
   bool _disposed = false;
 
-  Stream<PayWayCallbackPayload> get payWayCallbacks => _controller.stream;
+  Stream<PayWayCallbackPayload> get payWayCallbacks => _payWayController.stream;
+  Stream<GoogleAuthCallbackPayload> get googleAuthCallbacks =>
+      _googleAuthController.stream;
 
   static PayWayCallbackPayload? parsePayWayCallback(Uri uri) {
     final scheme = uri.scheme.toLowerCase();
@@ -64,6 +80,26 @@ class NovaDeepLinkService {
       rawUri: uri,
       orderNumber: pick(const ['order_number', 'order', 'orderNumber']),
       tranId: pick(const ['tran_id', 'tranId', 'transaction_id']),
+    );
+  }
+
+  static GoogleAuthCallbackPayload? parseGoogleAuthCallback(Uri uri) {
+    final scheme = uri.scheme.toLowerCase();
+    final host = uri.host.toLowerCase();
+    final path = uri.path.toLowerCase();
+    final isAuthCallback = scheme == 'novatrend' &&
+        (host == 'auth-callback' || path.contains('auth-callback'));
+    if (!isAuthCallback) return null;
+
+    final code = uri.queryParameters['google_code']?.trim();
+    final error = uri.queryParameters['google_error']?.trim();
+    if ((code == null || code.isEmpty) && (error == null || error.isEmpty)) {
+      return null;
+    }
+    return GoogleAuthCallbackPayload(
+      rawUri: uri,
+      code: (code != null && code.isNotEmpty) ? code : null,
+      error: (error != null && error.isNotEmpty) ? error : null,
     );
   }
 
@@ -107,9 +143,14 @@ class NovaDeepLinkService {
 
   void _emitUri(Uri uri) {
     if (_disposed) return;
-    final parsed = parsePayWayCallback(uri);
-    if (parsed != null) {
-      _controller.add(parsed);
+    final payway = parsePayWayCallback(uri);
+    if (payway != null) {
+      _payWayController.add(payway);
+      return;
+    }
+    final googleAuth = parseGoogleAuthCallback(uri);
+    if (googleAuth != null) {
+      _googleAuthController.add(googleAuth);
     }
   }
 
@@ -120,6 +161,7 @@ class NovaDeepLinkService {
     if (_uriStreamOverride == null && !kIsWeb) {
       NovaPlatformChannel.channel.setMethodCallHandler(null);
     }
-    await _controller.close();
+    await _payWayController.close();
+    await _googleAuthController.close();
   }
 }
