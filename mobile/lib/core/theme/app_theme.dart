@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
 import 'app_radius.dart';
@@ -79,6 +80,11 @@ class NovaTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: NovaColors.bgMain,
         foregroundColor: NovaColors.inkPrimary,
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+        ),
         elevation: 0,
         scrolledUnderElevation: 0.5,
         shadowColor: const Color(0xFF10241A).withValues(alpha: 0.08),

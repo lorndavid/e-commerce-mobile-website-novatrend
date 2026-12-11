@@ -8,15 +8,18 @@ class ApiConfig {
     defaultValue: '',
   );
 
+  static const String productionOrigin = 'https://apinovatrend.lorndavid.online';
   static const String androidEmulatorOrigin = 'http://10.0.2.2:8080';
   static const String adbReverseOrigin = 'http://127.0.0.1:8080';
   static const String webLocalhostOrigin = 'http://localhost:8080';
 
   /// Platform-aware default backend origin:
   /// - Uses `--dart-define=API_BASE_URL=...` when explicitly supplied.
+  /// - In release builds (`kReleaseMode`), defaults directly to [productionOrigin]
+  ///   so Android APKs connect over HTTPS with zero manual configuration.
   /// - On Flutter Web (Chrome/browsers), defaults to `http://localhost:8080`
-  ///   (since `10.0.2.2` only exists inside the Android emulator).
-  /// - On Android / native targets, defaults to `http://10.0.2.2:8080`.
+  ///   for local development, or [productionOrigin] when served from a real domain.
+  /// - On debug/profile Android / native targets, defaults to `http://10.0.2.2:8080`.
   static String get envBaseUrl {
     if (_definedBaseUrl.trim().isNotEmpty) {
       return _definedBaseUrl.trim();
@@ -24,18 +27,32 @@ class ApiConfig {
     if (kIsWeb) {
       final host = Uri.base.host.trim();
       if (host == '127.0.0.1') return adbReverseOrigin;
-      return webLocalhostOrigin;
+      if (host == 'localhost' || host.isEmpty) return webLocalhostOrigin;
+      return productionOrigin;
+    }
+    if (kReleaseMode) {
+      return productionOrigin;
     }
     return androidEmulatorOrigin;
   }
 
   /// Resolves a saved origin safely for the active runtime platform.
-  /// Automatically replaces an unreachable `10.0.2.2` emulator origin on Web.
+  /// - In release APKs, upgrades stale cleartext HTTP or emulator/localhost origins to HTTPS production.
+  /// - On Web, replaces an unreachable `10.0.2.2` emulator origin automatically.
   static String resolveInitialOrigin(String? savedOrigin) {
     final raw = savedOrigin?.trim() ?? '';
     if (raw.isEmpty) return envBaseUrl;
     final normalized = normalizeOrigin(raw);
-    if (kIsWeb && Uri.tryParse(normalized)?.host == '10.0.2.2') {
+    final uri = Uri.tryParse(normalized);
+    final host = uri?.host ?? '';
+    if (kReleaseMode &&
+        (uri?.scheme != 'https' ||
+            host == '10.0.2.2' ||
+            host == 'localhost' ||
+            host == '127.0.0.1')) {
+      return envBaseUrl;
+    }
+    if (kIsWeb && host == '10.0.2.2') {
       return envBaseUrl;
     }
     return normalized;

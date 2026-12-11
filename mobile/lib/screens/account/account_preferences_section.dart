@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -318,9 +319,11 @@ class _ApiServerSettingsDialogState extends State<_ApiServerSettingsDialog> {
             TextField(
               controller: _urlCtrl,
               style: NovaTypography.mono(fontSize: 12.5),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Backend Origin URL',
-                hintText: ApiConfig.androidEmulatorOrigin,
+                hintText: kReleaseMode
+                    ? ApiConfig.productionOrigin
+                    : ApiConfig.androidEmulatorOrigin,
               ),
             ),
             const SizedBox(height: 10),
@@ -329,19 +332,25 @@ class _ApiServerSettingsDialogState extends State<_ApiServerSettingsDialog> {
               runSpacing: 6,
               children: [
                 ActionChip(
-                  label: const Text('Web Localhost (localhost:8080)'),
-                  onPressed: () =>
-                      _urlCtrl.text = ApiConfig.webLocalhostOrigin,
+                  label: const Text('Production (apinovatrend.lorndavid.online)'),
+                  onPressed: () => _urlCtrl.text = ApiConfig.productionOrigin,
                 ),
-                ActionChip(
-                  label: const Text('Emulator (10.0.2.2)'),
-                  onPressed: () =>
-                      _urlCtrl.text = ApiConfig.androidEmulatorOrigin,
-                ),
-                ActionChip(
-                  label: const Text('ADB Reverse (127.0.0.1)'),
-                  onPressed: () => _urlCtrl.text = ApiConfig.adbReverseOrigin,
-                ),
+                if (!kReleaseMode) ...[
+                  ActionChip(
+                    label: const Text('Web Localhost (localhost:8080)'),
+                    onPressed: () =>
+                        _urlCtrl.text = ApiConfig.webLocalhostOrigin,
+                  ),
+                  ActionChip(
+                    label: const Text('Emulator (10.0.2.2)'),
+                    onPressed: () =>
+                        _urlCtrl.text = ApiConfig.androidEmulatorOrigin,
+                  ),
+                  ActionChip(
+                    label: const Text('ADB Reverse (127.0.0.1)'),
+                    onPressed: () => _urlCtrl.text = ApiConfig.adbReverseOrigin,
+                  ),
+                ],
               ],
             ),
             if (_testResult != null) ...[

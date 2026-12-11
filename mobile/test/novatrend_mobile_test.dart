@@ -1456,6 +1456,17 @@ void main() {
       expect(find.text('Malis Dara'), findsOneWidget);
       expect(find.text('malis.dara@gmail.com'), findsOneWidget);
     });
+
+    test('ApiConfig provides HTTPS production origin for release APKs', () {
+      expect(
+        ApiConfig.productionOrigin,
+        'https://apinovatrend.lorndavid.online',
+      );
+      expect(
+        ApiConfig.normalizeOrigin('https://apinovatrend.lorndavid.online/api/v1/'),
+        'https://apinovatrend.lorndavid.online',
+      );
+    });
   });
 }
 
