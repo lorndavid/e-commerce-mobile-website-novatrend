@@ -21,6 +21,12 @@ class CatalogTest extends TestCase
 
     public function test_public_product_listing_search_filters_and_detail_work(): void
     {
+        // Root endpoint returns clean API status JSON instead of default Laravel welcome view
+        $this->getJson('/')
+            ->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.status', 'online');
+
         // Home endpoint
         $this->getJson('/api/v1/home')
             ->assertStatus(200)
