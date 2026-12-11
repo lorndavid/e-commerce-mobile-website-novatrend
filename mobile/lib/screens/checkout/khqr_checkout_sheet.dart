@@ -390,7 +390,7 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
           _canRetryVerify = false;
         });
 
-        await state.loadCart();
+        await state.completeOrderAndSync();
         if (widget.celebrationDelay > Duration.zero) {
           await Future<void>.delayed(widget.celebrationDelay);
         }

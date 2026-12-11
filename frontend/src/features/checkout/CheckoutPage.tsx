@@ -337,8 +337,10 @@ export function CheckoutPage() {
             );
           }
           pushToast({ type: 'success', title: 'Payment approved and verified' });
-          queryClient.invalidateQueries({ queryKey: ['cart'] });
-          queryClient.invalidateQueries({ queryKey: ['orders'] });
+          void queryClient.invalidateQueries({ queryKey: ['cart'] });
+          void queryClient.refetchQueries({ queryKey: ['cart'] });
+          void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+          void queryClient.invalidateQueries({ queryKey: ['orders'] });
           if (approvalRedirectTimerRef.current === null) {
             approvalRedirectTimerRef.current = window.setTimeout(() => {
               navigate(`/order-success/${targetOrderNum}`, { replace: true });
@@ -558,7 +560,8 @@ export function CheckoutPage() {
         `novatrend_order_${createdOrder.order_number}`,
         JSON.stringify(sanitizeOrderForStorage(createdOrder))
       );
-      queryClient.invalidateQueries({ queryKey: ['cart'] });
+      void queryClient.invalidateQueries({ queryKey: ['cart'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
 
       if (createdOrder.payment_method === 'aba_payway') {
         const instructions = extractPayWayInstructions(createdOrder);

@@ -27,6 +27,7 @@ class CheckoutSummaryCard extends StatelessWidget {
     required this.couponController,
     required this.onShowCoupon,
     required this.onSubmitOrder,
+    this.showPrimaryCta = true,
     this.activePaymentPanel,
   });
 
@@ -44,6 +45,7 @@ class CheckoutSummaryCard extends StatelessWidget {
   final TextEditingController couponController;
   final VoidCallback onShowCoupon;
   final VoidCallback onSubmitOrder;
+  final bool showPrimaryCta;
   final Widget? activePaymentPanel;
 
   @override
@@ -57,11 +59,11 @@ class CheckoutSummaryCard extends StatelessWidget {
 
     return CheckoutSectionCard(
       stepLabel: l10n.stepSummaryTitle,
-      backgroundColor: NovaColors.bgSecondary,
+      backgroundColor: NovaColors.bgMain,
       trailingHeader: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: NovaColors.bgSoft,
           borderRadius: BorderRadius.circular(NovaRadius.pill),
           border: Border.all(color: NovaColors.border),
         ),
@@ -98,6 +100,8 @@ class CheckoutSummaryCard extends StatelessWidget {
                         price: state.formatPrice(
                           usdAmount: activeOrder!.items[i].lineTotal,
                         ),
+                        thumbnailUrl:
+                            state.resolveOrderItemImageUrl(activeOrder!.items[i]),
                       ),
                     ]
                   else
@@ -190,10 +194,11 @@ class CheckoutSummaryCard extends StatelessWidget {
               style: const TextStyle(fontSize: 10.5, color: NovaColors.inkMuted),
             ),
           ),
-          const SizedBox(height: 18),
-          if (activePaymentPanel != null)
-            activePaymentPanel!
-          else
+          if (activePaymentPanel != null) ...[
+            const SizedBox(height: 16),
+            activePaymentPanel!,
+          ] else if (showPrimaryCta) ...[
+            const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
@@ -201,7 +206,7 @@ class CheckoutSummaryCard extends StatelessWidget {
                   backgroundColor: paymentMethod == 'cod'
                       ? NovaColors.greenPrimary
                       : NovaColors.abaBlue,
-                  minimumSize: const Size(0, 48),
+                  minimumSize: const Size(0, 50),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -240,6 +245,7 @@ class CheckoutSummaryCard extends StatelessWidget {
                       ),
               ),
             ),
+          ],
         ],
       ),
     );
@@ -268,10 +274,10 @@ class _SummaryItemRow extends StatelessWidget {
         children: [
           if (thumbnailUrl != null && thumbnailUrl!.isNotEmpty) ...[
             Container(
-              width: 40,
-              height: 46,
+              width: 48,
+              height: 54,
               decoration: BoxDecoration(
-                color: NovaColors.bgMain,
+                color: NovaColors.bgSoft,
                 borderRadius: BorderRadius.circular(NovaRadius.sm),
                 border: Border.all(color: NovaColors.border),
               ),
@@ -281,7 +287,7 @@ class _SummaryItemRow extends StatelessWidget {
                 compactFallback: true,
               ),
             ),
-            const SizedBox(width: 11),
+            const SizedBox(width: 12),
           ],
           Expanded(
             child: Padding(

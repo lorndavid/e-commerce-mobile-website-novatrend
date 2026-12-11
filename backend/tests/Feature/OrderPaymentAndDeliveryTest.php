@@ -388,4 +388,72 @@ class OrderPaymentAndDeliveryTest extends TestCase
             ->getJson("/api/v1/orders/{$orderNumber}/tracking")
             ->assertStatus(403);
     }
+
+    public function test_cart_clears_when_order_paid_even_with_explicit_items_and_tracking_includes_purchased_items(): void
+    {
+        $customer = User::where('email', 'customer@novatrend.local')->firstOrFail();
+        $address = $customer->addresses()->firstOrFail();
+        $variant = ProductVariant::where('sku', 'NT-LRP-UVMUNE400-50ML')->firstOrFail();
+
+        // Add item to authenticated customer's cart
+        $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/v1/cart/items', [
+                'product_variant_id' => $variant->id,
+                'quantity' => 1,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.items_count', 1);
+
+        // Submit ABA PayWay checkout with explicit `items` array (like frontend & mobile do)
+        $checkoutResp = $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/v1/checkout', [
+                'customer_name' => $customer->name,
+                'customer_email' => $customer->email,
+                'address_id' => $address->id,
+                'payment_method' => 'aba_payway',
+                'items' => [
+                    ['product_variant_id' => $variant->id, 'quantity' => 1],
+                ],
+            ]);
+        $checkoutResp->assertStatus(201);
+        $orderNumber = $checkoutResp->json('data.order_number');
+        $tranId = $checkoutResp->json('data.payments.0.payment_instructions.tran_id');
+        $grandTotal = (float) $checkoutResp->json('data.financials.grand_total');
+
+        Http::fake([
+            'checkout-sandbox.payway.com.kh/*' => Http::response([
+                'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
+                'data' => [
+                    'payment_status_code' => 0,
+                    'payment_status' => 'APPROVED',
+                    'apv' => 'APV-CARTCLR',
+                    'total_amount' => $grandTotal,
+                    'payment_amount' => $grandTotal,
+                    'payment_currency' => 'USD',
+                ],
+            ], 200),
+        ]);
+
+        // Verify payment -> marks order paid AND removes purchased item from server cart
+        $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/v1/payments/aba-payway/verify', [
+                'order_number' => $orderNumber,
+                'tran_id' => $tranId,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.state', 'approved');
+
+        $this->actingAs($customer, 'sanctum')
+            ->getJson('/api/v1/cart')
+            ->assertStatus(200)
+            ->assertJsonPath('data.items_count', 0);
+
+        // Tracking response exposes purchased items cleanly without customer PII
+        $trackingResp = $this->actingAs($customer, 'sanctum')
+            ->getJson("/api/v1/orders/{$orderNumber}/tracking");
+        $trackingResp->assertStatus(200)
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.quantity', 1);
+    }
 }

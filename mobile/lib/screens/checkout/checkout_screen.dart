@@ -187,7 +187,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         guestCartToken: state.guestCartToken,
       );
 
-      await state.loadCart();
+      await state.completeOrderAndSync();
       if (!mounted) return;
 
       if (created.paymentMethod == 'aba_payway') {
@@ -328,7 +328,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _payWayStage = CheckoutPayWayStage.approved;
           _payWayErrorMessage = null;
         });
-        await state.loadCart();
+        await state.completeOrderAndSync();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -506,101 +506,123 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             (subtotalNum + shippingNum - discountNum))
         : (subtotalNum + shippingNum);
 
-    return Scaffold(
-      backgroundColor: NovaColors.bgWarm,
-      appBar: AppBar(
-        backgroundColor: NovaColors.bgMain,
-        foregroundColor: NovaColors.inkPrimary,
-        surfaceTintColor: Colors.white,
-        elevation: 0,
-        title: Text(l10n.checkoutTitle),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1),
-        ),
-      ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isDesktopWide = constraints.maxWidth >= 860;
-          final isTwoColForm = isDesktopWide || constraints.maxWidth >= 540;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isDesktopWide = constraints.maxWidth >= 860;
+        final isTwoColForm = isDesktopWide || constraints.maxWidth >= 540;
+        final showMobileStickyBar = !isDesktopWide && !hasActiveOrder;
 
-          final leftColumn = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (activeOrder != null)
-                CheckoutReservedOrderCard(order: activeOrder)
-              else
-                CheckoutShippingSection(
-                  isTwoColForm: isTwoColForm,
-                  savedAddresses: _savedAddresses,
-                  selectedAddressId: _selectedAddressId,
-                  selectedProvince: _selectedProvince,
-                  showNotes: _showNotes,
-                  nameController: _nameCtrl,
-                  phoneController: _phoneCtrl,
-                  emailController: _emailCtrl,
-                  notesController: _notesCtrl,
-                  onSelectAddress: (id) =>
-                      setState(() => _selectedAddressId = id),
-                  onSelectProvince: (prov) =>
-                      setState(() => _selectedProvince = prov),
-                  onShowNotes: () => setState(() => _showNotes = true),
-                ),
-              const SizedBox(height: 18),
-              CheckoutPaymentSection(
-                selectedMethod: _paymentMethod,
-                disabled: hasActiveOrder || _submitting || isApproved,
-                onSelectMethod: (method) =>
-                    setState(() => _paymentMethod = method),
+        final leftColumn = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (activeOrder != null)
+              CheckoutReservedOrderCard(order: activeOrder)
+            else
+              CheckoutShippingSection(
+                isTwoColForm: isTwoColForm,
+                savedAddresses: _savedAddresses,
+                selectedAddressId: _selectedAddressId,
+                selectedProvince: _selectedProvince,
+                showNotes: _showNotes,
+                nameController: _nameCtrl,
+                phoneController: _phoneCtrl,
+                emailController: _emailCtrl,
+                notesController: _notesCtrl,
+                onSelectAddress: (id) =>
+                    setState(() => _selectedAddressId = id),
+                onSelectProvince: (prov) =>
+                    setState(() => _selectedProvince = prov),
+                onShowNotes: () => setState(() => _showNotes = true),
               ),
-            ],
-          );
+            const SizedBox(height: 16),
+            CheckoutPaymentSection(
+              selectedMethod: _paymentMethod,
+              disabled: hasActiveOrder || _submitting || isApproved,
+              onSelectMethod: (method) =>
+                  setState(() => _paymentMethod = method),
+            ),
+          ],
+        );
 
-          final rightColumn = CheckoutSummaryCard(
-            state: state,
-            cart: cart,
-            activeOrder: activeOrder,
-            itemCount: itemCount,
-            subtotalNum: subtotalNum,
-            discountNum: discountNum,
-            shippingNum: shippingNum,
-            totalNum: totalNum,
-            paymentMethod: _paymentMethod,
-            submitting: _submitting,
-            showCoupon: _showCoupon,
-            couponController: _couponCtrl,
-            onShowCoupon: () => setState(() => _showCoupon = true),
-            onSubmitOrder: _submitOrder,
-            activePaymentPanel: activeOrder != null
-                ? CheckoutPayWayStatusPanel(
-                    order: activeOrder,
-                    stage: _payWayStage,
-                    closingTransaction: _closingTx,
-                    verificationResult: _verificationResult,
-                    errorMessage: _payWayErrorMessage,
-                    onOpenKhqr: () => _openPayWayModal(
-                      activeOrder,
-                      existingSession: isProblem ? null : _activeKhqrSession,
-                    ),
-                    onVerifyStatus: () => _verifyPayWayServerSide(),
-                    onPrepareFreshSession: _prepareFreshSession,
-                    onCloseTransaction: _closeOpenTransaction,
-                    onViewReceipt: () => _navigateToOrderSuccess(
-                      activeOrder,
-                      verification: _verificationResult,
-                    ),
-                  )
-                : null,
-          );
+        final rightColumn = CheckoutSummaryCard(
+          state: state,
+          cart: cart,
+          activeOrder: activeOrder,
+          itemCount: itemCount,
+          subtotalNum: subtotalNum,
+          discountNum: discountNum,
+          shippingNum: shippingNum,
+          totalNum: totalNum,
+          paymentMethod: _paymentMethod,
+          submitting: _submitting,
+          showCoupon: _showCoupon,
+          couponController: _couponCtrl,
+          showPrimaryCta: isDesktopWide || hasActiveOrder,
+          onShowCoupon: () => setState(() => _showCoupon = true),
+          onSubmitOrder: _submitOrder,
+          activePaymentPanel: activeOrder != null
+              ? CheckoutPayWayStatusPanel(
+                  order: activeOrder,
+                  stage: _payWayStage,
+                  closingTransaction: _closingTx,
+                  verificationResult: _verificationResult,
+                  errorMessage: _payWayErrorMessage,
+                  onOpenKhqr: () => _openPayWayModal(
+                    activeOrder,
+                    existingSession: isProblem ? null : _activeKhqrSession,
+                  ),
+                  onVerifyStatus: () => _verifyPayWayServerSide(),
+                  onPrepareFreshSession: _prepareFreshSession,
+                  onCloseTransaction: _closeOpenTransaction,
+                  onViewReceipt: () => _navigateToOrderSuccess(
+                    activeOrder,
+                    verification: _verificationResult,
+                  ),
+                )
+              : null,
+        );
 
-          return Form(
+        return Scaffold(
+          backgroundColor: NovaColors.bgWarm,
+          appBar: AppBar(
+            backgroundColor: NovaColors.bgMain,
+            foregroundColor: NovaColors.inkPrimary,
+            surfaceTintColor: Colors.white,
+            elevation: 0,
+            title: Text(l10n.checkoutTitle),
+            bottom: const PreferredSize(
+              preferredSize: Size.fromHeight(1),
+              child: Divider(height: 1),
+            ),
+          ),
+          bottomNavigationBar: showMobileStickyBar
+              ? _MobileCheckoutBottomBar(
+                  totalFormatted: state.formatPrice(
+                    usdAmount: totalNum.toStringAsFixed(2),
+                  ),
+                  deliveryHint: l10n.deliveryShort,
+                  shippingFormatted: state.formatPrice(
+                    usdAmount: shippingNum.toStringAsFixed(2),
+                  ),
+                  ctaLabel: _paymentMethod == 'aba_payway'
+                      ? l10n.payWithAbaKhqrCta
+                      : l10n.placeCodOrderCta,
+                  processingLabel: l10n.processingOrder,
+                  buttonColor: _paymentMethod == 'cod'
+                      ? NovaColors.greenPrimary
+                      : NovaColors.abaBlue,
+                  submitting: _submitting,
+                  onSubmit: _submitOrder,
+                )
+              : null,
+          body: Form(
             key: _formKey,
             child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 isDesktopWide ? 28 : 16,
-                10,
+                isDesktopWide ? 12 : 14,
                 isDesktopWide ? 28 : 16,
-                36,
+                showMobileStickyBar ? 28 : 36,
               ),
               child: Center(
                 child: ConstrainedBox(
@@ -608,11 +630,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      CheckoutPageHeader(
-                        isDesktopWide: isDesktopWide,
-                        onTapBag: () => Navigator.of(context).maybePop(),
-                      ),
-                      const SizedBox(height: 16),
+                      if (isDesktopWide) ...[
+                        CheckoutPageHeader(
+                          isDesktopWide: isDesktopWide,
+                          onTapBag: () => Navigator.of(context).maybePop(),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                       CheckoutStepIndicator(
                         currentStep: currentStep,
                         completed: isApproved,
@@ -625,7 +649,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         const SizedBox(height: 14),
                         CheckoutStatusBanner.error(_checkoutPrepareError!),
                       ],
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 18),
                       if (isDesktopWide)
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -637,7 +661,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         )
                       else ...[
                         leftColumn,
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 16),
                         rightColumn,
                       ],
                     ],
@@ -645,8 +669,135 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
               ),
             ),
-          );
-        },
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _MobileCheckoutBottomBar extends StatelessWidget {
+  const _MobileCheckoutBottomBar({
+    required this.totalFormatted,
+    required this.deliveryHint,
+    required this.shippingFormatted,
+    required this.ctaLabel,
+    required this.processingLabel,
+    required this.buttonColor,
+    required this.submitting,
+    required this.onSubmit,
+  });
+
+  final String totalFormatted;
+  final String deliveryHint;
+  final String shippingFormatted;
+  final String ctaLabel;
+  final String processingLabel;
+  final Color buttonColor;
+  final bool submitting;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: NovaColors.bgMain,
+        border: const Border(top: BorderSide(color: NovaColors.border)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 4,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      totalFormatted,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: NovaTypography.price(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      '$deliveryHint $shippingFormatted',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: NovaColors.inkSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 6,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: buttonColor,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 50),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: submitting ? null : onSubmit,
+                  child: submitting
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox(
+                              width: 15,
+                              height: 15,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                processingLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Text(
+                          ctaLabel,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -14,6 +14,7 @@ use App\Modules\Payments\Gateways\ManualBankTransferGateway;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PaymentTransaction;
 use App\Modules\Settings\Services\AuditLogger;
+use App\Modules\Shopping\Services\CartService;
 use App\Support\Money\MoneyCalculator;
 use DomainException;
 use Illuminate\Http\UploadedFile;
@@ -34,7 +35,7 @@ class PaymentService
         };
     }
 
-    public function initializeOrderPayment(Order $order): Payment
+    public function initializeOrderPayment(Order $order, ?int $sourceCartId = null): Payment
     {
         $gateway = $this->resolveGateway($order->payment_method);
 
@@ -53,6 +54,9 @@ class PaymentService
 
         $persistedInstructions = $instructions;
         unset($persistedInstructions['form_fields']);
+        if ($sourceCartId !== null && $sourceCartId > 0) {
+            $persistedInstructions['source_cart_id'] = $sourceCartId;
+        }
 
         $payment->update([
             'provider_reference' => is_string($tranId) && $tranId !== '' ? $tranId : $payment->provider_reference,
@@ -116,6 +120,11 @@ class PaymentService
             $instructions = $gateway->createPayment($lockedOrder, $payment);
             $persistedInstructions = $instructions;
             unset($persistedInstructions['form_fields']);
+
+            $existingInstructions = is_array($payment->payment_instructions) ? $payment->payment_instructions : [];
+            if (isset($existingInstructions['source_cart_id'])) {
+                $persistedInstructions['source_cart_id'] = $existingInstructions['source_cart_id'];
+            }
 
             $payment->update([
                 'provider_reference' => $instructions['tran_id'],
@@ -206,6 +215,7 @@ class PaymentService
                 return;
             }
 
+            $existingInstructions = is_array($payment->payment_instructions) ? $payment->payment_instructions : [];
             $persistedMeta = [
                 'provider' => $session['provider'],
                 'checkout_mode' => $session['checkout_mode'],
@@ -215,6 +225,9 @@ class PaymentService
                 'lifetime_minutes' => $session['lifetime_minutes'],
                 'expires_at' => $session['expires_at'],
             ];
+            if (isset($existingInstructions['source_cart_id'])) {
+                $persistedMeta['source_cart_id'] = $existingInstructions['source_cart_id'];
+            }
 
             $payment->update([
                 'provider_reference' => $session['tran_id'],
@@ -248,7 +261,7 @@ class PaymentService
     /**
      * Calls ABA PayWay Check Transaction API server-side and updates payment/order state idempotently.
      */
-    public function verifyPayWayOrderStatus(Order $order, ?string $requestedTranId = null, ?User $actor = null): array
+    public function verifyPayWayOrderStatus(Order $order, ?string $requestedTranId = null, ?User $actor = null, ?string $guestCartToken = null): array
     {
         if ($order->payment_method !== 'aba_payway') {
             throw new DomainException('Order payment method is not ABA PayWay.');
@@ -271,6 +284,7 @@ class PaymentService
         }
 
         if ($payment->status === 'paid' && $order->payment_status === 'paid') {
+            app(CartService::class)->clearForOrder($order, $payment, $guestCartToken);
             $savedApv = is_array($payment->payment_instructions)
                 ? ($payment->payment_instructions['apv'] ?? null)
                 : null;
@@ -299,7 +313,7 @@ class PaymentService
             $verification['message'] = 'This transaction is older than 7 days. ABA check-transaction-2 only covers transactions created within 7 days — use Transaction Detail (transaction-detail) instead.';
         }
 
-        return DB::transaction(function () use ($order, $targetTranId, $verification, $actor) {
+        return DB::transaction(function () use ($order, $targetTranId, $verification, $actor, $guestCartToken) {
             $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
             $lockedPayment = Payment::where('order_id', $lockedOrder->id)
                 ->latest('id')
@@ -307,6 +321,7 @@ class PaymentService
                 ->firstOrFail();
 
             if ($lockedPayment->status === 'paid' && $lockedOrder->payment_status === 'paid') {
+                app(CartService::class)->clearForOrder($lockedOrder, $lockedPayment, $guestCartToken);
                 $savedApv = is_array($lockedPayment->payment_instructions)
                     ? ($lockedPayment->payment_instructions['apv'] ?? null)
                     : null;
@@ -409,6 +424,8 @@ class PaymentService
                 ]);
 
                 $lockedOrder->update(['payment_status' => 'paid']);
+
+                app(CartService::class)->clearForOrder($lockedOrder, $lockedPayment, $guestCartToken);
 
                 OrderStatusHistory::create([
                     'order_id' => $lockedOrder->id,
@@ -941,6 +958,8 @@ class PaymentService
 
                 $order->update(['payment_status' => 'paid']);
 
+                app(CartService::class)->clearForOrder($order, $payment);
+
                 SendOrderNotificationJob::dispatch($order->id, 'payment_paid')->afterCommit();
             } else {
                 if ($payment->status !== 'paid') {
@@ -1006,6 +1025,7 @@ class PaymentService
             );
 
             if ($status === 'paid') {
+                app(CartService::class)->clearForOrder($order, $lockedPayment);
                 SendOrderNotificationJob::dispatch($order->id, 'payment_paid')->afterCommit();
             }
 

@@ -8,6 +8,7 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Requests\CheckoutRequest;
 use App\Modules\Orders\Resources\OrderResource;
 use App\Modules\Orders\Services\OrderService;
+use App\Support\Money\MoneyCalculator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -25,7 +26,7 @@ class OrderController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $orders = Order::with(['items', 'payments', 'shipments.provider'])
+        $orders = Order::with(['items.product.images', 'payments', 'shipments.provider'])
             ->where('user_id', $request->user()->id)
             ->latest('id')
             ->paginate($request->integer('per_page', 15));
@@ -38,7 +39,7 @@ class OrderController extends Controller
 
     public function show(Request $request, string $orderNumber): JsonResponse
     {
-        $order = Order::with(['items', 'payments', 'shipments.provider', 'shipments.histories', 'statusHistories'])
+        $order = Order::with(['items.product.images', 'payments', 'shipments.provider', 'shipments.histories', 'statusHistories'])
             ->where('order_number', $orderNumber)
             ->firstOrFail();
 
@@ -68,7 +69,7 @@ class OrderController extends Controller
 
     public function tracking(Request $request, string $orderNumber): JsonResponse
     {
-        $order = Order::with(['shipments.provider', 'shipments.histories', 'statusHistories'])
+        $order = Order::with(['items.product.images', 'shipments.provider', 'shipments.histories', 'statusHistories'])
             ->where('order_number', $orderNumber)
             ->firstOrFail();
 
@@ -83,10 +84,33 @@ class OrderController extends Controller
             'order_number' => $order->order_number,
             'order_status' => $order->order_status,
             'payment_status' => $order->payment_status,
+            'payment_method' => $order->payment_method,
+            'financials' => [
+                'currency' => $order->currency,
+                'subtotal' => MoneyCalculator::normalize($order->subtotal),
+                'discount_total' => MoneyCalculator::normalize($order->discount_total),
+                'shipping_fee' => MoneyCalculator::normalize($order->shipping_fee),
+                'grand_total' => MoneyCalculator::normalize($order->grand_total),
+                'formatted' => MoneyCalculator::formatPair($order->grand_total, $order->exchange_rate),
+            ],
             'placed_at' => $order->placed_at?->toIso8601String(),
             'confirmed_at' => $order->confirmed_at?->toIso8601String(),
             'shipped_at' => $order->shipped_at?->toIso8601String(),
             'delivered_at' => $order->delivered_at?->toIso8601String(),
+            'items' => $order->items->map(fn ($item) => [
+                'id' => $item->id,
+                'product_id' => $item->product_id,
+                'product_variant_id' => $item->product_variant_id,
+                'product_slug' => $item->relationLoaded('product') ? $item->product?->slug : null,
+                'product_name' => $item->product_name_snapshot,
+                'brand_name' => $item->brand_name_snapshot,
+                'variant_name' => $item->variant_name_snapshot,
+                'sku' => $item->sku_snapshot,
+                'unit_price' => MoneyCalculator::normalize($item->unit_price),
+                'quantity' => (int) $item->quantity,
+                'line_total' => MoneyCalculator::normalize($item->line_total),
+                'image_url' => OrderResource::resolveItemImageUrl($item),
+            ]),
             'order_timeline' => $order->statusHistories->map(fn ($h) => [
                 'from_status' => $h->from_status,
                 'to_status' => $h->to_status,

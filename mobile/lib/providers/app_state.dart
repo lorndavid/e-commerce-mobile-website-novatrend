@@ -109,6 +109,7 @@ class AppState extends ChangeNotifier {
   String? _shopBrandFilter;
   PendingPayWayOrder? _pendingPayWayOrder;
   String? _queuedTrackOrderNumber;
+  int _ordersRevision = 0;
 
   // Lazily initialized so Flutter Web (DDC) stateful hot reload on an existing
   // AppState instance never hits `undefined` field access errors.
@@ -137,6 +138,7 @@ class AppState extends ChangeNotifier {
   bool get isAuthenticated => _user != null && _accessToken != null;
   bool get isStaff => _user?.isStaff == true;
   String? get guestCartToken => _guestCartToken;
+  int get ordersRevision => _ordersRevision;
 
   HomePageData? get homeData => _homeData;
   bool get homeLoading => _homeLoading;
@@ -400,6 +402,34 @@ class AppState extends ChangeNotifier {
       if (bySlug != null && bySlug.isNotEmpty) return bySlug;
     }
     return resolveProductImageFallbackBySlug(slug);
+  }
+
+  /// Resolves the best known real product thumbnail URL for a purchased `OrderItemSnapshot`.
+  String resolveOrderItemImageUrl(OrderItemSnapshot item) {
+    final direct = item.imageUrl;
+    if (direct != null && direct.trim().isNotEmpty) {
+      return ApiConfig.resolveRemoteUrl(direct, _apiOrigin);
+    }
+    if (item.productVariantId != null) {
+      final byVariant = _variantImageCacheById[item.productVariantId!];
+      if (byVariant != null && byVariant.isNotEmpty) return byVariant;
+    }
+    if (item.productId != null) {
+      final byProd = _productImageCacheById[item.productId!];
+      if (byProd != null && byProd.isNotEmpty) return byProd;
+    }
+    final slug = item.productSlug;
+    if (slug != null && slug.isNotEmpty) {
+      final bySlug = _productImageCacheBySlug[slug];
+      if (bySlug != null && bySlug.isNotEmpty) return bySlug;
+    }
+    return resolveProductImageFallbackBySlug(slug);
+  }
+
+  /// Clears/reloads the bag and bumps `ordersRevision` so Orders & Bag stay synced immediately after payment.
+  Future<void> completeOrderAndSync() async {
+    _ordersRevision += 1;
+    await loadCart();
   }
 
   /// Lazily fetches a product thumbnail once if a cart item wasn't already cached.

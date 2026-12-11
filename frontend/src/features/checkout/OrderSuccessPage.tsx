@@ -1,20 +1,23 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { CheckCircle2, Upload, ArrowRight, ShieldCheck } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CheckCircle2, Upload, ArrowRight, ShieldCheck, PackageCheck } from 'lucide-react';
 import { Container } from '../../components/common/Container';
 import { PageMeta } from '../../components/common/PageMeta';
 import { FormField, Input } from '../../components/common/FormControls';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { orderApi } from '../../services/order-api';
 import { extractApiErrorMessage } from '../../services/api-client';
+import { useAuthStore } from '../../stores/auth-store';
 import { useToastStore } from '../../stores/toast-store';
-import { cleanCatalogLabel } from '../../utils/visuals';
+import { cleanCatalogLabel, handleImageFallback, resolveOrderItemImage } from '../../utils/visuals';
 import type { OrderRecord } from '../../types/api';
 
 export function OrderSuccessPage() {
   const { orderNumber = '' } = useParams<{ orderNumber: string }>();
   const pushToast = useToastStore((s) => s.pushToast);
+  const user = useAuthStore((s) => s.user);
+  const queryClient = useQueryClient();
 
   const cachedOrder: OrderRecord | null = (() => {
     try {
@@ -33,11 +36,20 @@ export function OrderSuccessPage() {
         phone: cachedOrder?.customer?.phone ?? undefined,
       }),
     initialData: cachedOrder ?? undefined,
-    enabled: Boolean(orderNumber && !cachedOrder),
+    enabled: Boolean(orderNumber && (!cachedOrder || cachedOrder.payment_status !== 'paid')),
   });
 
   const order = fetchedOrder ?? cachedOrder;
   const payment = order?.payments?.[0];
+
+  useEffect(() => {
+    if (!order) return;
+    if (order.payment_status === 'paid' || order.payment_method === 'cod') {
+      sessionStorage.removeItem('novatrend_coupon_code');
+      void queryClient.invalidateQueries({ queryKey: ['cart'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+    }
+  }, [order, queryClient]);
 
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [providerReference, setProviderReference] = useState('');
@@ -90,9 +102,9 @@ export function OrderSuccessPage() {
       <PageMeta title={`Order Confirmed ${order.order_number}`} />
 
       <Container>
-        <div className="mx-auto max-w-3xl border border-[#E7EAE7] bg-white p-6 sm:p-10">
+        <div className="mx-auto max-w-3xl rounded-2xl border border-[#E7EAE7] bg-white p-6 shadow-xs sm:p-10">
           <div className="flex items-start gap-4 border-b border-[#E7EAE7] pb-6">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center bg-[#164A36] text-white">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#164A36] text-white">
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <div>
@@ -112,24 +124,24 @@ export function OrderSuccessPage() {
           </div>
 
           {/* Status Summary Badges */}
-          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-3.5 text-xs">
+          <div className="mt-6 grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+            <div className="rounded-xl border border-[#E7EAE7] bg-[#FAFBFA] p-3.5 text-xs">
               <span className="text-[#5F665F]">Order Status</span>
-              <p className="mt-1 font-medium uppercase text-[#111111]">{order.order_status}</p>
+              <p className="mt-1 font-semibold uppercase text-[#111111]">{order.order_status}</p>
             </div>
-            <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-3.5 text-xs">
+            <div className="rounded-xl border border-[#E7EAE7] bg-[#FAFBFA] p-3.5 text-xs">
               <span className="text-[#5F665F]">Payment Status</span>
-              <p className="mt-1 font-medium uppercase text-[#164A36]">{order.payment_status}</p>
+              <p className="mt-1 font-semibold uppercase text-[#164A36]">{order.payment_status}</p>
             </div>
-            <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-3.5 text-xs">
+            <div className="rounded-xl border border-[#E7EAE7] bg-[#FAFBFA] p-3.5 text-xs">
               <span className="text-[#5F665F]">Payment Method</span>
-              <p className="mt-1 font-medium uppercase text-[#111111]">
+              <p className="mt-1 font-semibold uppercase text-[#111111]">
                 {order.payment_method.replace('_', ' ')}
               </p>
             </div>
-            <div className="border border-[#E7EAE7] bg-[#FAFBFA] p-3.5 text-xs">
-              <span className="text-[#5F665F]">Authoritative Total</span>
-              <p className="mt-1 font-medium text-[#111111]">
+            <div className="rounded-xl border border-[#E7EAE7] bg-[#FAFBFA] p-3.5 text-xs">
+              <span className="text-[#5F665F]">Total Paid / Due</span>
+              <p className="mt-1 font-semibold text-[#111111]">
                 {order.financials.formatted.formatted_usd}
               </p>
             </div>
@@ -242,22 +254,30 @@ export function OrderSuccessPage() {
 
           {/* Purchased Items & Financial Breakdown */}
           <div className="mt-6 border-t border-[#E7EAE7] pt-6">
-            <h2 className="text-xs font-medium uppercase tracking-[0.12em] text-[#111111]">
-              Order Summary & Snapshots
+            <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#111111]">
+              Items Bought ({order.items.length})
             </h2>
 
-            <div className="mt-3 divide-y divide-[#E7EAE7] border border-[#E7EAE7]">
+            <div className="mt-3 divide-y divide-[#E7EAE7] overflow-hidden rounded-xl border border-[#E7EAE7]">
               {order.items.map((item) => (
-                <div key={item.id} className="flex items-center justify-between p-3.5 text-xs">
-                  <div>
-                    <p className="font-medium text-[#111111]">
-                      {cleanCatalogLabel(item.product_name)}
-                    </p>
-                    <p className="text-[#5F665F]">
-                      {cleanCatalogLabel(item.variant_name)} • SKU: {item.sku} × {item.quantity}
-                    </p>
+                <div key={item.id} className="flex items-center justify-between gap-3 p-3.5 text-xs">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <img
+                      src={resolveOrderItemImage(item)}
+                      alt={cleanCatalogLabel(item.product_name)}
+                      onError={handleImageFallback}
+                      className="h-12 w-10 shrink-0 rounded-lg border border-[#E7EAE7] bg-[#FAFBFA] object-cover"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-[#111111]">
+                        {cleanCatalogLabel(item.product_name)}
+                      </p>
+                      <p className="truncate text-[#5F665F]">
+                        {cleanCatalogLabel(item.variant_name)} • Qty {item.quantity}
+                      </p>
+                    </div>
                   </div>
-                  <span className="font-medium text-[#111111]">${item.line_total}</span>
+                  <span className="shrink-0 font-semibold text-[#111111]">${item.line_total}</span>
                 </div>
               ))}
             </div>
@@ -293,18 +313,29 @@ export function OrderSuccessPage() {
             </p>
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[#E7EAE7] pt-6">
-            <Link
-              to={`/track-order?orderNumber=${encodeURIComponent(order.order_number)}`}
-              className="inline-flex h-11 items-center gap-2 bg-[#164A36] px-6 text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D]"
-            >
-              <span>Track Order Status</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#E7EAE7] pt-6">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                to={`/track-order?orderNumber=${encodeURIComponent(order.order_number)}`}
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-[#164A36] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#103D2D]"
+              >
+                <span>Track Order Status</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              {user && (
+                <Link
+                  to="/my-account/orders"
+                  className="inline-flex h-10 items-center gap-2 rounded-full border border-[#164A36]/30 bg-[#F1F6F3] px-5 text-xs font-semibold text-[#164A36] transition-colors hover:bg-[#E4EFE9]"
+                >
+                  <PackageCheck className="h-4 w-4" />
+                  <span>My Bought Orders</span>
+                </Link>
+              )}
+            </div>
 
             <Link
               to="/shop"
-              className="inline-flex h-11 items-center border border-[#E7EAE7] px-6 text-xs font-medium uppercase tracking-[0.12em] text-[#111111] transition-colors hover:border-[#164A36]"
+              className="inline-flex h-10 items-center rounded-full border border-[#E7EAE7] px-5 text-xs font-semibold text-[#111111] transition-colors hover:border-[#164A36]"
             >
               Continue Shopping
             </Link>

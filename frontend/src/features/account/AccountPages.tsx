@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Package, MapPin, Plus, Trash2, ArrowRight } from 'lucide-react';
+import { Package, MapPin, Plus, Trash2, ArrowRight, CheckCircle2, Clock } from 'lucide-react';
 import { PageMeta } from '../../components/common/PageMeta';
 import { FormField, Input, Textarea } from '../../components/common/FormControls';
 import { EmptyState } from '../../components/feedback/EmptyState';
@@ -13,6 +13,7 @@ import { useCurrency } from '../../hooks/useCurrency';
 import { orderApi } from '../../services/order-api';
 import { checkoutApi } from '../../services/checkout-api';
 import { extractApiErrorMessage } from '../../services/api-client';
+import { cleanCatalogLabel, handleImageFallback, resolveOrderItemImage } from '../../utils/visuals';
 
 export function AccountOverviewPage() {
   const user = useAuthStore((s) => s.user);
@@ -86,31 +87,63 @@ export function AccountOverviewPage() {
         {recentOrders.length === 0 ? (
           <p className="mt-4 text-xs text-[#5F665F]">You have not placed any orders yet.</p>
         ) : (
-          <div className="mt-4 divide-y divide-[#E7EAE7]">
+          <div className="mt-4 space-y-3">
             {recentOrders.map((order) => (
               <div
                 key={order.id}
-                className="flex flex-wrap items-center justify-between gap-4 py-3 text-xs"
+                className="rounded-xl border border-[#E7EAE7] bg-[#FAFBFA] p-3.5 text-xs"
               >
-                <div>
-                  <Link
-                    to={`/my-account/orders/${order.order_number}`}
-                    className="font-mono text-sm font-medium text-[#164A36] hover:underline"
-                  >
-                    {order.order_number}
-                  </Link>
-                  <p className="text-[#5F665F]">
-                    Placed {new Date(order.placed_at).toLocaleDateString()}
-                  </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <Link
+                      to={`/my-account/orders/${order.order_number}`}
+                      className="font-mono text-sm font-semibold text-[#164A36] hover:underline"
+                    >
+                      {order.order_number}
+                    </Link>
+                    <p className="text-[#5F665F]">
+                      Placed {new Date(order.placed_at).toLocaleDateString()} ·{' '}
+                      {order.items.length} {order.items.length === 1 ? 'item' : 'items'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
+                        order.payment_status === 'paid'
+                          ? 'bg-[#E9F5EE] text-[#164A36]'
+                          : 'bg-amber-50 text-amber-800'
+                      }`}
+                    >
+                      {order.payment_status}
+                    </span>
+                    <span className="rounded-full border border-[#E7EAE7] bg-white px-2.5 py-0.5 text-[11px] font-medium uppercase">
+                      {order.order_status}
+                    </span>
+                    <span className="font-semibold text-[#111111]">
+                      {formatPrice(order.financials.formatted ?? order.financials.grand_total)}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-4">
-                  <span className="border border-[#E7EAE7] bg-[#FAFBFA] px-2.5 py-1 font-medium uppercase">
-                    {order.order_status}
-                  </span>
-                  <span className="font-medium text-[#111111]">
-                    {formatPrice(order.financials.formatted ?? order.financials.grand_total)}
-                  </span>
-                </div>
+                {order.items.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap gap-2 border-t border-[#E7EAE7] pt-2.5">
+                    {order.items.slice(0, 3).map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center gap-2 rounded-lg border border-[#E7EAE7] bg-white px-2 py-1"
+                      >
+                        <img
+                          src={resolveOrderItemImage(item)}
+                          alt={cleanCatalogLabel(item.product_name)}
+                          onError={handleImageFallback}
+                          className="h-7 w-7 rounded object-cover"
+                        />
+                        <span className="max-w-[160px] truncate text-[11px] font-medium text-[#111111]">
+                          {cleanCatalogLabel(item.product_name)} ×{item.quantity}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -196,62 +229,155 @@ export function AccountOrdersPage() {
   const orders = data?.orders ?? [];
 
   return (
-    <div className="border border-[#E7EAE7] bg-white p-6">
+    <div className="rounded-2xl border border-[#E7EAE7] bg-white p-5 sm:p-6">
       <PageMeta title="Order History" />
-      <h1 className="text-xl font-medium text-[#111111]">Order History</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7EAE7] pb-4">
+        <div>
+          <h1 className="text-xl font-semibold text-[#111111]">My Orders & Purchased Items</h1>
+          <p className="mt-0.5 text-xs text-[#5F665F]">
+            Review products you have bought, payment status, and live delivery updates.
+          </p>
+        </div>
+        {orders.length > 0 && (
+          <span className="rounded-full bg-[#F1F6F3] px-3 py-1 text-xs font-semibold text-[#164A36]">
+            {data?.meta?.total ?? orders.length} {orders.length === 1 ? 'order' : 'orders'}
+          </span>
+        )}
+      </div>
 
-      <div className="mt-6">
+      <div className="mt-5">
         {isLoading ? (
-          <div className="h-40 animate-pulse border border-[#E7EAE7] bg-[#FAFBFA]" />
+          <div className="h-44 animate-pulse rounded-xl border border-[#E7EAE7] bg-[#FAFBFA]" />
         ) : isError ? (
           <ErrorState message={extractApiErrorMessage(error)} onRetry={() => refetch()} />
         ) : orders.length === 0 ? (
           <EmptyState
             title="No orders yet"
-            description="When you place an order, your invoice snapshots and tracking updates will appear here."
+            description="When you place an order, your purchased skincare items and tracking updates will appear here."
           />
         ) : (
-          <div className="divide-y divide-[#E7EAE7]">
-            {orders.map((order) => (
-              <div
-                key={order.id}
-                className="flex flex-col justify-between gap-4 py-4 sm:flex-row sm:items-center"
-              >
-                <div>
-                  <div className="flex items-center gap-3">
-                    <Package className="h-4 w-4 text-[#164A36]" />
+          <div className="space-y-4">
+            {orders.map((order) => {
+              const isPaid = order.payment_status === 'paid';
+              const needsAbaPayment =
+                order.payment_method === 'aba_payway' && !isPaid && order.order_status !== 'cancelled';
+
+              return (
+                <div
+                  key={order.id}
+                  className="overflow-hidden rounded-2xl border border-[#E7EAE7] bg-white shadow-[0_6px_18px_-14px_rgba(17,17,17,0.16)]"
+                >
+                  {/* Order Top Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7EAE7] bg-[#FAFBFA] px-4 py-3.5 sm:px-5">
+                    <div>
+                      <div className="flex items-center gap-2.5">
+                        <Package className="h-4 w-4 text-[#164A36]" />
+                        <Link
+                          to={`/my-account/orders/${order.order_number}`}
+                          className="font-mono text-sm font-semibold text-[#164A36] hover:underline"
+                        >
+                          {order.order_number}
+                        </Link>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-[#5F665F]">
+                        Placed {new Date(order.placed_at).toLocaleString()} •{' '}
+                        {order.payment_method === 'aba_payway' ? 'ABA PayWay' : 'Cash on Delivery'}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
+                          isPaid
+                            ? 'bg-[#E9F5EE] text-[#164A36]'
+                            : 'bg-amber-50 text-amber-800'
+                        }`}
+                      >
+                        {isPaid ? (
+                          <CheckCircle2 className="h-3 w-3" />
+                        ) : (
+                          <Clock className="h-3 w-3" />
+                        )}
+                        <span>{order.payment_status}</span>
+                      </span>
+                      <span className="rounded-full border border-[#E7EAE7] bg-white px-2.5 py-0.5 text-[11px] font-medium uppercase text-[#111111]">
+                        {order.order_status}
+                      </span>
+                      <span className="ml-1 text-sm font-bold text-[#111111]">
+                        {formatPrice(order.financials.formatted ?? order.financials.grand_total)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Purchased Items List inside the Order Card */}
+                  {order.items.length > 0 && (
+                    <div className="divide-y divide-[#E7EAE7] px-4 sm:px-5">
+                      {order.items.slice(0, 3).map((item) => (
+                        <div key={item.id} className="flex items-center justify-between gap-3 py-3 text-xs">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <img
+                              src={resolveOrderItemImage(item)}
+                              alt={cleanCatalogLabel(item.product_name)}
+                              onError={handleImageFallback}
+                              className="h-12 w-10 shrink-0 rounded-lg border border-[#E7EAE7] bg-[#FAFBFA] object-cover"
+                            />
+                            <div className="min-w-0">
+                              {item.product_slug ? (
+                                <Link
+                                  to={`/products/${item.product_slug}`}
+                                  className="block truncate font-semibold text-[#111111] hover:text-[#164A36]"
+                                >
+                                  {cleanCatalogLabel(item.product_name)}
+                                </Link>
+                              ) : (
+                                <p className="truncate font-semibold text-[#111111]">
+                                  {cleanCatalogLabel(item.product_name)}
+                                </p>
+                              )}
+                              <p className="truncate text-[#5F665F]">
+                                {cleanCatalogLabel(item.variant_name)} • Qty {item.quantity} × ${item.unit_price}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="shrink-0 font-semibold text-[#111111]">
+                            {formatPrice(item.line_total)}
+                          </span>
+                        </div>
+                      ))}
+                      {order.items.length > 3 && (
+                        <div className="py-2 text-center text-[11px] font-medium text-[#5F665F]">
+                          +{order.items.length - 3} more purchased item(s)
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Footer Actions */}
+                  <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E7EAE7] bg-[#FCFDFB] px-4 py-3 sm:px-5">
+                    {needsAbaPayment && (
+                      <Link
+                        to={`/checkout?payway_return=1&order=${encodeURIComponent(order.order_number)}&tran_id=${encodeURIComponent(order.payments?.[0]?.provider_reference ?? '')}`}
+                        className="rounded-full bg-[#005A7C] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#004466]"
+                      >
+                        Complete / Verify Payment
+                      </Link>
+                    )}
+                    <Link
+                      to={`/track-order?orderNumber=${encodeURIComponent(order.order_number)}`}
+                      className="rounded-full border border-[#E7EAE7] bg-white px-4 py-1.5 text-xs font-medium text-[#111111] transition-colors hover:border-[#164A36]"
+                    >
+                      Track Order
+                    </Link>
                     <Link
                       to={`/my-account/orders/${order.order_number}`}
-                      className="font-mono text-sm font-medium text-[#164A36] hover:underline"
+                      className="rounded-full bg-[#164A36] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#103D2D]"
                     >
-                      {order.order_number}
+                      View Details
                     </Link>
                   </div>
-                  <p className="mt-1 text-xs text-[#5F665F]">
-                    Placed on {new Date(order.placed_at).toLocaleString()} • Payment:{' '}
-                    <span className="uppercase">{order.payment_method}</span>
-                  </p>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="border border-[#E7EAE7] bg-[#FAFBFA] px-2.5 py-1 text-xs font-medium uppercase">
-                    Order: {order.order_status}
-                  </span>
-                  <span className="border border-[#E7EAE7] bg-[#F1F6F3] px-2.5 py-1 text-xs font-medium uppercase text-[#164A36]">
-                    Payment: {order.payment_status}
-                  </span>
-                  <span className="text-sm font-medium text-[#111111]">
-                    {formatPrice(order.financials.formatted ?? order.financials.grand_total)}
-                  </span>
-                  <Link
-                    to={`/my-account/orders/${order.order_number}`}
-                    className="border border-[#164A36] px-3 py-1.5 text-xs font-medium text-[#164A36] transition-colors hover:bg-[#164A36] hover:text-white"
-                  >
-                    View Details
-                  </Link>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -278,21 +404,30 @@ export function AccountOrderDetailPage() {
   }
 
   return (
-    <div className="space-y-6 border border-[#E7EAE7] bg-white p-6">
+    <div className="space-y-6 rounded-2xl border border-[#E7EAE7] bg-white p-5 sm:p-6">
       <PageMeta title={`Order ${order.order_number}`} />
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E7EAE7] pb-4">
         <div>
           <p className="text-xs uppercase tracking-[0.12em] text-[#5F665F]">Order Reference</p>
-          <h1 className="font-mono text-xl font-medium text-[#111111]">{order.order_number}</h1>
+          <h1 className="font-mono text-xl font-semibold text-[#111111]">{order.order_number}</h1>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="bg-[#164A36] px-3 py-1 text-xs font-medium uppercase text-white">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-semibold uppercase ${
+              order.payment_status === 'paid'
+                ? 'bg-[#E9F5EE] text-[#164A36]'
+                : 'bg-amber-50 text-amber-800'
+            }`}
+          >
+            Payment: {order.payment_status}
+          </span>
+          <span className="rounded-full bg-[#164A36] px-3 py-1 text-xs font-semibold uppercase text-white">
             {order.order_status}
           </span>
           <Link
             to={`/track-order?orderNumber=${encodeURIComponent(order.order_number)}`}
-            className="border border-[#164A36] px-3 py-1 text-xs font-medium uppercase text-[#164A36] transition-colors hover:bg-[#164A36] hover:text-white"
+            className="rounded-full border border-[#164A36] px-3.5 py-1 text-xs font-semibold text-[#164A36] transition-colors hover:bg-[#164A36] hover:text-white"
           >
             Track Shipment
           </Link>
@@ -301,19 +436,38 @@ export function AccountOrderDetailPage() {
 
       {/* Historical Order Item Snapshots */}
       <div>
-        <h2 className="text-xs font-medium uppercase tracking-[0.12em] text-[#111111]">
-          Purchased Items (Historical Invoice Snapshot)
+        <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#111111]">
+          Purchased Items ({order.items.length})
         </h2>
-        <div className="mt-3 divide-y divide-[#E7EAE7] border border-[#E7EAE7]">
+        <div className="mt-3 divide-y divide-[#E7EAE7] overflow-hidden rounded-xl border border-[#E7EAE7]">
           {order.items.map((item) => (
-            <div key={item.id} className="flex items-center justify-between p-4 text-xs">
-              <div>
-                <p className="font-medium text-[#111111]">{item.product_name}</p>
-                <p className="text-[#5F665F]">
-                  {item.variant_name} • SKU: {item.sku} • Qty: {item.quantity}
-                </p>
+            <div key={item.id} className="flex items-center justify-between gap-3 p-4 text-xs">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <img
+                  src={resolveOrderItemImage(item)}
+                  alt={cleanCatalogLabel(item.product_name)}
+                  onError={handleImageFallback}
+                  className="h-14 w-12 shrink-0 rounded-lg border border-[#E7EAE7] bg-[#FAFBFA] object-cover"
+                />
+                <div className="min-w-0">
+                  {item.product_slug ? (
+                    <Link
+                      to={`/products/${item.product_slug}`}
+                      className="block truncate font-semibold text-[#111111] hover:text-[#164A36]"
+                    >
+                      {cleanCatalogLabel(item.product_name)}
+                    </Link>
+                  ) : (
+                    <p className="truncate font-semibold text-[#111111]">
+                      {cleanCatalogLabel(item.product_name)}
+                    </p>
+                  )}
+                  <p className="mt-0.5 text-[#5F665F]">
+                    {cleanCatalogLabel(item.variant_name)} • SKU: {item.sku} • Qty: {item.quantity} × ${item.unit_price}
+                  </p>
+                </div>
               </div>
-              <p className="font-medium text-[#111111]">{formatPrice(item.line_total)}</p>
+              <p className="shrink-0 font-semibold text-[#111111]">{formatPrice(item.line_total)}</p>
             </div>
           ))}
         </div>

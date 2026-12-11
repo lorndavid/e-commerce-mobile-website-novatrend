@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Truck, CheckCircle2, Clock, ExternalLink, Search } from 'lucide-react';
+import { Truck, CheckCircle2, Clock, ExternalLink, Search, PackageCheck } from 'lucide-react';
 import { Container } from '../../components/common/Container';
 import { PageMeta } from '../../components/common/PageMeta';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
@@ -9,9 +9,12 @@ import { FormField, Input } from '../../components/common/FormControls';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { orderApi } from '../../services/order-api';
 import { extractApiErrorMessage } from '../../services/api-client';
+import { useCurrency } from '../../hooks/useCurrency';
+import { cleanCatalogLabel, handleImageFallback, resolveOrderItemImage } from '../../utils/visuals';
 
 export function OrderTrackingPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { formatPrice } = useCurrency();
   const initialOrderNumber = searchParams.get('orderNumber') ?? '';
 
   const [orderNumberInput, setOrderNumberInput] = useState(initialOrderNumber);
@@ -43,12 +46,12 @@ export function OrderTrackingPage() {
         <Breadcrumbs items={[{ label: 'Track Order' }]} />
 
         <div className="mx-auto max-w-2xl">
-          <div className="border border-[#E7EAE7] bg-white p-5 sm:p-6">
-            <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111]">
+          <div className="rounded-2xl border border-[#E7EAE7] bg-white p-5 sm:p-6">
+            <h1 className="text-xl font-semibold tracking-[-0.02em] text-[#111111]">
               Track Your NovaTrend Order
             </h1>
             <p className="mt-1.5 text-xs leading-relaxed text-[#5F665F]">
-              Enter your unique order reference number (e.g., NT-20261130-XXXXXX) to view real-time fulfillment and courier status without exposing private customer contact details.
+              Enter your unique order reference number (e.g., NT-20261130-XXXXXX) to view your purchased items and real-time courier timeline.
             </p>
 
             <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -65,7 +68,7 @@ export function OrderTrackingPage() {
               </div>
               <button
                 type="submit"
-                className="inline-flex h-11 items-center justify-center gap-2 bg-[#164A36] px-7 text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D]"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#164A36] px-7 text-xs font-semibold text-white transition-colors hover:bg-[#103D2D]"
               >
                 <Search className="h-4 w-4" />
                 <span>Track Order</span>
@@ -90,26 +93,68 @@ export function OrderTrackingPage() {
           )}
 
           {tracking && (
-            <div className="mt-6 space-y-6 border border-[#E7EAE7] bg-white p-6 sm:p-8">
+            <div className="mt-6 space-y-6 rounded-2xl border border-[#E7EAE7] bg-white p-6 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E7EAE7] pb-5">
                 <div>
                   <span className="text-[11px] uppercase tracking-[0.12em] text-[#5F665F]">
                     Order Reference
                   </span>
-                  <h2 className="font-mono text-xl font-medium text-[#111111]">
+                  <h2 className="font-mono text-xl font-semibold text-[#111111]">
                     {tracking.order_number}
                   </h2>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  <span className="bg-[#164A36] px-3 py-1 text-xs font-medium uppercase text-white">
+                  <span className="rounded-full bg-[#164A36] px-3 py-1 text-xs font-semibold uppercase text-white">
                     Order: {tracking.order_status}
                   </span>
-                  <span className="border border-[#164A36]/25 bg-[#F1F6F3] px-3 py-1 text-xs font-medium uppercase text-[#164A36]">
+                  <span className="rounded-full border border-[#164A36]/25 bg-[#F1F6F3] px-3 py-1 text-xs font-semibold uppercase text-[#164A36]">
                     Payment: {tracking.payment_status}
                   </span>
                 </div>
               </div>
+
+              {/* Purchased Items Preview */}
+              {tracking.items && tracking.items.length > 0 && (
+                <div>
+                  <div className="flex items-center justify-between">
+                    <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#111111]">
+                      <PackageCheck className="h-4 w-4 text-[#164A36]" />
+                      <span>Items Bought ({tracking.items.length})</span>
+                    </h3>
+                    {tracking.financials && (
+                      <span className="text-sm font-bold text-[#111111]">
+                        {formatPrice(tracking.financials.formatted ?? tracking.financials.grand_total)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-3 divide-y divide-[#E7EAE7] overflow-hidden rounded-xl border border-[#E7EAE7]">
+                    {tracking.items.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between gap-3 p-3 text-xs">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <img
+                            src={resolveOrderItemImage(item)}
+                            alt={cleanCatalogLabel(item.product_name)}
+                            onError={handleImageFallback}
+                            className="h-11 w-10 shrink-0 rounded-lg border border-[#E7EAE7] bg-[#FAFBFA] object-cover"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-[#111111]">
+                              {cleanCatalogLabel(item.product_name)}
+                            </p>
+                            <p className="truncate text-[#5F665F]">
+                              {cleanCatalogLabel(item.variant_name)} • Qty {item.quantity}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 font-semibold text-[#111111]">
+                          {formatPrice(item.line_total)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Courier Shipments */}
               {tracking.shipments && tracking.shipments.length > 0 && (

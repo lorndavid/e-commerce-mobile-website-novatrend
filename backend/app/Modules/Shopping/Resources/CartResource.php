@@ -40,6 +40,7 @@ class CartResource extends JsonResource
                         'name' => $variant->product->name,
                         'slug' => $variant->product->slug,
                         'brand_name' => $variant->product->brand?->name,
+                        'image_url' => $this->resolveVariantProductImageUrl($variant->product, $variant->id),
                     ] : null,
                 ] : null,
             ];
@@ -54,5 +55,17 @@ class CartResource extends JsonResource
             'subtotal' => $subtotal,
             'pricing' => MoneyCalculator::formatPair($subtotal, $rate),
         ];
+    }
+
+    private function resolveVariantProductImageUrl(mixed $product, int $variantId): ?string
+    {
+        if (! $product->relationLoaded('images') || $product->images->isEmpty()) {
+            return null;
+        }
+
+        $variantMatch = $product->images->firstWhere('product_variant_id', $variantId);
+        $selected = $variantMatch ?? $product->images->firstWhere('is_primary', true) ?? $product->images->first();
+
+        return $selected?->url;
     }
 }

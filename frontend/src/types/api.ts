@@ -195,6 +195,7 @@ export interface CartItem {
       name: string;
       slug: string;
       brand_name: string | null;
+      image_url?: string | null;
     } | null;
   } | null;
 }
@@ -229,6 +230,7 @@ export interface OrderItemSnapshot {
   id: number;
   product_id: number | null;
   product_variant_id: number | null;
+  product_slug?: string | null;
   product_name: string;
   brand_name: string | null;
   variant_name: string;
@@ -237,6 +239,7 @@ export interface OrderItemSnapshot {
   unit_price: string;
   quantity: number;
   line_total: string;
+  image_url?: string | null;
 }
 
 export interface OrderPaymentRecord {
@@ -343,6 +346,16 @@ export interface OrderTrackingResponse {
   order_number: string;
   order_status: string;
   payment_status: string;
+  payment_method?: PaymentMethodType;
+  financials?: {
+    currency: string;
+    subtotal: string;
+    discount_total: string;
+    shipping_fee: string;
+    grand_total: string;
+    formatted?: FormattedPricePair;
+  };
+  items?: OrderItemSnapshot[];
   placed_at: string | null;
   confirmed_at: string | null;
   shipped_at: string | null;

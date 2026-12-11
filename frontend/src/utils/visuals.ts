@@ -1,5 +1,5 @@
 import type { SyntheticEvent } from 'react';
-import type { Product } from '../types/api';
+import type { OrderItemSnapshot, Product } from '../types/api';
 
 const PRODUCT_PLACEHOLDER_SVG =
   "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23FAFBFA'/%3E%3Crect x='155' y='110' width='90' height='180' rx='6' fill='none' stroke='%23164A36' stroke-opacity='0.28' stroke-width='2'/%3E%3Crect x='178' y='84' width='44' height='26' rx='2' fill='none' stroke='%23164A36' stroke-opacity='0.28' stroke-width='2'/%3E%3Ctext x='200' y='325' text-anchor='middle' fill='%23858B85' font-family='sans-serif' font-size='12' letter-spacing='3'%3ENOVATREND%3C/text%3E%3C/svg%3E";
@@ -61,4 +61,14 @@ export function resolveCategoryImage(slug: string, backendUrl?: string | null): 
     CATEGORY_EDITORIAL_FALLBACKS[slug] ??
     'https://images.unsplash.com/photo-1598440947619-2c35fc9aa908?auto=format&fit=crop&w=800&q=80'
   );
+}
+
+export function resolveOrderItemImage(item: Pick<OrderItemSnapshot, 'image_url' | 'product_slug'>): string {
+  if (item.image_url && item.image_url.trim().length > 0) {
+    return item.image_url;
+  }
+  if (item.product_slug && PRODUCT_EDITORIAL_FALLBACKS[item.product_slug]) {
+    return PRODUCT_EDITORIAL_FALLBACKS[item.product_slug];
+  }
+  return 'https://images.unsplash.com/photo-1612817288484-6f916006741a?auto=format&fit=crop&w=400&q=80';
 }

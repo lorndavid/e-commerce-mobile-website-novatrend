@@ -17,6 +17,7 @@ import 'package:novatrend_mobile/models/user_admin_models.dart';
 import 'package:novatrend_mobile/providers/app_state.dart';
 import 'package:novatrend_mobile/screens/checkout/checkout_screen.dart';
 import 'package:novatrend_mobile/screens/checkout/khqr_checkout_sheet.dart';
+import 'package:novatrend_mobile/screens/orders/orders_screen.dart';
 import 'package:novatrend_mobile/services/payway_sdk_adapter.dart';
 import 'package:novatrend_mobile/widgets/common/nova_network_image.dart';
 
@@ -1466,6 +1467,162 @@ void main() {
         ApiConfig.normalizeOrigin('https://apinovatrend.lorndavid.online/api/v1/'),
         'https://apinovatrend.lorndavid.online',
       );
+    });
+
+    testWidgets(
+        'phone CheckoutScreen shows sticky bottom pay bar without duplicate CTA and OrdersScreen renders purchased items cleanly',
+        (tester) async {
+      final populatedCart = {
+        'success': true,
+        'message': 'OK',
+        'meta': {},
+        'data': {
+          'id': 1,
+          'user_id': 7,
+          'guest_token': null,
+          'items_count': 1,
+          'subtotal': '18.00',
+          'pricing': {
+            'usd': '18.00',
+            'khr': '73800',
+            'formatted_usd': '\$18.00',
+            'formatted_khr': '73,800 ៛',
+            'exchange_rate': '4100.0000',
+          },
+          'items': [
+            {
+              'id': 31,
+              'product_variant_id': 42,
+              'quantity': 1,
+              'unit_price': '18.00',
+              'line_total': '18.00',
+              'available_quantity': 12,
+              'has_sufficient_stock': true,
+              'variant': {
+                'id': 42,
+                'sku': 'NT-SERUM-42',
+                'variant_name': '50ml',
+                'product': {
+                  'id': 9,
+                  'name': 'Barrier Repair Serum [Dev Seed]',
+                  'slug': 'barrier-repair-serum',
+                  'brand_name': 'COSRX',
+                },
+              },
+            },
+          ],
+        },
+      };
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/home')) {
+          return _jsonResponse(_sampleHomePayload());
+        }
+        if (request.url.path.endsWith('/me')) {
+          return _jsonResponse({
+            'success': true,
+            'message': 'OK',
+            'meta': {},
+            'data': {
+              'id': 7,
+              'name': 'Sophea Chan',
+              'email': 'sophea@gmail.com',
+              'phone': '+85512888999',
+              'user_type': 'customer',
+              'status': 'active',
+            },
+          });
+        }
+        if (request.url.path.endsWith('/cart')) {
+          return _jsonResponse(populatedCart);
+        }
+        if (request.url.path.endsWith('/orders')) {
+          return _jsonResponse({
+            'success': true,
+            'message': 'OK',
+            'meta': {},
+            'data': [
+              {
+                'id': 88,
+                'order_number': 'NT-20261212-PAID01',
+                'user_id': 7,
+                'is_guest': false,
+                'customer': {'name': 'Sophea Chan', 'phone': '+85512888999'},
+                'shipping_address': {
+                  'city_province': 'Phnom Penh',
+                  'address_line_1': 'Street 240',
+                },
+                'financials': {
+                  'currency': 'USD',
+                  'subtotal': '18.00',
+                  'discount_total': '0.00',
+                  'shipping_fee': '2.00',
+                  'grand_total': '20.00',
+                },
+                'payment_method': 'aba_payway',
+                'order_status': 'confirmed',
+                'payment_status': 'paid',
+                'placed_at': '2026-12-12T01:00:00Z',
+                'items': [
+                  {
+                    'id': 501,
+                    'product_id': 9,
+                    'product_variant_id': 42,
+                    'product_slug': 'barrier-repair-serum',
+                    'product_name': 'Barrier Repair Serum [Dev Seed]',
+                    'variant_name': '50ml',
+                    'sku': 'NT-SERUM-42',
+                    'unit_price': '18.00',
+                    'quantity': 1,
+                    'line_total': '18.00',
+                  },
+                ],
+                'payments': [],
+              },
+            ],
+          });
+        }
+        return _jsonResponse({'success': true, 'data': [], 'meta': {}});
+      });
+
+      final secure = _MemoryTokenStorage();
+      await secure.writeAccessToken('test-token');
+      final state = AppState(httpClient: mockClient, tokenStorage: secure);
+      await state.initialize();
+
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      // Verify phone CheckoutScreen uses a single sticky CTA bar with total
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppState>.value(
+          value: state,
+          child: MaterialApp(
+            theme: NovaTheme.light(),
+            home: const CheckoutScreen(khqrCelebrationDelay: Duration.zero),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pay with ABA KHQR'), findsOneWidget);
+      expect(find.text('\$20.00'), findsWidgets);
+
+      // Verify OrdersScreen displays purchased items cleanly
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppState>.value(
+          value: state,
+          child: MaterialApp(
+            theme: NovaTheme.light(),
+            home: const OrdersScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('NT-20261212-PAID01'), findsOneWidget);
+      expect(find.text('Barrier Repair Serum'), findsOneWidget);
+      expect(find.text('50ml × 1'), findsOneWidget);
     });
   });
 }

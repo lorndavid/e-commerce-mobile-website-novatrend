@@ -24,7 +24,7 @@ class CheckoutPaymentSection extends StatelessWidget {
     return CheckoutSectionCard(
       stepLabel: l10n.stepPaymentTitle,
       stepLabelColor: NovaColors.inkPrimary,
-      backgroundColor: NovaColors.bgSoft,
+      backgroundColor: NovaColors.bgMain,
       child: Column(
         children: [
           _PaymentOptionCard(
@@ -32,9 +32,11 @@ class CheckoutPaymentSection extends StatelessWidget {
             disabled: disabled,
             isKhmer: l10n.isKhmer,
             accentColor: NovaColors.abaBlue,
+            selectedTint: NovaColors.abaSoft,
             leading: const AbaKhqrBadge(size: 44),
             title: l10n.payAbaKhqrTitle,
             subtitle: l10n.payAbaKhqrSubtitle,
+            badgeText: 'KHQR',
             onTap: () => onSelectMethod('aba_payway'),
           ),
           const SizedBox(height: 12),
@@ -43,6 +45,7 @@ class CheckoutPaymentSection extends StatelessWidget {
             disabled: disabled,
             isKhmer: l10n.isKhmer,
             accentColor: NovaColors.greenPrimary,
+            selectedTint: NovaColors.greenSoft,
             leading: Container(
               width: 44,
               height: 44,
@@ -417,19 +420,23 @@ class _PaymentOptionCard extends StatelessWidget {
     required this.disabled,
     required this.isKhmer,
     required this.accentColor,
+    required this.selectedTint,
     required this.leading,
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.badgeText,
   });
 
   final bool selected;
   final bool disabled;
   final bool isKhmer;
   final Color accentColor;
+  final Color selectedTint;
   final Widget leading;
   final String title;
   final String subtitle;
+  final String? badgeText;
   final VoidCallback onTap;
 
   @override
@@ -444,7 +451,7 @@ class _PaymentOptionCard extends StatelessWidget {
           curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
           decoration: BoxDecoration(
-            color: NovaColors.bgMain,
+            color: selected ? selectedTint.withValues(alpha: 0.58) : NovaColors.bgMain,
             borderRadius: BorderRadius.circular(NovaRadius.productCard),
             border: Border.all(
               color: selected ? accentColor : NovaColors.border,
@@ -460,14 +467,41 @@ class _PaymentOptionCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        height: isKhmer ? 1.45 : 1.25,
-                        fontWeight: FontWeight.w600,
-                        color: NovaColors.inkPrimary,
-                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              height: isKhmer ? 1.45 : 1.25,
+                              fontWeight: FontWeight.w600,
+                              color: NovaColors.inkPrimary,
+                            ),
+                          ),
+                        ),
+                        if (badgeText != null) ...[
+                          const SizedBox(width: 7),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: accentColor.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(NovaRadius.pill),
+                            ),
+                            child: Text(
+                              badgeText!,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: accentColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(

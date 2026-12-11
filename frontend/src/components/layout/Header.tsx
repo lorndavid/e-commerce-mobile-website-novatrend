@@ -283,17 +283,17 @@ export function Header() {
         side="left"
       >
         <div className="flex flex-col gap-6">
-          <form onSubmit={handleSearchSubmit} className="flex gap-2">
+          <form onSubmit={handleSearchSubmit} className="flex w-full items-center gap-2">
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t.nav.searchPlaceholder}
-              className="h-10 flex-1 rounded-lg border border-[#E7EAE7] px-3 text-sm text-[#111111] focus:border-[#164A36] focus:outline-none"
+              className="h-10 min-w-0 flex-1 rounded-lg border border-[#E7EAE7] px-3 text-sm text-[#111111] focus:border-[#164A36] focus:outline-none"
             />
             <button
               type="submit"
-              className="rounded-lg bg-[#164A36] px-3.5 text-xs font-medium uppercase text-white"
+              className="h-10 shrink-0 rounded-lg bg-[#164A36] px-4 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:bg-[#103D2D]"
             >
               Go
             </button>

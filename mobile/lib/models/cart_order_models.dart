@@ -677,6 +677,9 @@ class AbaExchangeRateInfo {
 class OrderItemSnapshot {
   const OrderItemSnapshot({
     required this.id,
+    this.productId,
+    this.productVariantId,
+    this.productSlug,
     required this.productName,
     this.brandName,
     required this.variantName,
@@ -684,9 +687,13 @@ class OrderItemSnapshot {
     required this.unitPrice,
     required this.quantity,
     required this.lineTotal,
+    this.imageUrl,
   });
 
   final int id;
+  final int? productId;
+  final int? productVariantId;
+  final String? productSlug;
   final String productName;
   final String? brandName;
   final String variantName;
@@ -694,10 +701,18 @@ class OrderItemSnapshot {
   final String unitPrice;
   final int quantity;
   final String lineTotal;
+  final String? imageUrl;
 
   factory OrderItemSnapshot.fromJson(Map<String, dynamic> json) {
+    final slugRaw = json['product_slug']?.toString().trim();
+    final imgRaw = json['image_url']?.toString().trim();
     return OrderItemSnapshot(
       id: _asInt(json['id']),
+      productId: json['product_id'] != null ? _asInt(json['product_id']) : null,
+      productVariantId: json['product_variant_id'] != null
+          ? _asInt(json['product_variant_id'])
+          : null,
+      productSlug: (slugRaw != null && slugRaw.isNotEmpty) ? slugRaw : null,
       productName: json['product_name']?.toString() ?? '',
       brandName: json['brand_name']?.toString(),
       variantName: json['variant_name']?.toString() ?? '',
@@ -705,6 +720,7 @@ class OrderItemSnapshot {
       unitPrice: json['unit_price']?.toString() ?? '0.00',
       quantity: _asInt(json['quantity'], 1),
       lineTotal: json['line_total']?.toString() ?? '0.00',
+      imageUrl: (imgRaw != null && imgRaw.isNotEmpty) ? imgRaw : null,
     );
   }
 }
@@ -872,31 +888,51 @@ class OrderTrackingResponse {
     required this.orderNumber,
     required this.orderStatus,
     required this.paymentStatus,
+    this.paymentMethod,
+    this.grandTotal,
+    this.currency,
     this.placedAt,
     this.confirmedAt,
     this.shippedAt,
     this.deliveredAt,
+    this.items = const [],
     this.timeline = const [],
   });
 
   final String orderNumber;
   final String orderStatus;
   final String paymentStatus;
+  final String? paymentMethod;
+  final String? grandTotal;
+  final String? currency;
   final String? placedAt;
   final String? confirmedAt;
   final String? shippedAt;
   final String? deliveredAt;
+  final List<OrderItemSnapshot> items;
   final List<OrderTimelineEntry> timeline;
 
   factory OrderTrackingResponse.fromJson(Map<String, dynamic> json) {
+    final financials = json['financials'] is Map<String, dynamic>
+        ? json['financials'] as Map<String, dynamic>
+        : const <String, dynamic>{};
     return OrderTrackingResponse(
       orderNumber: json['order_number']?.toString() ?? '',
       orderStatus: json['order_status']?.toString() ?? 'pending',
       paymentStatus: json['payment_status']?.toString() ?? 'unpaid',
+      paymentMethod: json['payment_method']?.toString(),
+      grandTotal: financials['grand_total']?.toString(),
+      currency: financials['currency']?.toString(),
       placedAt: json['placed_at']?.toString(),
       confirmedAt: json['confirmed_at']?.toString(),
       shippedAt: json['shipped_at']?.toString(),
       deliveredAt: json['delivered_at']?.toString(),
+      items: json['items'] is List
+          ? (json['items'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(OrderItemSnapshot.fromJson)
+              .toList()
+          : const [],
       timeline: json['order_timeline'] is List
           ? (json['order_timeline'] as List)
               .whereType<Map<String, dynamic>>()

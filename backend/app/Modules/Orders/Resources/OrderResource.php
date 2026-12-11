@@ -48,6 +48,7 @@ class OrderResource extends JsonResource
                     'id' => $item->id,
                     'product_id' => $item->product_id,
                     'product_variant_id' => $item->product_variant_id,
+                    'product_slug' => $item->relationLoaded('product') ? $item->product?->slug : null,
                     'product_name' => $item->product_name_snapshot,
                     'brand_name' => $item->brand_name_snapshot,
                     'variant_name' => $item->variant_name_snapshot,
@@ -56,6 +57,7 @@ class OrderResource extends JsonResource
                     'unit_price' => MoneyCalculator::normalize($item->unit_price),
                     'quantity' => (int) $item->quantity,
                     'line_total' => MoneyCalculator::normalize($item->line_total),
+                    'image_url' => self::resolveItemImageUrl($item),
                 ]);
             }),
             'payments' => $this->whenLoaded('payments', function () {
@@ -103,5 +105,24 @@ class OrderResource extends JsonResource
             }),
             'status_histories' => $this->whenLoaded('statusHistories'),
         ];
+    }
+
+    public static function resolveItemImageUrl(mixed $item): ?string
+    {
+        if (! $item->relationLoaded('product') || ! $item->product || ! $item->product->relationLoaded('images')) {
+            return null;
+        }
+
+        $images = $item->product->images;
+        if ($images->isEmpty()) {
+            return null;
+        }
+
+        $variantMatch = $item->product_variant_id
+            ? $images->firstWhere('product_variant_id', $item->product_variant_id)
+            : null;
+        $selected = $variantMatch ?? $images->firstWhere('is_primary', true) ?? $images->first();
+
+        return $selected?->url;
     }
 }

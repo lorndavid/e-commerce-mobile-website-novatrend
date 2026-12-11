@@ -45,7 +45,7 @@ class OrderService
         $idempotencyKey = $validated['idempotency_key'] ?? $request->header('X-Idempotency-Key');
 
         if ($idempotencyKey) {
-            $existingOrder = Order::with(['items', 'payments', 'shipments.provider', 'statusHistories'])
+            $existingOrder = Order::with(['items.product.images', 'payments', 'shipments.provider', 'statusHistories'])
                 ->where('idempotency_key', $idempotencyKey)
                 ->first();
 
@@ -67,7 +67,7 @@ class OrderService
 
         return DB::transaction(function () use ($request, $validated, $user, $idempotencyKey, $shippingAddressSnapshot) {
             if ($idempotencyKey) {
-                $existingInTx = Order::with(['items', 'payments', 'shipments.provider', 'statusHistories'])
+                $existingInTx = Order::with(['items.product.images', 'payments', 'shipments.provider', 'statusHistories'])
                     ->where('idempotency_key', $idempotencyKey)
                     ->lockForUpdate()
                     ->first();
@@ -77,7 +77,7 @@ class OrderService
                 }
             }
 
-            $cart = null;
+            $cart = $this->cartService->resolveCart($request, false);
             $rawItems = [];
 
             if (! empty($validated['items'])) {
@@ -104,7 +104,6 @@ class OrderService
                     $rawItems[$vid] = ($rawItems[$vid] ?? 0) + (int) $row['quantity'];
                 }
             } else {
-                $cart = $this->cartService->resolveCart($request, false);
                 if (! $cart) {
                     throw new DomainException('Your shopping cart is empty.');
                 }
@@ -230,16 +229,20 @@ class OrderService
             ]);
 
             // Create payment record & gateway instructions
-            $payment = $this->paymentService->initializeOrderPayment($order);
+            $sourceCartId = ($cart && $order->payment_method === 'aba_payway') ? $cart->id : null;
+            $payment = $this->paymentService->initializeOrderPayment($order, $sourceCartId);
 
-            // Clear cart if checkout was performed from cart
-            if ($cart) {
-                $cart->items()->delete();
+            if ($cart && $order->payment_method !== 'aba_payway') {
+                if (! empty($validated['items'])) {
+                    $this->cartService->removePurchasedItems($cart, $rawItems);
+                } else {
+                    $cart->items()->delete();
+                }
             }
 
             SendOrderNotificationJob::dispatch($order->id, 'order_placed')->afterCommit();
 
-            $loaded = $order->load(['items', 'shipments.provider', 'statusHistories']);
+            $loaded = $order->load(['items.product.images', 'shipments.provider', 'statusHistories']);
             $loaded->setRelation('payments', collect([$payment]));
 
             return $loaded;

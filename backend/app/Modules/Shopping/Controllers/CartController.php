@@ -16,7 +16,7 @@ class CartController extends Controller
     public function show(Request $request, CartService $cartService): JsonResponse
     {
         $cart = $cartService->resolveCart($request, true);
-        $cart->load(['items.variant.product.brand', 'items.variant.batches']);
+        $cart->load(['items.variant.product.brand', 'items.variant.product.images', 'items.variant.batches']);
 
         return ApiResponse::success(new CartResource($cart), 'Cart retrieved successfully')
             ->withHeaders($cart->guest_token ? ['X-Cart-Token' => $cart->guest_token] : []);
@@ -62,7 +62,7 @@ class CartController extends Controller
             ]);
         }
 
-        $cart->load(['items.variant.product.brand', 'items.variant.batches']);
+        $cart->load(['items.variant.product.brand', 'items.variant.product.images', 'items.variant.batches']);
 
         return ApiResponse::success(new CartResource($cart), 'Item added to cart')
             ->withHeaders($cart->guest_token ? ['X-Cart-Token' => $cart->guest_token] : []);
@@ -93,7 +93,7 @@ class CartController extends Controller
         }
 
         $item->update(['quantity' => $validated['quantity']]);
-        $cart->load(['items.variant.product.brand', 'items.variant.batches']);
+        $cart->load(['items.variant.product.brand', 'items.variant.product.images', 'items.variant.batches']);
 
         return ApiResponse::success(new CartResource($cart), 'Cart item updated')
             ->withHeaders($cart->guest_token ? ['X-Cart-Token' => $cart->guest_token] : []);
@@ -109,7 +109,7 @@ class CartController extends Controller
         $item = CartItem::where('cart_id', $cart->id)->where('id', $id)->firstOrFail();
         $item->delete();
 
-        $cart->load(['items.variant.product.brand', 'items.variant.batches']);
+        $cart->load(['items.variant.product.brand', 'items.variant.product.images', 'items.variant.batches']);
 
         return ApiResponse::success(new CartResource($cart), 'Cart item removed')
             ->withHeaders($cart->guest_token ? ['X-Cart-Token' => $cart->guest_token] : []);

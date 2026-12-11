@@ -10,6 +10,10 @@ import { QuantitySelector } from '../components/product/QuantitySelector';
 import { EmptyState } from '../components/feedback/EmptyState';
 import { ErrorState } from '../components/feedback/ErrorState';
 import { HomePage } from '../features/home/HomePage';
+import { Header } from '../components/layout/Header';
+import { AccountOrdersPage } from '../features/account/AccountPages';
+import { cartApi } from '../services/cart-api';
+import { orderApi } from '../services/order-api';
 import { productApi } from '../services/product-api';
 import type { Product, ProductVariant } from '../types/api';
 
@@ -247,5 +251,101 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
     expect(screen.getByText('Panthenol B5 + Centella Complex')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Next formula slide/i }));
     expect(screen.getByText('Bio-Peptide Sculpting Formula')).toBeInTheDocument();
+  });
+
+  it('portals Header navigation drawer to document.body outside sticky backdrop-blur header', () => {
+    vi.spyOn(cartApi, 'getCart').mockResolvedValue({
+      id: 1,
+      user_id: null,
+      guest_token: null,
+      items_count: 0,
+      items: [],
+      subtotal: '0.00',
+      pricing: {
+        usd: '0.00',
+        khr: '0',
+        formatted_usd: '$0.00',
+        formatted_khr: '0 ៛',
+        exchange_rate: '4100.0000',
+      },
+    });
+
+    renderWithProviders(<Header />);
+    fireEvent.click(screen.getByRole('button', { name: /Open navigation menu/i }));
+
+    const dialog = screen.getByRole('dialog', { name: 'NOVATREND' });
+    expect(dialog.parentElement).toBe(document.body);
+    expect(dialog.closest('header')).toBeNull();
+  });
+
+  it('renders purchased item snapshots clearly inside AccountOrdersPage cards', async () => {
+    vi.spyOn(orderApi, 'getMyOrders').mockResolvedValue({
+      orders: [
+        {
+          id: 91,
+          order_number: 'NT-20261212-WEB01',
+          user_id: 5,
+          is_guest: false,
+          customer: { name: 'Dara Kim', email: 'dara@gmail.com', phone: '+85512999888' },
+          shipping_address: {
+            recipient_name: 'Dara Kim',
+            recipient_phone: '+85512999888',
+            address_line_1: 'Street 51',
+            city_province: 'Phnom Penh',
+          },
+          financials: {
+            currency: 'USD',
+            display_currency: 'USD',
+            exchange_rate: '4100.0000',
+            subtotal: '15.50',
+            discount_total: '0.00',
+            shipping_fee: '2.00',
+            grand_total: '17.50',
+            grand_total_khr: '71750',
+            formatted: {
+              usd: '17.50',
+              khr: '71750',
+              formatted_usd: '$17.50',
+              formatted_khr: '71,750 ៛',
+              exchange_rate: '4100.0000',
+            },
+          },
+          coupon_code: null,
+          payment_method: 'aba_payway',
+          order_status: 'confirmed',
+          payment_status: 'paid',
+          customer_notes: null,
+          cancellation_reason: null,
+          placed_at: '2026-12-12T01:15:00Z',
+          confirmed_at: '2026-12-12T01:16:00Z',
+          shipped_at: null,
+          delivered_at: null,
+          cancelled_at: null,
+          items: [
+            {
+              id: 301,
+              product_id: 1,
+              product_variant_id: 101,
+              product_slug: 'advanced-snail-96-mucin-power-essence-sample',
+              product_name: 'Advanced Snail 96 Mucin Power Essence',
+              brand_name: 'COSRX',
+              variant_name: '100ml Bottle',
+              sku: 'NT-COSRX-100ML',
+              attributes: {},
+              unit_price: '15.50',
+              quantity: 1,
+              line_total: '15.50',
+            },
+          ],
+          payments: [],
+        },
+      ],
+      meta: { current_page: 1, last_page: 1, per_page: 15, total: 1 },
+    });
+
+    renderWithProviders(<AccountOrdersPage />);
+    expect(await screen.findByText('NT-20261212-WEB01')).toBeInTheDocument();
+    expect(screen.getByText('Advanced Snail 96 Mucin Power Essence')).toBeInTheDocument();
+    expect(screen.getByText(/100ml Bottle/)).toBeInTheDocument();
   });
 });

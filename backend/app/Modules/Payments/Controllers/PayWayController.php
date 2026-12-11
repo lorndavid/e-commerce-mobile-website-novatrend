@@ -76,7 +76,13 @@ class PayWayController extends Controller
             return ApiResponse::error('You are not authorized to verify payment for this order.', 403);
         }
 
-        $result = $paymentService->verifyPayWayOrderStatus($order, $validated['tran_id'] ?? null);
+        $guestCartToken = $request->header('X-Cart-Token') ?? $request->input('guest_cart_token');
+        $result = $paymentService->verifyPayWayOrderStatus(
+            $order,
+            $validated['tran_id'] ?? null,
+            null,
+            is_string($guestCartToken) ? $guestCartToken : null
+        );
 
         return ApiResponse::success($result, $result['message']);
     }

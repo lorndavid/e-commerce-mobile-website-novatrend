@@ -8,6 +8,7 @@ import '../../core/utils/file_export_helper.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/cart_order_models.dart';
 import '../../providers/app_state.dart';
+import '../../widgets/nova_widgets.dart';
 
 /// Order confirmation & receipt screen uniting the exact website `OrderSuccessPage.tsx`
 /// architecture (4 status summary tiles, APV/reference verification box, itemized snapshot,
@@ -30,6 +31,20 @@ class OrderSuccessScreen extends StatefulWidget {
 class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
   bool _exportingReceipt = false;
   bool _sharingReceipt = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final isConfirmed = widget.verification?.isApproved == true ||
+          widget.order.paymentStatus == 'paid' ||
+          widget.order.paymentMethod == 'cod';
+      if (isConfirmed) {
+        context.read<AppState>().completeOrderAndSync();
+      }
+    });
+  }
 
   String _buildPlainTextReceipt(bool paid) {
     final v = widget.verification;
@@ -411,6 +426,26 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                                     padding: const EdgeInsets.all(12),
                                     child: Row(
                                       children: [
+                                        Container(
+                                          width: 44,
+                                          height: 50,
+                                          decoration: BoxDecoration(
+                                            color: NovaColors.bgSoft,
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            border: Border.all(
+                                              color: NovaColors.border,
+                                            ),
+                                          ),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: NovaNetworkImage(
+                                            url: state.resolveOrderItemImageUrl(
+                                              order.items[i],
+                                            ),
+                                            compactFallback: true,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 11),
                                         Expanded(
                                           child: Column(
                                             crossAxisAlignment:
@@ -436,6 +471,7 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                                             ],
                                           ),
                                         ),
+                                        const SizedBox(width: 8),
                                         Text(
                                           state.formatPrice(
                                             usdAmount: order.items[i].lineTotal,

@@ -12,7 +12,7 @@ import { extractApiErrorMessage } from '../../services/api-client';
 import { useCurrency } from '../../hooks/useCurrency';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useToastStore } from '../../stores/toast-store';
-import { cleanCatalogLabel } from '../../utils/visuals';
+import { cleanCatalogLabel, handleImageFallback, resolveOrderItemImage } from '../../utils/visuals';
 
 export function CartPage() {
   const { t } = useTranslation();
@@ -110,37 +110,48 @@ export function CartPage() {
                 return (
                   <div
                     key={item.id}
-                    className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center"
                   >
-                    <div className="space-y-1">
-                      {product?.brand_name && (
-                        <p className="text-[10px] font-medium uppercase tracking-[0.1em] text-[#5F665F]">
-                          {cleanCatalogLabel(product.brand_name)}
+                    <div className="flex items-start gap-3.5">
+                      <img
+                        src={resolveOrderItemImage({
+                          image_url: product?.image_url,
+                          product_slug: product?.slug,
+                        })}
+                        alt={cleanCatalogLabel(product?.name ?? 'Skincare item')}
+                        onError={handleImageFallback}
+                        className="h-16 w-14 shrink-0 rounded-lg border border-[#E7EAE7] bg-[#FAFBFA] object-cover"
+                      />
+                      <div className="space-y-1">
+                        {product?.brand_name && (
+                          <p className="text-[10px] font-medium uppercase tracking-[0.1em] text-[#5F665F]">
+                            {cleanCatalogLabel(product.brand_name)}
+                          </p>
+                        )}
+                        {product ? (
+                          <Link
+                            to={`/products/${product.slug}`}
+                            className="text-sm font-medium text-[#111111] transition-colors hover:text-[#164A36]"
+                          >
+                            {cleanCatalogLabel(product.name)}
+                          </Link>
+                        ) : (
+                          <p className="text-sm font-medium text-[#111111]">
+                            Variant #{item.product_variant_id}
+                          </p>
+                        )}
+                        <p className="text-xs text-[#5F665F]">
+                          {item.variant?.variant_name} • SKU: {item.variant?.sku}
                         </p>
-                      )}
-                      {product ? (
-                        <Link
-                          to={`/products/${product.slug}`}
-                          className="text-sm font-medium text-[#111111] transition-colors hover:text-[#164A36]"
-                        >
-                          {cleanCatalogLabel(product.name)}
-                        </Link>
-                      ) : (
-                        <p className="text-sm font-medium text-[#111111]">
-                          Variant #{item.product_variant_id}
+                        <p className="text-xs font-medium text-[#111111]">
+                          Unit Price: {formatPrice(item.unit_price)}
                         </p>
-                      )}
-                      <p className="text-xs text-[#5F665F]">
-                        {item.variant?.variant_name} • SKU: {item.variant?.sku}
-                      </p>
-                      <p className="text-xs font-medium text-[#111111]">
-                        Unit Price: {formatPrice(item.unit_price)}
-                      </p>
-                      {!item.has_sufficient_stock && (
-                        <p className="text-xs font-medium text-[#B91C1C]">
-                          Only {item.available_quantity} unit(s) currently available in stock.
-                        </p>
-                      )}
+                        {!item.has_sufficient_stock && (
+                          <p className="text-xs font-medium text-[#B91C1C]">
+                            Only {item.available_quantity} unit(s) currently available in stock.
+                          </p>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex items-center justify-between gap-4 sm:justify-end">
