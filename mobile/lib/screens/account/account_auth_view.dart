@@ -1,4 +1,7 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:provider/provider.dart';
 import '../../core/animations/app_motion.dart';
 import '../../core/l10n/nova_strings.dart';
@@ -6,6 +9,7 @@ import '../../core/services/google_auth_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../providers/app_state.dart';
+import '../../widgets/auth/google_web_button.dart';
 import '../../widgets/nova_widgets.dart';
 
 /// Guest authentication card supporting segmented Sign In and Create Account flows.
@@ -30,10 +34,25 @@ class _AccountAuthViewState extends State<AccountAuthView> {
   bool _obscureRegPass = true;
   bool _authBusy = false;
   bool _googleBusy = false;
+  bool _webGisReady = false;
+  bool _webGisLoading = false;
+  String? _lastSubmittedIdToken;
   String? _authError;
+  StreamSubscription<GoogleSignInAuthenticationEvent>? _googleEventSub;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_prepareWebGoogleSignIn());
+      });
+    }
+  }
 
   @override
   void dispose() {
+    _googleEventSub?.cancel();
     _loginCtrl.dispose();
     _passCtrl.dispose();
     _regNameCtrl.dispose();
@@ -41,6 +60,83 @@ class _AccountAuthViewState extends State<AccountAuthView> {
     _regPhoneCtrl.dispose();
     _regPassCtrl.dispose();
     super.dispose();
+  }
+
+  Future<bool> _prepareWebGoogleSignIn() async {
+    if (!kIsWeb) return false;
+    if (_webGisReady) return true;
+    if (_webGisLoading) return false;
+    _webGisLoading = true;
+    try {
+      final state = context.read<AppState>();
+      final config = await state.repository.getGoogleAuthConfig();
+      if (!mounted) return false;
+      final ready = await NovaGoogleAuthService.initializeForWeb(config);
+      if (!mounted) return false;
+      if (ready) {
+        _googleEventSub ??= NovaGoogleAuthService.authenticationEvents.listen(
+          (event) {
+            if (event is GoogleSignInAuthenticationEventSignIn) {
+              final token = event.user.authentication.idToken?.trim();
+              if (token != null && token.isNotEmpty) {
+                unawaited(_completeGoogleIdToken(token));
+              }
+            }
+          },
+          onError: (Object error) {
+            if (!mounted) return;
+            final l10n = NovaStrings.of(context);
+            final message = error is GoogleSignInException
+                ? (error.description?.trim().isNotEmpty == true
+                    ? error.description!.trim()
+                    : l10n.googleSignInFailed)
+                : cleanCatalogLabel(error.toString());
+            setState(() {
+              _googleBusy = false;
+              _authError = message;
+            });
+          },
+        );
+        setState(() {
+          _webGisReady = true;
+          _authError = null;
+        });
+      }
+      return ready;
+    } catch (_) {
+      return false;
+    } finally {
+      _webGisLoading = false;
+    }
+  }
+
+  Future<void> _completeGoogleIdToken(String idToken) async {
+    if (!mounted || _authBusy || _googleBusy) return;
+    if (_lastSubmittedIdToken == idToken) return;
+    _lastSubmittedIdToken = idToken;
+    setState(() {
+      _googleBusy = true;
+      _authError = null;
+    });
+    final state = context.read<AppState>();
+    final l10n = NovaStrings.of(context);
+    try {
+      final payload = await state.loginWithGoogleIdToken(idToken);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.welcomeMessage(payload.user.name)),
+          backgroundColor: NovaColors.greenPrimary,
+        ),
+      );
+    } catch (e) {
+      _lastSubmittedIdToken = null;
+      if (mounted) {
+        setState(() => _authError = cleanCatalogLabel(e.toString()));
+      }
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
+    }
   }
 
   void _switchMode(bool registerMode) {
@@ -101,6 +197,10 @@ class _AccountAuthViewState extends State<AccountAuthView> {
     final state = context.read<AppState>();
     final l10n = NovaStrings.of(context);
     try {
+      if (kIsWeb && !_webGisReady) {
+        final ready = await _prepareWebGoogleSignIn();
+        if (!mounted || ready) return;
+      }
       final config = await state.repository.getGoogleAuthConfig();
       if (!mounted) return;
       final outcome = await NovaGoogleAuthService.startSignIn(
@@ -291,59 +391,66 @@ class _AccountAuthViewState extends State<AccountAuthView> {
               ],
             ),
             const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: NovaColors.inkPrimary,
-                  side: const BorderSide(color: NovaColors.borderStrong),
-                  minimumSize: const Size(double.infinity, 48),
-                  shape: const StadiumBorder(),
-                ),
-                onPressed: (_authBusy || _googleBusy) ? null : _signInWithGoogle,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_googleBusy)
-                      const SizedBox(
-                        width: 17,
-                        height: 17,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: NovaColors.inkPrimary,
+            if (kIsWeb && _webGisReady && !_googleBusy)
+              NovaGoogleWebButton(
+                isRegister: _registerMode,
+                isKhmer: isKhmer,
+              )
+            else
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: NovaColors.inkPrimary,
+                    side: const BorderSide(color: NovaColors.borderStrong),
+                    minimumSize: const Size(double.infinity, 48),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed:
+                      (_authBusy || _googleBusy) ? null : _signInWithGoogle,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_googleBusy)
+                        const SizedBox(
+                          width: 17,
+                          height: 17,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: NovaColors.inkPrimary,
+                          ),
+                        )
+                      else
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CustomPaint(painter: _GoogleMarkPainter()),
                         ),
-                      )
-                    else
-                      const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CustomPaint(painter: _GoogleMarkPainter()),
-                      ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        _googleBusy
-                            ? l10n.connectingToGoogle
-                            : l10n.continueWithGoogle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: isKhmer
-                              ? NovaTypography.khmerFamily
-                              : NovaTypography.sansFamily,
-                          fontFamilyFallback: NovaTypography.khmerFallback,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: NovaColors.inkPrimary,
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          _googleBusy
+                              ? l10n.connectingToGoogle
+                              : l10n.continueWithGoogle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: isKhmer
+                                ? NovaTypography.khmerFamily
+                                : NovaTypography.sansFamily,
+                            fontFamilyFallback: NovaTypography.khmerFallback,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: NovaColors.inkPrimary,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

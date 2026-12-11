@@ -31,10 +31,51 @@ class GoogleSignInOutcome {
 ///   via RS256 JWKS), seamlessly falling back to the Laravel PKCE OAuth browser
 ///   redirect (`novatrend://auth-callback`) when `redirectEnabled` is true and
 ///   native Play Services / SHA-1 config is unavailable.
-/// - Flutter Web: starts the Laravel PKCE OAuth redirect and returns to the
-///   origin with a single-use opaque `google_code` ticket.
+/// - Flutter Web: initializes Google Identity Services (`renderButton`) directly
+///   using the public Web Client ID (emitting an `idToken` verified server-side
+///   via RS256 JWKS — no `GOOGLE_CLIENT_SECRET` required), with optional fallback
+///   to the Laravel PKCE OAuth redirect when `redirectEnabled` is true.
 class NovaGoogleAuthService {
   static String? _initializedKey;
+  static Future<bool>? _webInitFuture;
+
+  static Stream<GoogleSignInAuthenticationEvent> get authenticationEvents =>
+      GoogleSignIn.instance.authenticationEvents;
+
+  /// Initializes the Google Identity Services SDK once on Flutter Web using
+  /// only the public Web Client ID from `/api/v1/auth/google/config`.
+  static Future<bool> initializeForWeb(GoogleAuthConfig config) {
+    if (!kIsWeb) return Future<bool>.value(false);
+    final webClientId = config.clientId?.trim() ?? '';
+    if (webClientId.isEmpty) return Future<bool>.value(false);
+
+    if (_webInitFuture != null) return _webInitFuture!;
+
+    final future = () async {
+      try {
+        await GoogleSignIn.instance.initialize(
+          clientId: webClientId,
+          serverClientId: null,
+        );
+        _initializedKey = '|$webClientId';
+        return true;
+      } on StateError catch (e) {
+        // google_sign_in_web forbids calling init() twice across widget rebuilds/hot reloads.
+        if (e.message.contains('already been called')) {
+          _initializedKey = '|$webClientId';
+          return true;
+        }
+        _webInitFuture = null;
+        return false;
+      } catch (_) {
+        _webInitFuture = null;
+        return false;
+      }
+    }();
+
+    _webInitFuture = future;
+    return future;
+  }
 
   static Future<void> _ensureInitialized(GoogleAuthConfig config) async {
     final key = '${config.androidClientId ?? ''}|${config.clientId ?? ''}';
