@@ -22,6 +22,7 @@ import {
   CheckoutStepIndicator,
   type CheckoutFlowStep,
 } from '../../components/checkout/AbaPayWayTrustBadges';
+import { AbaKhqrModal } from '../../components/checkout/AbaKhqrModal';
 import { PayWayHostedPanel, type PayWayUiStage } from '../../components/checkout/PayWayHostedPanel';
 import { cartApi } from '../../services/cart-api';
 import { checkoutApi, type CheckoutSubmissionPayload } from '../../services/checkout-api';
@@ -32,12 +33,11 @@ import { usePreferencesStore } from '../../stores/preferences-store';
 import { useToastStore } from '../../stores/toast-store';
 import { useCurrency } from '../../hooks/useCurrency';
 import { useTranslation } from '../../hooks/useTranslation';
-import { usePayWayPlugin } from '../../hooks/usePayWayPlugin';
 import { cleanCatalogLabel } from '../../utils/visuals';
 import type {
   OrderRecord,
   PaymentMethodType,
-  PayWayCheckoutInstructions,
+  PayWayMobileKhqrSession,
   PayWayVerificationResult,
 } from '../../types/api';
 
@@ -113,24 +113,8 @@ const checkoutSchema = z
 
 type CheckoutFormValues = z.infer<typeof checkoutSchema>;
 
-function extractPayWayInstructions(
-  order: OrderRecord | null | undefined
-): PayWayCheckoutInstructions | null {
-  const raw = order?.payments?.[0]?.payment_instructions;
-  if (!raw || typeof raw !== 'object') return null;
-  const candidate = raw as unknown as Partial<PayWayCheckoutInstructions>;
-  if (
-    typeof candidate.purchase_url === 'string' &&
-    candidate.form_fields &&
-    typeof candidate.form_fields === 'object'
-  ) {
-    return candidate as PayWayCheckoutInstructions;
-  }
-  return null;
-}
-
 /**
- * Strips signed gateway form fields (such as merchant_id) before caching in sessionStorage
+ * Strips signed gateway form fields and QR payloads before caching in sessionStorage
  * so PayWay credentials never live in browser storage.
  */
 function sanitizeOrderForStorage(order: OrderRecord): OrderRecord {
@@ -140,10 +124,13 @@ function sanitizeOrderForStorage(order: OrderRecord): OrderRecord {
       if (!p.payment_instructions || typeof p.payment_instructions !== 'object') {
         return p;
       }
-      const { form_fields: _omitted, ...safeInstructions } = p.payment_instructions as Record<
-        string,
-        unknown
-      >;
+      const {
+        form_fields: _omittedForm,
+        qr_image: _omittedQrImg,
+        qr_string: _omittedQrStr,
+        abapay_deeplink: _omittedDeeplink,
+        ...safeInstructions
+      } = p.payment_instructions as Record<string, unknown>;
       return {
         ...p,
         payment_instructions: safeInstructions,
@@ -180,16 +167,10 @@ export function CheckoutPage() {
       return null;
     }
   });
-  const [paywaySession, setPaywaySession] = useState<PayWayCheckoutInstructions | null>(() => {
-    if (!returnOrderNumber) return null;
-    try {
-      const raw = sessionStorage.getItem(`novatrend_order_${returnOrderNumber}`);
-      const parsed = raw ? (JSON.parse(raw) as OrderRecord) : null;
-      return extractPayWayInstructions(parsed);
-    } catch {
-      return null;
-    }
-  });
+  const [khqrSession, setKhqrSession] = useState<PayWayMobileKhqrSession | null>(null);
+  const [khqrModalOpen, setKhqrModalOpen] = useState(false);
+  const [loadingKhqr, setLoadingKhqr] = useState(false);
+  const [closingKhqr, setClosingKhqr] = useState(false);
   const [paywayStage, setPaywayStage] = useState<PayWayUiStage>(() =>
     isPayWayReturn ? 'verifying' : 'ready'
   );
@@ -205,8 +186,7 @@ export function CheckoutPage() {
 
   const verifiedReturnRef = useRef(false);
   const verifyingInFlightRef = useRef(false);
-  // Only armed by explicit submit click — never set on initial page load or redirect return
-  const pendingClickLaunchRef = useRef(false);
+  const approvalRedirectTimerRef = useRef<number | null>(null);
 
   const { data: cart, isLoading: cartLoading } = useQuery({
     queryKey: ['cart'],
@@ -257,10 +237,15 @@ export function CheckoutPage() {
   const watchedPhone = watch('customer_phone');
   const watchedAddress = watch('address_line_1');
 
-  const { pluginStatus, pluginError, reloadPlugin, ensurePluginReady, invokeCheckout } =
-    usePayWayPlugin(selectedPaymentMethod === 'aba_payway' || Boolean(paywaySession));
-
   const items = cart?.items ?? [];
+
+  useEffect(() => {
+    return () => {
+      if (approvalRedirectTimerRef.current !== null) {
+        window.clearTimeout(approvalRedirectTimerRef.current);
+      }
+    };
+  }, []);
 
   const verifyPayWayStatus = useCallback(
     async (
@@ -274,7 +259,7 @@ export function CheckoutPage() {
       const targetOrderNum = resolvedOrder?.order_number || returnOrderNumber;
       const targetTran =
         tranIdTarget ||
-        paywaySession?.tran_id ||
+        khqrSession?.tran_id ||
         returnTranId ||
         resolvedOrder?.payments?.[0]?.provider_reference ||
         undefined;
@@ -297,6 +282,7 @@ export function CheckoutPage() {
 
         if (res.state === 'approved') {
           setPaywayStage('approved');
+          setPaywayErrorMessage(null);
           if (resolvedOrder) {
             const updatedPayments = (resolvedOrder.payments ?? []).map((p, idx) =>
               idx === 0
@@ -326,6 +312,11 @@ export function CheckoutPage() {
           pushToast({ type: 'success', title: 'Payment approved and verified' });
           queryClient.invalidateQueries({ queryKey: ['cart'] });
           queryClient.invalidateQueries({ queryKey: ['orders'] });
+          if (approvalRedirectTimerRef.current === null) {
+            approvalRedirectTimerRef.current = window.setTimeout(() => {
+              navigate(`/order-success/${targetOrderNum}`, { replace: true });
+            }, 650);
+          }
         } else if (res.state === 'declined') {
           setPaywayStage('declined');
           setPaywayErrorMessage(res.message);
@@ -349,7 +340,8 @@ export function CheckoutPage() {
     },
     [
       activePayWayOrder,
-      paywaySession?.tran_id,
+      khqrSession?.tran_id,
+      navigate,
       pushToast,
       queryClient,
       returnOrderNumber,
@@ -379,48 +371,77 @@ export function CheckoutPage() {
     void verifyReturn();
   }, [activePayWayOrder, isPayWayReturn, returnOrderNumber, returnTranId, user, verifyPayWayStatus]);
 
-  // Background verification polling while payment is pending
+  // Background verification polling while payment is pending + immediate verify when returning to tab
   useEffect(() => {
-    if (!activePayWayOrder || !paywaySession || paywayStage !== 'pending') return;
+    if (!activePayWayOrder || !khqrSession || paywayStage !== 'pending') return;
 
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return;
-      void verifyPayWayStatus(activePayWayOrder, paywaySession.tran_id, { silent: true });
-    }, 3000);
+      void verifyPayWayStatus(activePayWayOrder, khqrSession.tran_id, { silent: true });
+    }, 2500);
 
-    return () => window.clearInterval(timer);
-  }, [activePayWayOrder, paywaySession, paywayStage, verifyPayWayStatus]);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void verifyPayWayStatus(activePayWayOrder, khqrSession.tran_id, { silent: true });
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
-  const handleLaunchPayWay = useCallback(() => {
-    setPaywayErrorMessage(null);
-    const launched = invokeCheckout();
-    if (launched) {
-      setPaywayStage('pending');
-    } else {
-      setPaywayStage('error');
-      setPaywayErrorMessage(
-        pluginError || 'ABA PayWay checkout plugin failed to load. Please retry loading.'
-      );
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [activePayWayOrder, khqrSession, paywayStage, verifyPayWayStatus]);
+
+  const startKhqrSession = useCallback(
+    async (order: OrderRecord) => {
+      setLoadingKhqr(true);
+      setPaywayErrorMessage(null);
+      setKhqrModalOpen(true);
+      try {
+        const freshKhqr = await checkoutApi.createPayWayKhqr({
+          order_number: order.order_number,
+          email: order.customer.email ?? undefined,
+          phone: order.customer.phone ?? undefined,
+          lifetime: 15,
+        });
+        setKhqrSession(freshKhqr);
+        setPaywayStage('pending');
+      } catch (err) {
+        const msg = cleanCatalogLabel(extractApiErrorMessage(err));
+        setPaywayStage('error');
+        setPaywayErrorMessage(msg);
+        pushToast({
+          type: 'error',
+          title: 'Unable to generate ABA KHQR',
+          description: msg,
+        });
+      } finally {
+        setLoadingKhqr(false);
+      }
+    },
+    [pushToast]
+  );
+
+  const handleCloseKhqrTransaction = useCallback(async () => {
+    if (!activePayWayOrder) return;
+    setClosingKhqr(true);
+    try {
+      await checkoutApi.closePayWayTransaction({
+        order_number: activePayWayOrder.order_number,
+        tran_id: khqrSession?.tran_id,
+        email: activePayWayOrder.customer.email ?? undefined,
+        phone: activePayWayOrder.customer.phone ?? undefined,
+      });
+      setKhqrModalOpen(false);
+      setPaywayStage('cancelled');
+      setPaywayErrorMessage('Payment was cancelled and this KHQR transaction was closed.');
+    } catch (err) {
+      setPaywayErrorMessage(cleanCatalogLabel(extractApiErrorMessage(err)));
+    } finally {
+      setClosingKhqr(false);
     }
-  }, [invokeCheckout, pluginError]);
-
-  // When triggered by an explicit submit click and the plugin is loaded (or finishes loading),
-  // auto-open ABA PayWay's hosted modal right after #aba_merchant_request commits to the DOM.
-  useEffect(() => {
-    if (!pendingClickLaunchRef.current) return;
-    if (!paywaySession || isPayWayReturn) return;
-
-    if (pluginStatus === 'ready') {
-      pendingClickLaunchRef.current = false;
-      handleLaunchPayWay();
-    } else if (pluginStatus === 'error') {
-      pendingClickLaunchRef.current = false;
-      setPaywayStage('error');
-      setPaywayErrorMessage(
-        pluginError || 'ABA PayWay checkout plugin failed to load. Please retry.'
-      );
-    }
-  }, [paywaySession, pluginStatus, pluginError, isPayWayReturn, handleLaunchPayWay]);
+  }, [activePayWayOrder, khqrSession?.tran_id]);
 
   const checkoutMutation = useMutation({
     mutationFn: async (values: CheckoutFormValues) => {
@@ -459,7 +480,7 @@ export function CheckoutPage() {
 
       return checkoutApi.submitCheckout(payload);
     },
-    onSuccess: (createdOrder, submittedValues) => {
+    onSuccess: (createdOrder) => {
       sessionStorage.removeItem('novatrend_coupon_code');
       sessionStorage.setItem(
         `novatrend_order_${createdOrder.order_number}`,
@@ -468,26 +489,13 @@ export function CheckoutPage() {
       queryClient.invalidateQueries({ queryKey: ['cart'] });
 
       if (createdOrder.payment_method === 'aba_payway') {
-        const instructions = extractPayWayInstructions(createdOrder);
         setActivePayWayOrder(createdOrder);
-
-        if (!instructions?.form_fields?.hash) {
-          pendingClickLaunchRef.current = false;
-          setPaywayStage('error');
-          setPaywayErrorMessage(
-            'Laravel did not return signed ABA PayWay checkout fields. Check merchant-profile configuration with ABA PayWay support.'
-          );
-          return;
-        }
-
-        pendingClickLaunchRef.current = submittedValues.payment_method === 'aba_payway';
-        setPaywaySession(instructions);
-        setPaywayStage('ready');
         setPaywayErrorMessage(null);
+        setPaywayStage('pending');
+        void startKhqrSession(createdOrder);
         return;
       }
 
-      pendingClickLaunchRef.current = false;
       pushToast({
         type: 'success',
         title: `Order ${createdOrder.order_number} confirmed`,
@@ -495,7 +503,6 @@ export function CheckoutPage() {
       navigate(`/order-success/${createdOrder.order_number}`);
     },
     onError: (err) => {
-      pendingClickLaunchRef.current = false;
       const msg = cleanCatalogLabel(extractApiErrorMessage(err));
       setCheckoutPrepareError(msg);
       pushToast({
@@ -530,28 +537,19 @@ export function CheckoutPage() {
 
   const handleRetryPrepare = async () => {
     if (!activePayWayOrder) return;
-    setPaywayStage('verifying');
-    setPaywayErrorMessage(null);
-    try {
-      if (pluginStatus === 'error' || pluginStatus === 'idle') {
-        void reloadPlugin();
-      }
-      pendingClickLaunchRef.current = true;
-      const freshSession = await checkoutApi.preparePayWayCheckout({
-        order_number: activePayWayOrder.order_number,
-        email: activePayWayOrder.customer.email ?? undefined,
-        phone: activePayWayOrder.customer.phone ?? undefined,
-      });
-      setPaywaySession(freshSession);
-      setPaywayStage('ready');
-    } catch (err) {
-      pendingClickLaunchRef.current = false;
-      setPaywayStage('error');
-      setPaywayErrorMessage(extractApiErrorMessage(err));
-    }
+    await startKhqrSession(activePayWayOrder);
   };
 
-  const isInlinePayWayMode = Boolean(activePayWayOrder && paywaySession);
+  const handleOpenKhqrModal = () => {
+    if (!activePayWayOrder) return;
+    if (khqrSession) {
+      setKhqrModalOpen(true);
+      return;
+    }
+    void startKhqrSession(activePayWayOrder);
+  };
+
+  const isInlinePayWayMode = Boolean(activePayWayOrder);
 
   const hasShippingInfo = Boolean(
     watchedName?.trim() &&
@@ -625,79 +623,19 @@ export function CheckoutPage() {
 
         {/* Standalone fallback ONLY when returning via external PayWay redirect without cart */}
         {isPayWayReturn && activePayWayOrder && items.length === 0 && (
-          paywaySession ? (
-            <PayWayHostedPanel
-              order={activePayWayOrder}
-              session={paywaySession}
-              stage={paywayStage}
-              verificationResult={paywayVerification}
-              errorMessage={paywayErrorMessage}
-              pluginStatus={pluginStatus}
-              pluginError={pluginError}
-              onLaunchPayWay={handleLaunchPayWay}
-              onVerifyStatus={() =>
-                void verifyPayWayStatus(activePayWayOrder, paywaySession.tran_id)
-              }
-              onRetryPrepare={() => void handleRetryPrepare()}
-              onReloadPlugin={() => void reloadPlugin()}
-            />
-          ) : (
-            <section
-              aria-label="ABA PayWay Verification Status"
-              className="mx-auto mt-6 max-w-xl rounded-2xl border border-[#E7EAE7] bg-white p-5 sm:p-6"
-            >
-              <div className="flex items-center justify-between gap-3 border-b border-[#E7EAE7] pb-3.5">
-                <div>
-                  <h2 className="text-base font-semibold text-[#111111]">
-                    Order {activePayWayOrder.order_number}
-                  </h2>
-                  <p className="mt-0.5 font-mono text-xs text-[#5F665F]">
-                    Ref: {returnTranId || activePayWayOrder.payments?.[0]?.provider_reference}
-                  </p>
-                </div>
-                <span className="text-base font-semibold text-[#111111]">
-                  ${activePayWayOrder.financials.grand_total} {activePayWayOrder.financials.currency}
-                </span>
-              </div>
-
-              <div role="status" aria-live="polite" className="mt-4 text-xs text-[#111111]">
-                {paywayStage === 'approved' ? (
-                  <p className="font-semibold text-[#164A36]">
-                    Payment Approved &amp; Verified Server-Side
-                  </p>
-                ) : paywayStage === 'declined' || paywayStage === 'cancelled' || paywayStage === 'error' ? (
-                  <p className="font-semibold text-[#B91C1C]">
-                    {paywayErrorMessage || 'Payment verification failed. Check merchant-profile configuration with ABA PayWay support.'}
-                  </p>
-                ) : (
-                  <p className="font-medium text-[#005A7C]">
-                    {paywayStage === 'verifying'
-                      ? 'Verifying payment status with ABA PayWay...'
-                      : 'Awaiting Payment Completion'}
-                  </p>
-                )}
-              </div>
-
-              {paywayStage !== 'approved' && (
-                <div className="mt-4 flex flex-wrap gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => void verifyPayWayStatus(activePayWayOrder, returnTranId || undefined)}
-                    className="inline-flex h-10 items-center rounded-full border border-[#005A7C] bg-white px-5 text-xs font-medium text-[#005A7C] hover:bg-[#F4FAFC]"
-                  >
-                    Verify Payment Status
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleRetryPrepare()}
-                    className="inline-flex h-10 items-center rounded-full bg-[#005A7C] px-5 text-xs font-medium text-white hover:bg-[#004661]"
-                  >
-                    Open ABA PayWay Checkout
-                  </button>
-                </div>
-              )}
-            </section>
-          )
+          <PayWayHostedPanel
+            order={activePayWayOrder}
+            session={khqrSession}
+            stage={paywayStage}
+            verificationResult={paywayVerification}
+            errorMessage={paywayErrorMessage}
+            loadingKhqr={loadingKhqr}
+            onOpenKhqr={handleOpenKhqrModal}
+            onVerifyStatus={() =>
+              void verifyPayWayStatus(activePayWayOrder, khqrSession?.tran_id || returnTranId || undefined)
+            }
+            onRetryPrepare={() => void handleRetryPrepare()}
+          />
         )}
 
         {!(isPayWayReturn && activePayWayOrder && items.length === 0) && (
@@ -706,16 +644,6 @@ export function CheckoutPage() {
             <form
               id="novatrend-checkout-form"
               onSubmit={handleSubmit((values) => {
-                if (values.payment_method === 'aba_payway') {
-                  pendingClickLaunchRef.current = true;
-                  if (pluginStatus === 'error' || pluginStatus === 'idle') {
-                    void reloadPlugin();
-                  } else {
-                    void ensurePluginReady();
-                  }
-                } else {
-                  pendingClickLaunchRef.current = false;
-                }
                 checkoutMutation.mutate(values);
               })}
               className="space-y-5 lg:col-span-7"
@@ -1095,38 +1023,33 @@ export function CheckoutPage() {
                 {isInlinePayWayMode ? (
                   <PayWayHostedPanel
                     compact
-                    hideLaunchPrompt={
-                      !isPayWayReturn && paywayStage === 'ready' && pluginStatus !== 'error'
-                    }
                     order={activePayWayOrder!}
-                    session={paywaySession!}
+                    session={khqrSession}
                     stage={paywayStage}
                     verificationResult={paywayVerification}
                     errorMessage={paywayErrorMessage}
-                    pluginStatus={pluginStatus}
-                    pluginError={pluginError}
-                    onLaunchPayWay={handleLaunchPayWay}
+                    loadingKhqr={loadingKhqr}
+                    onOpenKhqr={handleOpenKhqrModal}
                     onVerifyStatus={() =>
-                      void verifyPayWayStatus(activePayWayOrder, paywaySession?.tran_id)
+                      void verifyPayWayStatus(activePayWayOrder, khqrSession?.tran_id)
                     }
                     onRetryPrepare={() => void handleRetryPrepare()}
-                    onReloadPlugin={() => void reloadPlugin()}
                   />
                 ) : (
                   <button
                     type="submit"
                     form="novatrend-checkout-form"
                     disabled={checkoutMutation.isPending}
-                    className={`mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-full px-6 text-xs font-semibold uppercase tracking-[0.1em] text-white shadow-sm transition-colors disabled:opacity-60 ${
+                    className={`mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-full px-6 text-xs font-semibold tracking-[0.06em] text-white shadow-sm transition-colors disabled:opacity-60 ${
                       selectedPaymentMethod === 'cod'
                         ? 'bg-[#164A36] hover:bg-[#103D2D]'
-                        : 'bg-[#005A7C] hover:bg-[#004661]'
+                        : 'bg-[#005A7C] hover:bg-[#004466]'
                     }`}
                   >
                     {checkoutMutation.isPending
                       ? t.checkout.placingOrder
                       : selectedPaymentMethod === 'aba_payway'
-                      ? 'Pay with ABA PayWay'
+                      ? 'Pay with ABA KHQR'
                       : t.checkout.placeOrder}
                   </button>
                 )}
@@ -1135,6 +1058,27 @@ export function CheckoutPage() {
           </div>
         )}
       </Container>
+
+      {activePayWayOrder && (
+        <AbaKhqrModal
+          open={khqrModalOpen}
+          order={activePayWayOrder}
+          session={khqrSession}
+          loadingSession={loadingKhqr}
+          sessionError={paywayErrorMessage}
+          stage={paywayStage}
+          verificationResult={paywayVerification}
+          statusMessage={paywayErrorMessage}
+          closingTransaction={closingKhqr}
+          onCloseModal={() => setKhqrModalOpen(false)}
+          onRefreshQr={() => void startKhqrSession(activePayWayOrder)}
+          onVerifyNow={() => void verifyPayWayStatus(activePayWayOrder, khqrSession?.tran_id)}
+          onCloseTransaction={() => void handleCloseKhqrTransaction()}
+          onViewReceipt={() =>
+            navigate(`/order-success/${activePayWayOrder.order_number}`, { replace: true })
+          }
+        />
+      )}
     </div>
   );
 }

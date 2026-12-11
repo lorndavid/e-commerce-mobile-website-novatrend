@@ -5,6 +5,8 @@ import type {
   OrderRecord,
   PaymentMethodType,
   PayWayCheckoutInstructions,
+  PayWayCloseTransactionResult,
+  PayWayMobileKhqrSession,
   PayWayVerificationResult,
 } from '../types/api';
 import { usePreferencesStore } from '../stores/preferences-store';
@@ -68,6 +70,20 @@ export const checkoutApi = {
     return data.data;
   },
 
+  async createPayWayKhqr(payload: {
+    order_number: string;
+    email?: string;
+    phone?: string;
+    lifetime?: number;
+    return_deeplink_scheme?: string;
+  }): Promise<PayWayMobileKhqrSession> {
+    const { data } = await apiClient.post<ApiEnvelope<PayWayMobileKhqrSession>>(
+      '/payments/aba-payway/mobile-khqr',
+      payload
+    );
+    return data.data;
+  },
+
   async verifyPayWayPayment(payload: {
     order_number: string;
     tran_id?: string;
@@ -76,6 +92,19 @@ export const checkoutApi = {
   }): Promise<PayWayVerificationResult> {
     const { data } = await apiClient.post<ApiEnvelope<PayWayVerificationResult>>(
       '/payments/aba-payway/verify',
+      payload
+    );
+    return data.data;
+  },
+
+  async closePayWayTransaction(payload: {
+    order_number: string;
+    tran_id?: string;
+    email?: string;
+    phone?: string;
+  }): Promise<PayWayCloseTransactionResult> {
+    const { data } = await apiClient.post<ApiEnvelope<PayWayCloseTransactionResult>>(
+      '/payments/aba-payway/close',
       payload
     );
     return data.data;

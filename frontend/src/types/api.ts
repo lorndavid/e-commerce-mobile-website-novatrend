@@ -255,11 +255,31 @@ export interface OrderPaymentRecord {
 
 export interface PayWayCheckoutInstructions {
   provider: string;
-  checkout_mode?: 'hosted_plugin';
+  checkout_mode?: 'hosted_plugin' | 'mobile_khqr_deeplink';
   purchase_url: string;
   tran_id: string;
   form_fields: Record<string, string>;
   instructions?: string;
+}
+
+export interface PayWayMobileKhqrSession {
+  provider: string;
+  checkout_mode: string;
+  payment_option: string;
+  order_number: string;
+  tran_id: string;
+  trace_id?: string | null;
+  merchant_name: string;
+  amount: string;
+  currency: string;
+  qr_image?: string | null;
+  qr_string?: string | null;
+  abapay_deeplink?: string | null;
+  checkout_qr_url?: string | null;
+  app_store?: string | null;
+  play_store?: string | null;
+  lifetime_minutes: number;
+  expires_at: string;
 }
 
 export type PayWayVerificationState = 'approved' | 'pending' | 'cancelled' | 'declined' | 'error';
@@ -272,6 +292,14 @@ export interface PayWayVerificationResult {
   apv: string | null;
   amount: string;
   currency: string;
+  message: string;
+}
+
+export interface PayWayCloseTransactionResult {
+  order_number: string;
+  tran_id: string;
+  closed: boolean;
+  code: string;
   message: string;
 }
 
