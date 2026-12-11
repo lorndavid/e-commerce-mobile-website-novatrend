@@ -5,7 +5,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginPage } from '../features/authentication/LoginPage';
 import { authApi } from '../services/auth-api';
+import { loadGoogleIdentityServices } from '../services/google-gsi';
 import { useAuthStore } from '../stores/auth-store';
+
+vi.mock('../services/google-gsi', () => ({
+  loadGoogleIdentityServices: vi.fn(() => Promise.reject(new Error('not needed'))),
+}));
 
 vi.mock('../services/auth-api', async () => {
   const actual = await vi.importActual<typeof import('../services/auth-api')>('../services/auth-api');
@@ -95,5 +100,46 @@ describe('GoogleSignInButton on LoginPage', () => {
     expect(await screen.findByText('Account Dashboard')).toBeInTheDocument();
     expect(useAuthStore.getState().accessToken).toBe('sanctum-google-token-1');
     expect(useAuthStore.getState().user?.email).toBe('sophea@gmail.com');
+  });
+
+  it('prefers server PKCE redirect without loading GIS popups when redirect_enabled is true', async () => {
+    vi.mocked(authApi.getGoogleConfig).mockResolvedValue({
+      enabled: true,
+      client_id: 'web-client-123.apps.googleusercontent.com',
+      android_client_id: null,
+      redirect_enabled: true,
+      gmail_only: false,
+    });
+    const buildSpy = vi
+      .spyOn(authApi, 'buildGoogleRedirectUrl')
+      .mockReturnValue('https://apinovatrend.lorndavid.online/api/v1/auth/google/redirect?platform=web');
+    const assignSpy = vi.fn();
+    const originalLocation = window.location;
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...originalLocation, assign: assignSpy },
+    });
+
+    try {
+      const user = userEvent.setup();
+      renderLogin();
+
+      const btn = await screen.findByRole('button', { name: /continue with google/i });
+      await waitFor(() => {
+        expect(authApi.getGoogleConfig).toHaveBeenCalled();
+      });
+      expect(loadGoogleIdentityServices).not.toHaveBeenCalled();
+
+      await user.click(btn);
+      expect(buildSpy).toHaveBeenCalledWith(`${window.location.origin}/login`);
+      expect(assignSpy).toHaveBeenCalledWith(
+        'https://apinovatrend.lorndavid.online/api/v1/auth/google/redirect?platform=web'
+      );
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation,
+      });
+    }
   });
 });

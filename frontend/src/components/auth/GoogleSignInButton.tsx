@@ -50,7 +50,7 @@ export function GoogleSignInButton({ mode }: GoogleSignInButtonProps) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const { data: config } = useQuery({
+  const { data: config, isError: isConfigError } = useQuery({
     queryKey: ['auth-google-config'],
     queryFn: () => authApi.getGoogleConfig(),
     staleTime: 5 * 60_000,
@@ -60,6 +60,7 @@ export function GoogleSignInButton({ mode }: GoogleSignInButtonProps) {
   const envFallbackClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() || '';
   const clientId = config?.client_id || envFallbackClientId || '';
   const redirectEnabled = Boolean(config?.redirect_enabled);
+  const configResolved = config !== undefined || isConfigError;
   const enabled = Boolean(config?.enabled || clientId);
 
   const finishAuth = (payload: AuthPayload) => {
@@ -113,9 +114,10 @@ export function GoogleSignInButton({ mode }: GoogleSignInButtonProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search]);
 
-  // Mount the official Google Identity Services button when a client ID is configured.
+  // Mount the official Google Identity Services button only when server PKCE redirect is unavailable.
+  // When redirect_enabled is true, full-page PKCE redirect avoids cross-origin popup postMessage/COOP blocks.
   useEffect(() => {
-    if (!clientId || !gsiContainerRef.current) {
+    if (!configResolved || redirectEnabled || !clientId || !gsiContainerRef.current) {
       setGsiReady(false);
       return;
     }
@@ -132,6 +134,7 @@ export function GoogleSignInButton({ mode }: GoogleSignInButtonProps) {
         googleId.initialize({
           client_id: clientId,
           ux_mode: 'popup',
+          use_fedcm_for_button: true,
           callback: async ({ credential }) => {
             if (!credential) {
               setNotice('Google did not return a sign-in credential. Please try again.');
@@ -174,7 +177,7 @@ export function GoogleSignInButton({ mode }: GoogleSignInButtonProps) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clientId, mode]);
+  }, [clientId, configResolved, mode, redirectEnabled]);
 
   const handleFallbackClick = () => {
     setNotice(null);
@@ -208,14 +211,14 @@ export function GoogleSignInButton({ mode }: GoogleSignInButtonProps) {
       </div>
 
       <div className="mt-4">
-        {clientId && (
+        {clientId && !redirectEnabled && (
           <div
             ref={gsiContainerRef}
             className={`flex min-h-[44px] w-full justify-center ${gsiReady && !busy ? '' : 'hidden'}`}
           />
         )}
 
-        {(!gsiReady || busy) && (
+        {(!gsiReady || redirectEnabled || busy) && (
           <button
             type="button"
             disabled={busy}
