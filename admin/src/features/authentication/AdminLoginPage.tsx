@@ -132,32 +132,34 @@ export function AdminLoginPage() {
           </Button>
         </form>
 
-        {/* Development Quick Role Fill Helpers (Clearly labeled Dev Seed) */}
-        <div className="mt-6 border-t border-[#E5E9E5] pt-4">
-          <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#858B85]">
-            Development Seed Staff Profiles (Click to Fill)
-          </p>
-          <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
-            {[
-              { label: 'Super Admin', email: 'admin@novatrend.local' },
-              { label: 'Manager', email: 'manager@novatrend.local' },
-              { label: 'Order Staff', email: 'orders@novatrend.local' },
-              { label: 'Inventory Staff', email: 'inventory@novatrend.local' },
-            ].map((role) => (
-              <button
-                key={role.email}
-                type="button"
-                onClick={() => {
-                  setValue('login', role.email);
-                  setValue('password', 'DevPassword123!');
-                }}
-                className="border border-[#E5E9E5] bg-[#F7F8F7] px-2.5 py-1.5 text-left font-medium text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F4F7F5]"
-              >
-                {role.label}
-              </button>
-            ))}
+        {/* Development Quick Role Fill Helpers (Dev builds only — stripped from production bundles) */}
+        {import.meta.env.DEV && (
+          <div className="mt-6 border-t border-[#E5E9E5] pt-4">
+            <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#858B85]">
+              Development Seed Staff Profiles (Click to Fill)
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
+              {[
+                { label: 'Super Admin', email: 'admin@novatrend.local' },
+                { label: 'Manager', email: 'manager@novatrend.local' },
+                { label: 'Order Staff', email: 'orders@novatrend.local' },
+                { label: 'Inventory Staff', email: 'inventory@novatrend.local' },
+              ].map((role) => (
+                <button
+                  key={role.email}
+                  type="button"
+                  onClick={() => {
+                    setValue('login', role.email);
+                    setValue('password', 'DevPassword123!');
+                  }}
+                  className="border border-[#E5E9E5] bg-[#F7F8F7] px-2.5 py-1.5 text-left font-medium text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F4F7F5]"
+                >
+                  {role.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         <p className="mt-5 flex items-center gap-1.5 text-[11px] text-[#606760]">
           <ShieldCheck className="h-3.5 w-3.5 text-[#164A36]" />

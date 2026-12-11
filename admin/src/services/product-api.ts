@@ -1,4 +1,4 @@
-import { apiClient } from './api-client';
+import { apiClient, buildMultipartFormData } from './api-client';
 import type { ApiEnvelope, PaginationMeta, Product } from '../types/admin';
 
 export interface AdminProductFilters {
@@ -50,6 +50,8 @@ export interface CreateOrUpdateProductPayload {
     is_primary?: boolean;
     sort_order?: number;
   }[];
+  image_files?: File[];
+  replace_images?: boolean;
 }
 
 export const productApi = {
@@ -74,7 +76,15 @@ export const productApi = {
   },
 
   async createProduct(payload: CreateOrUpdateProductPayload): Promise<Product> {
-    const { data } = await apiClient.post<ApiEnvelope<Product>>('/admin/products', payload);
+    if (payload.image_files && payload.image_files.length > 0) {
+      const formData = buildMultipartFormData(payload as unknown as Record<string, unknown>);
+      const { data } = await apiClient.post<ApiEnvelope<Product>>('/admin/products', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return data.data;
+    }
+    const { image_files: _unused, ...jsonPayload } = payload;
+    const { data } = await apiClient.post<ApiEnvelope<Product>>('/admin/products', jsonPayload);
     return data.data;
   },
 
@@ -82,9 +92,22 @@ export const productApi = {
     id: number,
     payload: Partial<CreateOrUpdateProductPayload>
   ): Promise<Product> {
+    if (payload.image_files && payload.image_files.length > 0) {
+      const formData = buildMultipartFormData(
+        payload as unknown as Record<string, unknown>,
+        'PATCH'
+      );
+      const { data } = await apiClient.post<ApiEnvelope<Product>>(
+        `/admin/products/${id}`,
+        formData,
+        { headers: { 'Content-Type': 'multipart/form-data' } }
+      );
+      return data.data;
+    }
+    const { image_files: _unused, ...jsonPayload } = payload;
     const { data } = await apiClient.patch<ApiEnvelope<Product>>(
       `/admin/products/${id}`,
-      payload
+      jsonPayload
     );
     return data.data;
   },

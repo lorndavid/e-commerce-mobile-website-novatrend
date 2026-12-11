@@ -43,6 +43,16 @@ export const purchaseApi = {
     return getStoredReceipts();
   },
 
+  async getReceipts(page = 1): Promise<{ receipts: PurchaseReceipt[]; meta: { current_page: number; last_page: number; per_page: number; total: number } }> {
+    const { data } = await apiClient.get<
+      ApiEnvelope<PurchaseReceipt[], { current_page: number; last_page: number; per_page: number; total: number }>
+    >('/admin/purchase-receipts', { params: { page, per_page: 25 } });
+    return {
+      receipts: data.data,
+      meta: data.meta,
+    };
+  },
+
   async createDraftReceipt(payload: CreatePurchaseReceiptPayload): Promise<PurchaseReceipt> {
     const { data } = await apiClient.post<ApiEnvelope<PurchaseReceipt>>(
       '/admin/purchase-receipts',

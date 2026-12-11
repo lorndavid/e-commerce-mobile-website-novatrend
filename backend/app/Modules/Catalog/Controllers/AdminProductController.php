@@ -129,29 +129,7 @@ class AdminProductController extends Controller
                 ]);
             }
 
-            if (! empty($validated['images'])) {
-                foreach ($validated['images'] as $index => $imageData) {
-                    $product->images()->create([
-                        'path' => $imageData['path'],
-                        'alt_text' => $imageData['alt_text'] ?? $product->name,
-                        'is_primary' => $imageData['is_primary'] ?? ($index === 0),
-                        'sort_order' => $imageData['sort_order'] ?? $index,
-                    ]);
-                }
-            }
-
-            if ($request->hasFile('image_files')) {
-                foreach ($request->file('image_files') as $index => $file) {
-                    $filename = Str::uuid().'.'.$file->getClientOriginalExtension();
-                    $storedPath = $file->storeAs('products', $filename, 'public');
-                    $product->images()->create([
-                        'path' => $storedPath,
-                        'alt_text' => $product->name,
-                        'is_primary' => $index === 0 && empty($validated['images']),
-                        'sort_order' => $index,
-                    ]);
-                }
-            }
+            $this->persistProductImages($request, $product, $validated);
 
             AuditLogger::log('product.created', "Created product {$product->name}", $product, null, [
                 'product' => $product->toArray(),
@@ -199,12 +177,23 @@ class AdminProductController extends Controller
             'variants.*.sale_price' => ['nullable', 'numeric', 'min:0'],
             'variants.*.low_stock_threshold' => ['nullable', 'integer', 'min:0'],
             'variants.*.is_active' => ['nullable', 'boolean'],
+
+            'replace_images' => ['nullable', 'boolean'],
+            'images' => ['nullable', 'array'],
+            'images.*.path' => ['required_without:image_files', 'string', 'max:255'],
+            'images.*.alt_text' => ['nullable', 'string', 'max:200'],
+            'images.*.is_primary' => ['nullable', 'boolean'],
+            'images.*.sort_order' => ['nullable', 'integer', 'min:0'],
+            'image_files' => ['nullable', 'array'],
+            'image_files.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        DB::transaction(function () use ($product, $validated) {
+        DB::transaction(function () use ($product, $validated, $request) {
             $oldProduct = $product->toArray();
 
-            $productFields = collect($validated)->except(['details', 'variants'])->toArray();
+            $productFields = collect($validated)
+                ->except(['details', 'variants', 'images', 'image_files', 'replace_images'])
+                ->toArray();
             if (! empty($productFields)) {
                 $product->update($productFields);
             }
@@ -253,12 +242,51 @@ class AdminProductController extends Controller
                 }
             }
 
+            if (! empty($validated['images']) || $request->hasFile('image_files')) {
+                if (! empty($validated['replace_images'])) {
+                    $product->images()->delete();
+                } else {
+                    $product->images()->update(['is_primary' => false]);
+                }
+                $this->persistProductImages($request, $product, $validated);
+            }
+
             AuditLogger::log('product.updated', "Updated product {$product->name}", $product, $oldProduct, $product->fresh()->toArray());
         });
 
         $product->load(['brand', 'category', 'details', 'images', 'variants.batches']);
 
         return ApiResponse::success(new ProductResource($product), 'Product updated successfully');
+    }
+
+    /**
+     * Persist external URL or uploaded image files for a product cleanly.
+     */
+    private function persistProductImages(Request $request, Product $product, array $validated): void
+    {
+        if (! empty($validated['images'])) {
+            foreach ($validated['images'] as $index => $imageData) {
+                $product->images()->create([
+                    'path' => $imageData['path'],
+                    'alt_text' => $imageData['alt_text'] ?? $product->name,
+                    'is_primary' => $imageData['is_primary'] ?? ($index === 0),
+                    'sort_order' => $imageData['sort_order'] ?? $index,
+                ]);
+            }
+        }
+
+        if ($request->hasFile('image_files')) {
+            foreach ($request->file('image_files') as $index => $file) {
+                $filename = Str::uuid().'.'.$file->getClientOriginalExtension();
+                $storedPath = $file->storeAs('products', $filename, 'public');
+                $product->images()->create([
+                    'path' => $storedPath,
+                    'alt_text' => $product->name,
+                    'is_primary' => $index === 0 && empty($validated['images']),
+                    'sort_order' => $index,
+                ]);
+            }
+        }
     }
 
     public function destroy(Product $product): JsonResponse

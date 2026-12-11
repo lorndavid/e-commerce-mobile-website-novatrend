@@ -78,6 +78,9 @@ export function ProductsManagementPage() {
   const [howToUse, setHowToUse] = useState('');
   const [precautions, setPrecautions] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [initialImageUrl, setInitialImageUrl] = useState('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState('');
 
   // Variants
   const [variants, setVariants] = useState<EditableVariantRow[]>([
@@ -138,6 +141,9 @@ export function ProductsManagementPage() {
     setHowToUse('');
     setPrecautions('');
     setImageUrl('');
+    setInitialImageUrl('');
+    setImageFile(null);
+    setImagePreviewUrl('');
     setVariants([
       {
         sku: `NT-SKU-${Date.now().toString().slice(-5)}`,
@@ -172,7 +178,12 @@ export function ProductsManagementPage() {
     setIngredients(product.details?.ingredients ?? '');
     setHowToUse(product.details?.how_to_use ?? '');
     setPrecautions(product.details?.precautions ?? '');
-    setImageUrl(product.images?.[0]?.url ?? '');
+    const primaryUrl =
+      product.images?.find((img) => img.is_primary)?.url ?? product.images?.[0]?.url ?? '';
+    setImageUrl(primaryUrl);
+    setInitialImageUrl(primaryUrl);
+    setImageFile(null);
+    setImagePreviewUrl(primaryUrl);
     setVariants(
       (product.variants ?? []).map((v) => ({
         id: v.id,
@@ -233,8 +244,19 @@ export function ProductsManagementPage() {
         })),
       };
 
-      if (!editingProduct && imageUrl.trim()) {
+      if (imageFile) {
+        payload.image_files = [imageFile];
+        if (editingProduct) {
+          payload.replace_images = true;
+        }
+      } else if (
+        imageUrl.trim() &&
+        (!editingProduct || imageUrl.trim() !== initialImageUrl.trim())
+      ) {
         payload.images = [{ path: imageUrl.trim(), alt_text: name.trim(), is_primary: true }];
+        if (editingProduct) {
+          payload.replace_images = true;
+        }
       }
 
       if (editingProduct) {
@@ -676,22 +698,68 @@ export function ProductsManagementPage() {
                   />
                 </FormField>
 
-                <div className="sm:col-span-2 flex items-center gap-3">
-                  <div className="flex-1">
-                    <FormField label="Primary Image URL" htmlFor="prod-img">
-                      <TextInput
-                        id="prod-img"
-                        value={imageUrl}
-                        onChange={(e) => setImageUrl(e.target.value)}
-                        placeholder="https://..."
-                      />
-                    </FormField>
-                  </div>
-                  {imageUrl && (
-                    <div className="mt-5 h-10 w-10 shrink-0 overflow-hidden border border-[#E5E9E5] bg-[#F7F8F7]">
-                      <img src={imageUrl} alt="Preview" className="h-full w-full object-cover" />
+                <div className="sm:col-span-2 space-y-2">
+                  <div className="flex items-end gap-3">
+                    <div className="flex-1">
+                      <FormField label="Primary Image URL" htmlFor="prod-img">
+                        <TextInput
+                          id="prod-img"
+                          value={imageUrl}
+                          onChange={(e) => {
+                            setImageUrl(e.target.value);
+                            if (!imageFile) {
+                              setImagePreviewUrl(e.target.value);
+                            }
+                          }}
+                          placeholder="https://... (or upload image below)"
+                        />
+                      </FormField>
                     </div>
-                  )}
+                    {(imagePreviewUrl || imageUrl) && (
+                      <div className="h-10 w-10 shrink-0 overflow-hidden border border-[#E5E9E5] bg-[#F7F8F7]">
+                        <img
+                          src={imagePreviewUrl || imageUrl}
+                          alt="Preview"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#606760]">
+                    <label
+                      htmlFor="prod-img-file"
+                      className="cursor-pointer border border-[#D4DBD4] bg-[#F7F8F7] px-2.5 py-1 font-medium text-[#111111] transition-colors hover:border-[#164A36]"
+                    >
+                      {imageFile ? `Selected: ${imageFile.name}` : 'Upload Image File (JPG/PNG/WebP)'}
+                    </label>
+                    <input
+                      id="prod-img-file"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] ?? null;
+                        setImageFile(file);
+                        if (file) {
+                          setImagePreviewUrl(URL.createObjectURL(file));
+                        } else {
+                          setImagePreviewUrl(imageUrl);
+                        }
+                      }}
+                    />
+                    {imageFile && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setImageFile(null);
+                          setImagePreviewUrl(imageUrl);
+                        }}
+                        className="text-red-700 hover:underline"
+                      >
+                        Clear upload
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 

@@ -36,6 +36,7 @@ export const staffApi = {
       name?: string;
       email?: string;
       phone?: string;
+      password?: string;
       status?: 'active' | 'inactive' | 'suspended';
       roles?: string[];
     }
@@ -45,5 +46,9 @@ export const staffApi = {
       payload
     );
     return data.data;
+  },
+
+  async deleteStaff(id: number): Promise<void> {
+    await apiClient.delete(`/admin/customers/${id}`);
   },
 };

@@ -29,6 +29,9 @@ export function CategoriesManagementPage() {
   const [name, setName] = useState('');
   const [parentId, setParentId] = useState<string>('');
   const [description, setDescription] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState('');
   const [sortOrder, setSortOrder] = useState(0);
   const [status, setStatus] = useState<'active' | 'inactive'>('active');
 
@@ -44,6 +47,9 @@ export function CategoriesManagementPage() {
     setName('');
     setParentId('');
     setDescription('');
+    setImageUrl('');
+    setImageFile(null);
+    setImagePreviewUrl('');
     setSortOrder(0);
     setStatus('active');
     setModalOpen(true);
@@ -54,6 +60,9 @@ export function CategoriesManagementPage() {
     setName(cat.name);
     setParentId(cat.parent_id ? String(cat.parent_id) : '');
     setDescription(cat.description ?? '');
+    setImageUrl(cat.image ?? '');
+    setImageFile(null);
+    setImagePreviewUrl(cat.image ?? '');
     setSortOrder(cat.sort_order ?? 0);
     setStatus(cat.status);
     setModalOpen(true);
@@ -65,6 +74,8 @@ export function CategoriesManagementPage() {
         name: name.trim(),
         parent_id: parentId ? Number(parentId) : null,
         description: description.trim() || undefined,
+        image: !imageFile && imageUrl.trim() ? imageUrl.trim() : undefined,
+        image_file: imageFile ?? undefined,
         sort_order: Number(sortOrder) || 0,
         status,
       };
@@ -308,6 +319,64 @@ export function CategoriesManagementPage() {
               onChange={(e) => setDescription(e.target.value)}
             />
           </FormField>
+
+          <div className="space-y-2">
+            <div className="flex items-end gap-3">
+              <div className="flex-1">
+                <FormField label="Category Image URL" htmlFor="cat-img">
+                  <TextInput
+                    id="cat-img"
+                    value={imageUrl}
+                    onChange={(e) => {
+                      setImageUrl(e.target.value);
+                      if (!imageFile) setImagePreviewUrl(e.target.value);
+                    }}
+                    placeholder="https://... (or upload image below)"
+                  />
+                </FormField>
+              </div>
+              {(imagePreviewUrl || imageUrl) && (
+                <div className="h-10 w-10 shrink-0 overflow-hidden border border-[#E5E9E5] bg-[#F7F8F7]">
+                  <img
+                    src={imagePreviewUrl || imageUrl}
+                    alt="Category preview"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#606760]">
+              <label
+                htmlFor="cat-img-file"
+                className="cursor-pointer border border-[#D4DBD4] bg-[#F7F8F7] px-2.5 py-1 font-medium text-[#111111] transition-colors hover:border-[#164A36]"
+              >
+                {imageFile ? `Selected: ${imageFile.name}` : 'Upload Image File (JPG/PNG/WebP)'}
+              </label>
+              <input
+                id="cat-img-file"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  setImageFile(file);
+                  setImagePreviewUrl(file ? URL.createObjectURL(file) : imageUrl);
+                }}
+              />
+              {imageFile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImageFile(null);
+                    setImagePreviewUrl(imageUrl);
+                  }}
+                  className="text-red-700 hover:underline"
+                >
+                  Clear upload
+                </button>
+              )}
+            </div>
+          </div>
 
           <div className="flex justify-end gap-2.5 border-t border-[#E5E9E5] pt-4">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>

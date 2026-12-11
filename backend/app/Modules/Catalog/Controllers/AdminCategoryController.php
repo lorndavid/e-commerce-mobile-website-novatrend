@@ -43,6 +43,7 @@ class AdminCategoryController extends Controller
             'slug' => ['nullable', 'string', 'max:160', 'unique:categories,slug'],
             'description' => ['nullable', 'string'],
             'image' => ['nullable', 'string', 'max:255'],
+            'image_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'status' => ['nullable', 'string', 'in:active,inactive'],
         ]);
@@ -52,12 +53,19 @@ class AdminCategoryController extends Controller
             $slug .= '-'.Str::lower(Str::random(4));
         }
 
+        $imagePath = $validated['image'] ?? null;
+        if ($request->hasFile('image_file')) {
+            $file = $request->file('image_file');
+            $filename = Str::uuid().'.'.$file->getClientOriginalExtension();
+            $imagePath = $file->storeAs('categories', $filename, 'public');
+        }
+
         $category = Category::create([
             'parent_id' => $validated['parent_id'] ?? null,
             'name' => $validated['name'],
             'slug' => $slug,
             'description' => $validated['description'] ?? null,
-            'image' => $validated['image'] ?? null,
+            'image' => $imagePath,
             'sort_order' => $validated['sort_order'] ?? 0,
             'status' => $validated['status'] ?? 'active',
         ]);
@@ -75,6 +83,7 @@ class AdminCategoryController extends Controller
             'slug' => ['sometimes', 'string', 'max:160', Rule::unique('categories', 'slug')->ignore($category->id)],
             'description' => ['nullable', 'string'],
             'image' => ['nullable', 'string', 'max:255'],
+            'image_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'status' => ['sometimes', 'string', 'in:active,inactive'],
         ]);
@@ -84,6 +93,14 @@ class AdminCategoryController extends Controller
         }
 
         $old = $category->toArray();
+
+        if ($request->hasFile('image_file')) {
+            $file = $request->file('image_file');
+            $filename = Str::uuid().'.'.$file->getClientOriginalExtension();
+            $validated['image'] = $file->storeAs('categories', $filename, 'public');
+        }
+
+        unset($validated['image_file']);
         $category->update($validated);
 
         AuditLogger::log('category.updated', "Updated category {$category->name}", $category, $old, $category->toArray());

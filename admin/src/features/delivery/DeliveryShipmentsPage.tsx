@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Truck, RefreshCw, Clock } from 'lucide-react';
+import { Plus, Truck, RefreshCw, Clock, Edit3, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
 import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { Modal } from '../../components/ui/Overlays';
+import { ConfirmDialog, Modal } from '../../components/ui/Overlays';
 import { DataTable, type DataColumn } from '../../components/tables/DataTable';
 import {
   FormField,
@@ -17,7 +17,7 @@ import { orderApi } from '../../services/order-api';
 import { extractApiError } from '../../services/api-client';
 import { useAdminToastStore } from '../../stores/admin-toast-store';
 import { formatPhnomPenhDateTime } from '../../utils/date';
-import type { AdminShipmentRecord } from '../../types/admin';
+import type { AdminShipmentRecord, DeliveryProvider } from '../../types/admin';
 
 export function DeliveryShipmentsPage() {
   const pushToast = useAdminToastStore((s) => s.pushToast);
@@ -40,6 +40,18 @@ export function DeliveryShipmentsPage() {
     useState<AdminShipmentRecord | null>(null);
   const [nextShipmentStatus, setNextShipmentStatus] =
     useState<AdminShipmentRecord['status']>('in_transit');
+
+  // Delivery Provider CRUD states
+  const [providerModalOpen, setProviderModalOpen] = useState(false);
+  const [editingProvider, setEditingProvider] = useState<DeliveryProvider | null>(null);
+  const [deletingProvider, setDeletingProvider] = useState<DeliveryProvider | null>(null);
+  const [providerName, setProviderName] = useState('');
+  const [providerCode, setProviderCode] = useState('');
+  const [providerPhone, setProviderPhone] = useState('');
+  const [providerEmail, setProviderEmail] = useState('');
+  const [providerStatus, setProviderStatus] =
+    useState<DeliveryProvider['integration_status']>('manual');
+  const [providerActive, setProviderActive] = useState(true);
 
   const { data: providers = [] } = useQuery({
     queryKey: ['admin-delivery-providers'],
@@ -145,6 +157,78 @@ export function DeliveryShipmentsPage() {
     setNotes('');
   };
 
+  const openCreateProvider = () => {
+    setEditingProvider(null);
+    setProviderName('');
+    setProviderCode('');
+    setProviderPhone('');
+    setProviderEmail('');
+    setProviderStatus('manual');
+    setProviderActive(true);
+    setProviderModalOpen(true);
+  };
+
+  const openEditProvider = (p: DeliveryProvider) => {
+    setEditingProvider(p);
+    setProviderName(p.name);
+    setProviderCode(p.code);
+    setProviderPhone(p.contact_phone ?? '');
+    setProviderEmail(p.contact_email ?? '');
+    setProviderStatus(p.integration_status);
+    setProviderActive(p.is_active);
+    setProviderModalOpen(true);
+  };
+
+  const saveProviderMutation = useMutation({
+    mutationFn: async () => {
+      const payload = {
+        name: providerName.trim(),
+        code: providerCode.trim(),
+        contact_phone: providerPhone.trim() || null,
+        contact_email: providerEmail.trim() || null,
+        tracking_url_template: null,
+        integration_status: providerStatus,
+        is_active: providerActive,
+      };
+      if (editingProvider) {
+        return deliveryApi.updateDeliveryProvider(editingProvider.id, payload);
+      }
+      return deliveryApi.createDeliveryProvider(payload);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-delivery-providers'] });
+      setProviderModalOpen(false);
+      pushToast({
+        type: 'success',
+        title: editingProvider ? 'Delivery provider updated' : 'Delivery provider created',
+      });
+    },
+    onError: (err) => {
+      pushToast({
+        type: 'error',
+        title: 'Unable to save courier provider',
+        description: extractApiError(err),
+      });
+    },
+  });
+
+  const deleteProviderMutation = useMutation({
+    mutationFn: (id: number) => deliveryApi.deleteDeliveryProvider(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-delivery-providers'] });
+      setDeletingProvider(null);
+      pushToast({ type: 'info', title: 'Delivery provider deleted' });
+    },
+    onError: (err) => {
+      setDeletingProvider(null);
+      pushToast({
+        type: 'error',
+        title: 'Unable to delete courier provider',
+        description: extractApiError(err),
+      });
+    },
+  });
+
   const shipments = data?.shipments ?? [];
 
   const columns: DataColumn<AdminShipmentRecord>[] = [
@@ -226,17 +310,26 @@ export function DeliveryShipmentsPage() {
         title="Delivery & Shipments"
         subtitle="Dispatch packed orders via Cambodian third-party delivery partners and record tracking milestones."
         actions={
-          <Button
-            onClick={() => {
-              setOrderId(eligibleOrders[0]?.id ?? 0);
-              setProviderId(providers[0]?.id ?? 0);
-              setTrackingNumber(`KH-TRK-${Date.now().toString().slice(-6)}`);
-              setCreateModalOpen(true);
-            }}
-            leftIcon={<Plus className="h-4 w-4" />}
-          >
-            Create Shipment
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              onClick={openCreateProvider}
+              leftIcon={<Plus className="h-4 w-4" />}
+            >
+              Add Courier
+            </Button>
+            <Button
+              onClick={() => {
+                setOrderId(eligibleOrders[0]?.id ?? 0);
+                setProviderId(providers[0]?.id ?? 0);
+                setTrackingNumber(`KH-TRK-${Date.now().toString().slice(-6)}`);
+                setCreateModalOpen(true);
+              }}
+              leftIcon={<Plus className="h-4 w-4" />}
+            >
+              Create Shipment
+            </Button>
+          </div>
         }
       />
 
@@ -251,9 +344,29 @@ export function DeliveryShipmentsPage() {
               </span>
               <StatusBadge status={p.integration_status} />
             </div>
-            <p className="mt-1.5 font-mono text-[11px] text-[#606760]">
-              Code: {p.code} • Phone: {p.contact_phone ?? '—'}
-            </p>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <p className="font-mono text-[11px] text-[#606760]">
+                Code: {p.code} • {p.contact_phone ?? 'No phone'}
+              </p>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label={`Edit ${p.name}`}
+                  onClick={() => openEditProvider(p)}
+                  className="p-1 text-[#606760] hover:text-[#164A36]"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete ${p.name}`}
+                  onClick={() => setDeletingProvider(p)}
+                  className="p-1 text-[#606760] hover:text-red-700"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
           </div>
         ))}
       </div>
@@ -527,6 +640,111 @@ export function DeliveryShipmentsPage() {
           </div>
         )}
       </Modal>
+
+      {/* Delivery Provider Create / Edit Modal */}
+      <Modal
+        isOpen={providerModalOpen}
+        onClose={() => setProviderModalOpen(false)}
+        title={
+          editingProvider
+            ? `Edit Courier: ${editingProvider.name}`
+            : 'Add Delivery Provider'
+        }
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveProviderMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField label="Courier Name" htmlFor="dp-name" required>
+              <TextInput
+                id="dp-name"
+                required
+                value={providerName}
+                onChange={(e) => setProviderName(e.target.value)}
+                placeholder="J&T Express Cambodia"
+              />
+            </FormField>
+            <FormField label="Courier Code" htmlFor="dp-code" required>
+              <TextInput
+                id="dp-code"
+                required
+                value={providerCode}
+                onChange={(e) => setProviderCode(e.target.value)}
+                placeholder="jnt-kh"
+              />
+            </FormField>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField label="Contact Phone" htmlFor="dp-phone">
+              <TextInput
+                id="dp-phone"
+                value={providerPhone}
+                onChange={(e) => setProviderPhone(e.target.value)}
+                placeholder="+855 23 ..."
+              />
+            </FormField>
+            <FormField label="Contact Email" htmlFor="dp-email">
+              <TextInput
+                id="dp-email"
+                type="email"
+                value={providerEmail}
+                onChange={(e) => setProviderEmail(e.target.value)}
+              />
+            </FormField>
+          </div>
+
+          <FormField label="Integration Mode" htmlFor="dp-mode">
+            <SelectInput
+              id="dp-mode"
+              value={providerStatus}
+              onChange={(e) =>
+                setProviderStatus(
+                  e.target.value as DeliveryProvider['integration_status']
+                )
+              }
+            >
+              <option value="manual">Manual Waybill</option>
+              <option value="api_ready">API Ready</option>
+              <option value="active_api">Active API</option>
+            </SelectInput>
+          </FormField>
+
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#111111]">
+            <input
+              type="checkbox"
+              checked={providerActive}
+              onChange={(e) => setProviderActive(e.target.checked)}
+              className="h-4 w-4 accent-[#164A36]"
+            />
+            <span>Courier available for shipment dispatch</span>
+          </label>
+
+          <div className="flex justify-end gap-2.5 border-t border-[#E5E9E5] pt-4">
+            <Button variant="secondary" onClick={() => setProviderModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={saveProviderMutation.isPending}>
+              Save Courier
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deletingProvider)}
+        onClose={() => setDeletingProvider(null)}
+        onConfirm={() => deletingProvider && deleteProviderMutation.mutate(deletingProvider.id)}
+        title="Delete Delivery Provider"
+        description={`Confirm deletion of "${deletingProvider?.name ?? ''}"?`}
+        confirmLabel="Delete Courier"
+        tone="danger"
+        isPending={deleteProviderMutation.isPending}
+      />
     </div>
   );
 }

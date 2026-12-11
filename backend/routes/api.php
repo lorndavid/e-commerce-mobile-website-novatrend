@@ -175,6 +175,8 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
             ->middleware('permission:inventory.adjust');
         Route::get('/inventory/movements', [AdminInventoryController::class, 'movements'])
             ->middleware('permission:inventory.view,inventory.adjust');
+        Route::get('/purchase-receipts', [AdminInventoryController::class, 'purchaseReceipts'])
+            ->middleware('permission:purchase_receipts.manage,purchase_receipts.confirm,inventory.view');
         Route::post('/purchase-receipts', [AdminInventoryController::class, 'storePurchaseReceipt'])
             ->middleware('permission:purchase_receipts.manage');
         Route::post('/purchase-receipts/{purchaseReceipt}/confirm', [AdminInventoryController::class, 'confirmPurchaseReceipt'])

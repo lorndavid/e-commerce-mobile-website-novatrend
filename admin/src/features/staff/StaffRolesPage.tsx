@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, UserCog, Shield } from 'lucide-react';
+import { Plus, UserCog, Shield, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
 import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { Modal } from '../../components/ui/Overlays';
+import { ConfirmDialog, Modal } from '../../components/ui/Overlays';
 import { DataTable, type DataColumn } from '../../components/tables/DataTable';
 import {
   FormField,
@@ -46,6 +46,7 @@ export function StaffRolesPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<StaffUser | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<StaffUser | null>(null);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -90,6 +91,7 @@ export function StaffRolesPage() {
           name: name.trim(),
           email: email.trim() || undefined,
           phone: phone.trim() || undefined,
+          password: password.trim() || undefined,
           status,
           roles: [roleSlug],
         });
@@ -116,6 +118,22 @@ export function StaffRolesPage() {
       pushToast({
         type: 'error',
         title: 'Staff operation failed',
+        description: extractApiError(err),
+      });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => staffApi.deleteStaff(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-staff-list'] });
+      setDeleteTarget(null);
+      pushToast({ type: 'info', title: 'Staff account removed' });
+    },
+    onError: (err) => {
+      pushToast({
+        type: 'error',
+        title: 'Unable to remove staff account',
         description: extractApiError(err),
       });
     },
@@ -175,16 +193,31 @@ export function StaffRolesPage() {
       key: 'action',
       header: 'Action',
       align: 'right',
-      render: (s) => (
-        <Button
-          size="sm"
-          variant="secondary"
-          leftIcon={<UserCog className="h-3.5 w-3.5 text-[#164A36]" />}
-          onClick={() => openEdit(s)}
-        >
-          Manage Role
-        </Button>
-      ),
+      render: (s) => {
+        const isSuperAdmin = s.roles?.includes('super-admin');
+        return (
+          <div className="flex justify-end gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<UserCog className="h-3.5 w-3.5 text-[#164A36]" />}
+              onClick={() => openEdit(s)}
+            >
+              Manage Role
+            </Button>
+            {!isSuperAdmin && (
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-label={`Delete ${s.name}`}
+                onClick={() => setDeleteTarget(s)}
+              >
+                <Trash2 className="h-3.5 w-3.5 text-red-700" />
+              </Button>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -230,9 +263,16 @@ export function StaffRolesPage() {
                 <p className="font-medium text-[#111111]">{s.name}</p>
                 <p className="text-[11px] text-[#606760]">{s.email ?? s.phone ?? '—'}</p>
               </div>
-              <Button size="sm" variant="secondary" onClick={() => openEdit(s)}>
-                Manage Role
-              </Button>
+              <div className="flex gap-1.5">
+                <Button size="sm" variant="secondary" onClick={() => openEdit(s)}>
+                  Manage Role
+                </Button>
+                {!s.roles?.includes('super-admin') && (
+                  <Button size="sm" variant="secondary" onClick={() => setDeleteTarget(s)}>
+                    <Trash2 className="h-3.5 w-3.5 text-red-700" />
+                  </Button>
+                )}
+              </div>
             </div>
             <div className="flex items-center justify-between border-t border-[#E5E9E5] pt-2">
               <span className="font-mono text-[11px] uppercase text-[#164A36]">
@@ -278,17 +318,24 @@ export function StaffRolesPage() {
             </FormField>
           </div>
 
-          {!editingStaff && (
-            <FormField label="Initial Password (Min 8 chars)" htmlFor="stf-pass" required>
-              <TextInput
-                id="stf-pass"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </FormField>
-          )}
+          <FormField
+            label={
+              editingStaff
+                ? 'Reset Password (Optional, min 8 chars)'
+                : 'Initial Password (Min 8 chars)'
+            }
+            htmlFor="stf-pass"
+            required={!editingStaff}
+          >
+            <TextInput
+              id="stf-pass"
+              type="password"
+              required={!editingStaff}
+              placeholder={editingStaff ? 'Leave blank to keep existing password' : ''}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </FormField>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField label="Staff Role" htmlFor="stf-role" required>
@@ -332,6 +379,17 @@ export function StaffRolesPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+        title="Remove Staff Account"
+        description={`Confirm removal of staff member "${deleteTarget?.name ?? ''}"? Their active console tokens will be revoked immediately.`}
+        confirmLabel="Remove Staff"
+        tone="danger"
+        isPending={deleteMutation.isPending}
+      />
     </div>
   );
 }

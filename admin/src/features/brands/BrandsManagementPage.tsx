@@ -31,6 +31,9 @@ export function BrandsManagementPage() {
   const [country, setCountry] = useState('South Korea');
   const [officialWebsite, setOfficialWebsite] = useState('');
   const [description, setDescription] = useState('');
+  const [logoUrl, setLogoUrl] = useState('');
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreviewUrl, setLogoPreviewUrl] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive'>('active');
 
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -46,6 +49,9 @@ export function BrandsManagementPage() {
     setCountry('South Korea');
     setOfficialWebsite('');
     setDescription('');
+    setLogoUrl('');
+    setLogoFile(null);
+    setLogoPreviewUrl('');
     setStatus('active');
     setModalOpen(true);
   };
@@ -56,6 +62,9 @@ export function BrandsManagementPage() {
     setCountry(brand.country);
     setOfficialWebsite(brand.official_website ?? '');
     setDescription(brand.description ?? '');
+    setLogoUrl(brand.logo ?? '');
+    setLogoFile(null);
+    setLogoPreviewUrl(brand.logo ?? '');
     setStatus(brand.status);
     setModalOpen(true);
   };
@@ -67,6 +76,8 @@ export function BrandsManagementPage() {
         country: country.trim(),
         official_website: officialWebsite.trim() || undefined,
         description: description.trim() || undefined,
+        logo: !logoFile && logoUrl.trim() ? logoUrl.trim() : undefined,
+        logo_file: logoFile ?? undefined,
         status,
       };
       if (editingBrand) {
@@ -324,6 +335,64 @@ export function BrandsManagementPage() {
               onChange={(e) => setDescription(e.target.value)}
             />
           </FormField>
+
+          <div className="space-y-2">
+            <div className="flex items-end gap-3">
+              <div className="flex-1">
+                <FormField label="Brand Logo URL" htmlFor="br-logo">
+                  <TextInput
+                    id="br-logo"
+                    value={logoUrl}
+                    onChange={(e) => {
+                      setLogoUrl(e.target.value);
+                      if (!logoFile) setLogoPreviewUrl(e.target.value);
+                    }}
+                    placeholder="https://... (or upload logo below)"
+                  />
+                </FormField>
+              </div>
+              {(logoPreviewUrl || logoUrl) && (
+                <div className="h-10 w-10 shrink-0 overflow-hidden border border-[#E5E9E5] bg-white p-1">
+                  <img
+                    src={logoPreviewUrl || logoUrl}
+                    alt="Logo preview"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#606760]">
+              <label
+                htmlFor="br-logo-file"
+                className="cursor-pointer border border-[#D4DBD4] bg-[#F7F8F7] px-2.5 py-1 font-medium text-[#111111] transition-colors hover:border-[#164A36]"
+              >
+                {logoFile ? `Selected: ${logoFile.name}` : 'Upload Logo File (JPG/PNG/WebP)'}
+              </label>
+              <input
+                id="br-logo-file"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  setLogoFile(file);
+                  setLogoPreviewUrl(file ? URL.createObjectURL(file) : logoUrl);
+                }}
+              />
+              {logoFile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLogoFile(null);
+                    setLogoPreviewUrl(logoUrl);
+                  }}
+                  className="text-red-700 hover:underline"
+                >
+                  Clear upload
+                </button>
+              )}
+            </div>
+          </div>
 
           <div className="flex justify-end gap-2.5 border-t border-[#E5E9E5] pt-4">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>

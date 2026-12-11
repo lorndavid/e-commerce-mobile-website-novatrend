@@ -1,4 +1,4 @@
-import { apiClient } from './api-client';
+import { apiClient, buildMultipartFormData } from './api-client';
 import type { ApiEnvelope, Brand, PaginationMeta } from '../types/admin';
 
 export interface BrandPayload {
@@ -8,6 +8,7 @@ export interface BrandPayload {
   description?: string;
   official_website?: string;
   logo?: string;
+  logo_file?: File;
   status: 'active' | 'inactive';
 }
 
@@ -29,12 +30,31 @@ export const brandApi = {
   },
 
   async createBrand(payload: BrandPayload): Promise<Brand> {
-    const { data } = await apiClient.post<ApiEnvelope<Brand>>('/admin/brands', payload);
+    if (payload.logo_file) {
+      const formData = buildMultipartFormData(payload as unknown as Record<string, unknown>);
+      const { data } = await apiClient.post<ApiEnvelope<Brand>>('/admin/brands', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return data.data;
+    }
+    const { logo_file: _unused, ...jsonPayload } = payload;
+    const { data } = await apiClient.post<ApiEnvelope<Brand>>('/admin/brands', jsonPayload);
     return data.data;
   },
 
   async updateBrand(id: number, payload: Partial<BrandPayload>): Promise<Brand> {
-    const { data } = await apiClient.patch<ApiEnvelope<Brand>>(`/admin/brands/${id}`, payload);
+    if (payload.logo_file) {
+      const formData = buildMultipartFormData(
+        payload as unknown as Record<string, unknown>,
+        'PATCH'
+      );
+      const { data } = await apiClient.post<ApiEnvelope<Brand>>(`/admin/brands/${id}`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return data.data;
+    }
+    const { logo_file: _unused, ...jsonPayload } = payload;
+    const { data } = await apiClient.patch<ApiEnvelope<Brand>>(`/admin/brands/${id}`, jsonPayload);
     return data.data;
   },
 

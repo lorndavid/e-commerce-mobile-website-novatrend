@@ -52,3 +52,36 @@ export function extractApiError(err: unknown, fallback = 'Operation failed. Plea
   }
   return fallback;
 }
+
+function appendFormValue(formData: FormData, key: string, value: unknown): void {
+  if (value === undefined || value === null) return;
+  if (typeof File !== 'undefined' && value instanceof File) {
+    formData.append(key, value);
+  } else if (typeof value === 'boolean') {
+    formData.append(key, value ? '1' : '0');
+  } else if (Array.isArray(value)) {
+    value.forEach((item, index) => appendFormValue(formData, `${key}[${index}]`, item));
+  } else if (typeof value === 'object') {
+    Object.entries(value as Record<string, unknown>).forEach(([k, v]) =>
+      appendFormValue(formData, `${key}[${k}]`, v)
+    );
+  } else {
+    formData.append(key, String(value));
+  }
+}
+
+/**
+ * Serializes nested admin payloads and uploaded files into Laravel-compatible FormData.
+ * Sets _method=PATCH on updates because PHP only populates $_FILES on HTTP POST.
+ */
+export function buildMultipartFormData(
+  payload: Record<string, unknown>,
+  methodOverride?: 'PATCH' | 'PUT'
+): FormData {
+  const formData = new FormData();
+  if (methodOverride) {
+    formData.append('_method', methodOverride);
+  }
+  Object.entries(payload).forEach(([key, value]) => appendFormValue(formData, key, value));
+  return formData;
+}

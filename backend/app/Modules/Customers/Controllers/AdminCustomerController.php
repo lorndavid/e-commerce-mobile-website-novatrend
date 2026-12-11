@@ -98,6 +98,7 @@ class AdminCustomerController extends Controller
             'email' => ['nullable', 'email', 'max:150', Rule::unique('users', 'email')->ignore($customer->id)],
             'phone' => ['nullable', 'string', 'max:30', Rule::unique('users', 'phone')->ignore($customer->id)],
             'status' => ['sometimes', 'string', 'in:active,inactive,suspended'],
+            'password' => ['nullable', 'string', 'min:8'],
             'user_type' => ['sometimes', 'string', 'in:customer,staff'],
             'roles' => ['sometimes', 'array'],
             'roles.*' => ['string', 'exists:roles,slug'],
@@ -105,6 +106,10 @@ class AdminCustomerController extends Controller
 
         if ((isset($validated['roles']) || ($validated['user_type'] ?? $customer->user_type) === 'staff') && ! $request->user()->hasPermission('staff.manage')) {
             return ApiResponse::error('You do not have permission to modify staff roles.', 403);
+        }
+
+        if (empty($validated['password'])) {
+            unset($validated['password']);
         }
 
         $oldValues = $customer->only(['name', 'email', 'phone', 'status', 'user_type']);

@@ -90,6 +90,20 @@ class AdminInventoryController extends Controller
         return ApiResponse::success($batch, 'Inventory batch adjusted successfully');
     }
 
+    public function purchaseReceipts(Request $request): JsonResponse
+    {
+        $query = PurchaseReceipt::query()
+            ->with(['supplier', 'creator', 'confirmer', 'items.variant.product']);
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->string('status'));
+        }
+
+        $receipts = $query->latest('id')->paginate($request->integer('per_page', 20));
+
+        return ApiResponse::success($receipts, 'Purchase receipts retrieved successfully');
+    }
+
     public function storePurchaseReceipt(Request $request, InventoryService $inventoryService): JsonResponse
     {
         $validated = $request->validate([

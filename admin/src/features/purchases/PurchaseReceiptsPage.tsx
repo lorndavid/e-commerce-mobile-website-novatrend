@@ -90,6 +90,12 @@ export function PurchaseReceiptsPage() {
     }))
   );
 
+  const { data: receiptsData } = useQuery({
+    queryKey: ['admin-purchase-receipts'],
+    queryFn: () => purchaseApi.getReceipts(),
+  });
+  const serverReceipts = receiptsData?.receipts ?? [];
+  const visibleReceipts = serverReceipts.length > 0 ? serverReceipts : sessionReceipts;
   const { data: movementsData } = useQuery({
     queryKey: ['admin-purchase-movements'],
     queryFn: () => inventoryApi.getMovements({ movement_type: 'purchase_receive' }),
@@ -135,6 +141,7 @@ export function PurchaseReceiptsPage() {
     },
     onSuccess: (created) => {
       setSessionReceipts(purchaseApi.getRecentReceipts());
+      queryClient.invalidateQueries({ queryKey: ['admin-purchase-receipts'] });
       setReceiptNumber(
         `PR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(
           100 + Math.random() * 900
@@ -161,6 +168,7 @@ export function PurchaseReceiptsPage() {
     onSuccess: (confirmed) => {
       setSessionReceipts(purchaseApi.getRecentReceipts());
       setConfirmReceiptTarget(null);
+      queryClient.invalidateQueries({ queryKey: ['admin-purchase-receipts'] });
       queryClient.invalidateQueries({ queryKey: ['admin-batches'] });
       queryClient.invalidateQueries({ queryKey: ['admin-inventory-overview'] });
       queryClient.invalidateQueries({ queryKey: ['admin-purchase-movements'] });
@@ -191,7 +199,7 @@ export function PurchaseReceiptsPage() {
     0
   );
 
-  const draftCount = sessionReceipts.filter((r) => r.status === 'draft').length;
+  const draftCount = visibleReceipts.filter((r) => r.status === 'draft').length;
 
   return (
     <div className="space-y-6">
@@ -208,7 +216,7 @@ export function PurchaseReceiptsPage() {
           { step: '3. Qty & Cost', done: items.length > 0 },
           { step: '4. Batch & Expiry', done: items.every((i) => i.batch_number && i.expiry_date) && items.length > 0 },
           { step: '5. Draft Review', done: draftCount > 0 },
-          { step: '6. Confirm Receipt', done: sessionReceipts.some((r) => r.status === 'confirmed') },
+          { step: '6. Confirm Receipt', done: visibleReceipts.some((r) => r.status === 'confirmed') },
         ].map((item) => (
           <div
             key={item.step}
@@ -440,7 +448,7 @@ export function PurchaseReceiptsPage() {
       </Card>
 
       {/* Stage 2: Review & Confirm Purchase Receipts */}
-      {sessionReceipts.length > 0 && (
+      {visibleReceipts.length > 0 && (
         <Card>
           <CardHeader
             title="Stage 2 — Review Draft & Confirmed Receipts"
@@ -460,7 +468,7 @@ export function PurchaseReceiptsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E5E9E5]">
-                {sessionReceipts.map((r) => (
+                {visibleReceipts.map((r) => (
                   <tr key={r.id} className="transition-colors hover:bg-[#F4F7F5]/65">
                     <td className="px-4 py-3 font-mono font-medium text-[#164A36]">
                       {r.receipt_number}

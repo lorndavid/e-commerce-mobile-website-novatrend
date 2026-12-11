@@ -24,6 +24,21 @@ export const deliveryApi = {
     return data.data;
   },
 
+  async updateDeliveryProvider(
+    id: number,
+    payload: Partial<Omit<DeliveryProvider, 'id' | 'shipments_count'>>
+  ): Promise<DeliveryProvider> {
+    const { data } = await apiClient.patch<ApiEnvelope<DeliveryProvider>>(
+      `/admin/delivery-providers/${id}`,
+      payload
+    );
+    return data.data;
+  },
+
+  async deleteDeliveryProvider(id: number): Promise<void> {
+    await apiClient.delete(`/admin/delivery-providers/${id}`);
+  },
+
   async getShipments(
     params: {
       status?: string;
