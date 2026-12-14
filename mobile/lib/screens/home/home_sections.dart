@@ -307,94 +307,114 @@ class HomeSkinTypesSection extends StatelessWidget {
         icon: Icons.shield_outlined,
         slug: 'skincare',
       ),
+      (
+        value: 'Combination',
+        label: l10n.isKhmer ? 'ស្បែកចម្រុះ' : 'Combination',
+        tint: const Color(0xFF1A4F3C),
+        icon: Icons.grain_rounded,
+        slug: 'moisturizers',
+      ),
+      (
+        value: 'Normal',
+        label: l10n.isKhmer ? 'ស្បែកធម្មតា' : 'Daily Balance',
+        tint: const Color(0xFF154232),
+        icon: Icons.auto_awesome_outlined,
+        slug: 'serums-essences',
+      ),
     ];
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: options.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          mainAxisExtent: 98,
-        ),
-        itemBuilder: (_, i) {
-          final item = options[i];
-          final imgUrl = resolveCategoryImageUrl(
-            item.slug,
-            activeOrigin: apiOrigin,
-          );
-          return NovaTapScale(
-            onTap: () => onSelectSkinType(item.value),
-            scale: 0.98,
-            child: Semantics(
-              button: true,
-              label: item.label,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: item.tint,
-                  borderRadius: BorderRadius.circular(NovaRadius.button),
-                  border: Border.all(color: NovaColors.border),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (imgUrl.isNotEmpty)
-                      Opacity(
-                        opacity: 0.42,
-                        child: NovaNetworkImage(
-                          url: imgUrl,
-                          fit: BoxFit.cover,
-                          compactFallback: true,
-                          backgroundColor: item.tint,
-                          semanticLabel: item.label,
-                        ),
-                      ),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            item.tint.withValues(alpha: 0.36),
-                            const Color(0xFF0A241A).withValues(alpha: 0.72),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            item.icon,
-                            size: 16,
-                            color: const Color(0xFFCDE3D5),
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            item.label,
-                            maxLines: 2,
-                            textAlign: TextAlign.center,
-                            overflow: TextOverflow.ellipsis,
-                            style: NovaTypography.bodyMedium(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              isKhmer: l10n.isKhmer,
-                            ).copyWith(fontSize: 13.5, height: 1.2),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final cols = constraints.maxWidth >= 600 ? 3 : 2;
+          return GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: options.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: cols,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              mainAxisExtent: 88,
             ),
+            itemBuilder: (_, i) {
+              final item = options[i];
+              final imgUrl = resolveCategoryImageUrl(
+                item.slug,
+                activeOrigin: apiOrigin,
+              );
+              return NovaTapScale(
+                onTap: () => onSelectSkinType(item.value),
+                scale: 0.98,
+                child: Semantics(
+                  button: true,
+                  label: item.label,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: item.tint,
+                      borderRadius: BorderRadius.circular(NovaRadius.clinical),
+                      border: Border.all(color: NovaColors.border),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (imgUrl.isNotEmpty)
+                          Opacity(
+                            opacity: 0.42,
+                            child: NovaNetworkImage(
+                              url: imgUrl,
+                              fit: BoxFit.cover,
+                              compactFallback: true,
+                              backgroundColor: item.tint,
+                              semanticLabel: item.label,
+                            ),
+                          ),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                item.tint.withValues(alpha: 0.36),
+                                const Color(0xFF0A241A)
+                                    .withValues(alpha: 0.74),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                item.icon,
+                                size: 15.5,
+                                color: const Color(0xFFCDE3D5),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                item.label,
+                                maxLines: 2,
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                                style: NovaTypography.bodyMedium(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  isKhmer: l10n.isKhmer,
+                                ).copyWith(fontSize: 13, height: 1.2),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
           );
         },
       ),

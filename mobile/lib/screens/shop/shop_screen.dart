@@ -9,8 +9,10 @@ import '../../core/utils/formatters.dart';
 import '../../models/catalog_models.dart';
 import '../../providers/app_state.dart';
 import '../../widgets/nova_widgets.dart';
+import '../home/home_sections.dart';
 import '../product/product_detail_screen.dart';
 
+part 'shop_discovery_header.dart';
 part 'shop_filter_bar.dart';
 part 'shop_filter_sheet.dart';
 
@@ -23,8 +25,11 @@ class ShopScreen extends StatefulWidget {
 
 class _ShopScreenState extends State<ShopScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
   final ScrollController _scrollCtrl = ScrollController();
+  final GlobalKey _catalogGridKey = GlobalKey();
   Timer? _debounce;
+  bool _searchExpanded = false;
 
   List<Product> _products = const [];
   PaginationMeta _meta = const PaginationMeta();
@@ -90,6 +95,7 @@ class _ShopScreenState extends State<ShopScreen> {
     _debounce?.cancel();
     _scrollCtrl.removeListener(_handleScroll);
     _scrollCtrl.dispose();
+    _searchFocus.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -216,11 +222,36 @@ class _ShopScreenState extends State<ShopScreen> {
     _fetchProducts(reset: true);
   }
 
+  void _selectSkinTypeFilter(String skinType) {
+    NovaMotion.hapticSelection();
+    setState(() {
+      _selectedSkinType = skinType;
+      _lastSyncedSkinType = skinType;
+    });
+    _fetchProducts(reset: true);
+  }
+
+  void _scrollToCatalogGrid() {
+    NovaMotion.hapticSelection();
+    final ctx = _catalogGridKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: NovaMotion.duration(
+          context,
+          const Duration(milliseconds: 320),
+        ),
+        curve: NovaMotion.easeOut,
+      );
+    }
+  }
+
   void _resetAllFilters() {
     NovaMotion.hapticSelection();
     _debounce?.cancel();
     _searchCtrl.clear();
     setState(() {
+      _searchExpanded = false;
       _selectedCategory = null;
       _selectedBrand = null;
       _selectedSkinType = null;
@@ -297,52 +328,138 @@ class _ShopScreenState extends State<ShopScreen> {
         : (_meta.total > 0 ? _meta.total : visible.length);
     final filterCount = _advancedFilterCount;
 
+    final showDiscoveryMosaic = !_hasAnyFilter && !_searchExpanded;
+
     return Scaffold(
       backgroundColor: NovaColors.bgMain,
       appBar: AppBar(
         backgroundColor: NovaColors.bgMain,
-        title: Text(
-          l10n.shopTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        titleSpacing: 16,
+        title: const NovaBrandWordmark(compact: true),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                IconButton(
-                  tooltip: l10n.filters,
-                  icon: const Icon(Icons.tune_rounded, size: 22),
-                  onPressed: () => _openFilterSheet(categories, brands),
-                ),
-                if (filterCount > 0)
-                  Positioned(
-                    right: 6,
-                    top: 6,
-                    child: Container(
-                      width: 16,
-                      height: 16,
-                      decoration: const BoxDecoration(
-                        color: NovaColors.greenPrimary,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        '$filterCount',
-                        style: const TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
+          IconButton(
+            tooltip: l10n.searchSkincare,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            icon: Icon(
+              _searchExpanded ? Icons.close_rounded : Icons.search_rounded,
+              size: 22,
+            ),
+            onPressed: () {
+              NovaMotion.hapticSelection();
+              setState(() {
+                _searchExpanded = !_searchExpanded;
+                if (!_searchExpanded && _searchCtrl.text.isNotEmpty) {
+                  _searchCtrl.clear();
+                  _fetchProducts(reset: true);
+                }
+              });
+              if (_searchExpanded) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _searchFocus.requestFocus();
+                });
+              }
+            },
+          ),
+          IconButton(
+            tooltip: l10n.wishlistTitle,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            icon: Icon(
+              state.wishlist.isNotEmpty
+                  ? Icons.favorite_rounded
+                  : Icons.favorite_border_rounded,
+              size: 21,
+              color: state.wishlist.isNotEmpty
+                  ? NovaColors.abaRed
+                  : NovaColors.inkPrimary,
+            ),
+            onPressed: () {
+              NovaMotion.hapticSelection();
+              state.setSelectedTab(4);
+            },
+          ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              IconButton(
+                tooltip: l10n.filters,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                icon: const Icon(Icons.tune_rounded, size: 21),
+                onPressed: () => _openFilterSheet(categories, brands),
+              ),
+              if (filterCount > 0)
+                Positioned(
+                  right: 3,
+                  top: 5,
+                  child: Container(
+                    width: 15,
+                    height: 15,
+                    decoration: const BoxDecoration(
+                      color: NovaColors.greenPrimary,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '$filterCount',
+                      style: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
                       ),
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              IconButton(
+                tooltip: l10n.navBag,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                icon: const Icon(Icons.shopping_bag_outlined, size: 21),
+                onPressed: () {
+                  NovaMotion.hapticSelection();
+                  state.setSelectedTab(2);
+                },
+              ),
+              if (state.cartCount > 0)
+                Positioned(
+                  right: 3,
+                  top: 5,
+                  child: Container(
+                    constraints: const BoxConstraints(
+                      minWidth: 15,
+                      minHeight: 15,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 3.5),
+                    decoration: BoxDecoration(
+                      color: NovaColors.greenPrimary,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      state.cartCount > 9 ? '9+' : '${state.cartCount}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        height: 1.0,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: 6),
         ],
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: NovaColors.border),
+        ),
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -357,81 +474,85 @@ class _ShopScreenState extends State<ShopScreen> {
             columns: cols,
             spacing: 12,
             textScale: textScale,
+            isKhmer: l10n.isKhmer,
           );
           final maxSortWidth = contentW > 0 ? contentW * 0.42 : 0.0;
 
           return Column(
             children: [
-              Container(
-                color: NovaColors.bgMain,
-                child: NovaMaxWidth(
-                  maxWidth: maxW,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildSearchField(l10n, hPad),
-                      if (categories.isNotEmpty) ...[
-                        _ShopCategoryStrip(
-                          categories: categories,
-                          selectedCategory: _selectedCategory,
-                          horizontalPadding: hPad,
-                          textScale: textScale,
-                          onSelect: _selectCategory,
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      _ShopResultsToolbar(
-                        loading: _loading,
-                        displayTotal: displayTotal,
-                        sort: _sort,
-                        inStockOnly: _inStockOnly,
-                        horizontalPadding: hPad,
-                        maxSortWidth: maxSortWidth,
-                        onToggleInStock: () {
-                          NovaMotion.hapticSelection();
-                          setState(() => _inStockOnly = !_inStockOnly);
-                        },
-                        onOpenSort: _openQuickSortSheet,
-                      ),
-                      if (filterCount > 0)
-                        _ShopActiveFiltersBar(
-                          brands: brands,
-                          selectedBrand: _selectedBrand,
-                          selectedSkinType: _selectedSkinType,
-                          minPrice: _minPrice,
-                          maxPrice: _maxPrice,
+              if (!showDiscoveryMosaic) ...[
+                Container(
+                  color: NovaColors.bgMain,
+                  child: NovaMaxWidth(
+                    maxWidth: maxW,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_searchExpanded || _searchCtrl.text.isNotEmpty)
+                          _buildSearchField(l10n, hPad),
+                        if (categories.isNotEmpty) ...[
+                          _ShopCategoryStrip(
+                            categories: categories,
+                            selectedCategory: _selectedCategory,
+                            horizontalPadding: hPad,
+                            textScale: textScale,
+                            onSelect: _selectCategory,
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        _ShopResultsToolbar(
+                          loading: _loading,
+                          displayTotal: displayTotal,
+                          sort: _sort,
                           inStockOnly: _inStockOnly,
                           horizontalPadding: hPad,
-                          onRemoveBrand: () {
-                            setState(() {
-                              _selectedBrand = null;
-                              _lastSyncedBrand = null;
-                            });
-                            _fetchProducts(reset: true);
+                          maxSortWidth: maxSortWidth,
+                          onToggleInStock: () {
+                            NovaMotion.hapticSelection();
+                            setState(() => _inStockOnly = !_inStockOnly);
                           },
-                          onRemoveSkinType: () {
-                            setState(() {
-                              _selectedSkinType = null;
-                              _lastSyncedSkinType = null;
-                            });
-                            _fetchProducts(reset: true);
-                          },
-                          onRemovePrice: () {
-                            setState(() {
-                              _minPrice = null;
-                              _maxPrice = null;
-                            });
-                            _fetchProducts(reset: true);
-                          },
-                          onRemoveInStock: () =>
-                              setState(() => _inStockOnly = false),
-                          onClearAll: _resetAllFilters,
+                          onOpenSort: _openQuickSortSheet,
                         ),
-                    ],
+                        if (filterCount > 0)
+                          _ShopActiveFiltersBar(
+                            brands: brands,
+                            selectedBrand: _selectedBrand,
+                            selectedSkinType: _selectedSkinType,
+                            minPrice: _minPrice,
+                            maxPrice: _maxPrice,
+                            inStockOnly: _inStockOnly,
+                            horizontalPadding: hPad,
+                            onRemoveBrand: () {
+                              setState(() {
+                                _selectedBrand = null;
+                                _lastSyncedBrand = null;
+                              });
+                              _fetchProducts(reset: true);
+                            },
+                            onRemoveSkinType: () {
+                              setState(() {
+                                _selectedSkinType = null;
+                                _lastSyncedSkinType = null;
+                              });
+                              _fetchProducts(reset: true);
+                            },
+                            onRemovePrice: () {
+                              setState(() {
+                                _minPrice = null;
+                                _maxPrice = null;
+                              });
+                              _fetchProducts(reset: true);
+                            },
+                            onRemoveInStock: () =>
+                                setState(() => _inStockOnly = false),
+                            onClearAll: _resetAllFilters,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const Divider(height: 1),
+                const Divider(height: 1),
+              ],
               Expanded(
                 child: RefreshIndicator(
                   color: NovaColors.greenPrimary,
@@ -440,9 +561,12 @@ class _ShopScreenState extends State<ShopScreen> {
                     l10n: l10n,
                     visible: visible,
                     cols: cols,
+                    viewportW: w,
                     hPad: hPad,
                     maxW: maxW,
                     cardExtent: cardExtent,
+                    showDiscoveryMosaic: showDiscoveryMosaic,
+                    apiOrigin: state.apiOrigin,
                   ),
                 ),
               ),
@@ -458,6 +582,7 @@ class _ShopScreenState extends State<ShopScreen> {
       padding: EdgeInsets.fromLTRB(horizontalPadding, 4, horizontalPadding, 12),
       child: TextField(
         controller: _searchCtrl,
+        focusNode: _searchFocus,
         onChanged: _onSearchChanged,
         textInputAction: TextInputAction.search,
         onSubmitted: (_) {
@@ -503,9 +628,12 @@ class _ShopScreenState extends State<ShopScreen> {
     required NovaStrings l10n,
     required List<Product> visible,
     required int cols,
+    required double viewportW,
     required double hPad,
     required double maxW,
     required double cardExtent,
+    required bool showDiscoveryMosaic,
+    required String apiOrigin,
   }) {
     if (_loading) {
       return NovaMaxWidth(
@@ -532,7 +660,7 @@ class _ShopScreenState extends State<ShopScreen> {
       );
     }
 
-    if (visible.isEmpty) {
+    if (visible.isEmpty && !showDiscoveryMosaic) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
@@ -560,33 +688,62 @@ class _ShopScreenState extends State<ShopScreen> {
                 onRetry: () => _fetchProducts(reset: true),
               ),
             ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 20),
-            sliver: SliverGrid(
-              delegate: SliverChildBuilderDelegate((context, i) {
-                final product = visible[i];
-                return NovaProductCard(
-                  product: product,
-                  heroPrefix: 'shop',
-                  onTap: () => Navigator.of(context).push(
-                    novaFadeSlideRoute(
-                      ProductDetailScreen(
-                        slug: product.slug,
-                        initialProduct: product,
-                        heroTag: 'shop-${product.id}',
-                      ),
-                    ),
-                  ),
-                );
-              }, childCount: visible.length),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 14,
-                mainAxisExtent: cardExtent,
+          if (showDiscoveryMosaic)
+            SliverToBoxAdapter(
+              child: _ShopDiscoveryMosaic(
+                horizontalPadding: hPad,
+                viewportWidth: viewportW,
+                apiOrigin: apiOrigin,
+                onTapAllProducts: _scrollToCatalogGrid,
+                onSelectCategory: _selectCategory,
+                onSelectSkinType: _selectSkinTypeFilter,
               ),
             ),
-          ),
+          if (visible.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 28),
+                child: NovaEmptyView(
+                  icon: Icons.search_off_rounded,
+                  title: l10n.noMatchingProducts,
+                  subtitle: l10n.noMatchingSubtitle,
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              key: _catalogGridKey,
+              padding: EdgeInsets.fromLTRB(
+                hPad,
+                showDiscoveryMosaic ? 10 : 16,
+                hPad,
+                20,
+              ),
+              sliver: SliverGrid(
+                delegate: SliverChildBuilderDelegate((context, i) {
+                  final product = visible[i];
+                  return NovaProductCard(
+                    product: product,
+                    heroPrefix: 'shop',
+                    onTap: () => Navigator.of(context).push(
+                      novaFadeSlideRoute(
+                        ProductDetailScreen(
+                          slug: product.slug,
+                          initialProduct: product,
+                          heroTag: 'shop-${product.id}',
+                        ),
+                      ),
+                    ),
+                  );
+                }, childCount: visible.length),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 14,
+                  mainAxisExtent: cardExtent,
+                ),
+              ),
+            ),
           if (_loadingMore)
             const SliverToBoxAdapter(
               child: Padding(

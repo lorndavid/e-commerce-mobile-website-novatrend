@@ -1717,6 +1717,14 @@ void main() {
             },
           });
         }
+        if (request.url.path.endsWith('/products')) {
+          return _jsonResponse({
+            'success': true,
+            'message': 'OK',
+            'data': homePayload['data']['featured_products'],
+            'meta': {'current_page': 1, 'last_page': 1, 'total': 2},
+          });
+        }
         return _jsonResponse({'success': true, 'data': [], 'meta': {}});
       });
 
@@ -1740,14 +1748,22 @@ void main() {
       await tester.pumpWidget(NovaTrendApp(appState: state));
       await tester.pumpAndSettle();
 
-      // Scroll down Home on 390x844 phone to verify Skin Type & Recently Viewed sections
-      await tester.dragFrom(const Offset(195, 620), const Offset(0, -460));
-      await tester.pumpAndSettle();
-      expect(find.text('Shop by Skin Type'), findsOneWidget);
-
-      await tester.dragFrom(const Offset(195, 620), const Offset(0, -680));
+      // Scroll down Home on 390x844 phone -> Recently Viewed visible (Skin Type moved to Shop)
+      expect(find.text('Shop by Skin Type'), findsNothing);
+      await tester.dragFrom(const Offset(195, 620), const Offset(0, -820));
       await tester.pumpAndSettle();
       expect(find.text('Recently Viewed'), findsOneWidget);
+
+      // Verify Shop hosts the moved Shop by Skin Type grid cleanly
+      state.setSelectedTab(1);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Shop by Skin Type'),
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Shop by Skin Type'), findsOneWidget);
 
       // Bag shows Cambodia delivery assurance & Complete Your Routine without noisy swipe text
       state.setSelectedTab(2);
@@ -1802,6 +1818,14 @@ void main() {
 
       final mockClient = MockClient((request) async {
         if (request.url.path.endsWith('/home')) return _jsonResponse(homePayload);
+        if (request.url.path.endsWith('/products')) {
+          return _jsonResponse({
+            'success': true,
+            'message': 'Products',
+            'data': homePayload['data']['featured_products'],
+            'meta': {'current_page': 1, 'last_page': 1, 'total': 2},
+          });
+        }
         if (request.url.path.endsWith('/cart')) return _jsonResponse(_emptyCartPayload());
         return _jsonResponse({'success': true, 'data': [], 'meta': {}});
       });
@@ -1821,23 +1845,16 @@ void main() {
       // Top circular category/concern strip
       expect(find.text('All'), findsOneWidget);
       expect(find.text('Hydration'), findsOneWidget);
+      expect(find.text('Shop by Skin Type'), findsNothing);
 
-      // Scroll to Shop by Skin Type 2x2 grid first
+      // Scroll to Best Sellers clinical cards & centered Explore all button
       await tester.scrollUntilVisible(
-        find.text('Oily Skin'),
+        find.text('Best Sellers'),
         220,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      expect(find.text('Oily Skin'), findsOneWidget);
-      expect(find.text('Dry Skin'), findsOneWidget);
-
-      // Scroll to Best Sellers clinical cards & centered Explore all button
-      await tester.scrollUntilVisible(
-        find.text('Explore all').first,
-        220,
-        scrollable: find.byType(Scrollable).first,
-      );
+      await tester.dragFrom(const Offset(195, 620), const Offset(0, -340));
       await tester.pumpAndSettle();
 
       expect(find.text('Sun Protection'), findsWidgets);
@@ -1877,6 +1894,31 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Acne Control'), findsOneWidget);
+
+      // Switch to Shop tab and verify Minimalist All Products banner, 3x3 mosaic, and Skin Type grid
+      state.setSelectedTab(1);
+      await tester.pumpAndSettle();
+      expect(find.text('All Products'), findsOneWidget);
+      expect(find.text('UV Protection'), findsOneWidget);
+      expect(find.text('Serums'), findsWidgets);
+
+      await tester.scrollUntilVisible(
+        find.text('Daily Balance'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Oily Skin'), findsOneWidget);
+      expect(find.text('Daily Balance'), findsOneWidget);
+
+      // Scroll back slightly so the row-1 Oily Skin card clears the pinned AppBar
+      await tester.drag(find.byType(CustomScrollView).last, const Offset(0, 180));
+      await tester.pumpAndSettle();
+
+      // Tapping a Shop Skin Type tile applies filter & reveals removable filter chip
+      await tester.tap(find.text('Oily Skin'));
+      await tester.pumpAndSettle();
+      expect(find.text('Oily'), findsOneWidget);
 
       // Account hairline Track your order row routes straight to Orders tab
       state.setSelectedTab(4);

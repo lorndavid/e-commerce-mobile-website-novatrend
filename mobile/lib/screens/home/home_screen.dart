@@ -363,27 +363,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
-            NovaMaxWidth(
-              maxWidth: maxW,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  NovaSectionHeader(
-                    eyebrow: l10n.skinConcernsEyebrow,
-                    title: l10n.skinConcernsTitle,
-                    padding: EdgeInsets.fromLTRB(hPad, 28, hPad, 12),
-                  ),
-                  HomeSkinTypesSection(
-                    horizontalPadding: hPad,
-                    apiOrigin: state.apiOrigin,
-                    onSelectSkinType: (skinType) {
-                      NovaMotion.hapticSelection();
-                      state.openShopWithFilters(skinType: skinType);
-                    },
-                  ),
-                ],
-              ),
-            ),
             if (featured.isNotEmpty)
               NovaMaxWidth(
                 maxWidth: maxW,
