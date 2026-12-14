@@ -205,6 +205,10 @@ class _NovaNavTab extends StatelessWidget {
               AnimatedDefaultTextStyle(
                 duration: dur,
                 style: TextStyle(
+                  fontFamily: isKhmer
+                      ? NovaTypography.khmerFamily
+                      : NovaTypography.sansFamily,
+                  fontFamilyFallback: NovaTypography.khmerFallback,
                   fontSize: isKhmer ? 10 : 10.5,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   color: selected

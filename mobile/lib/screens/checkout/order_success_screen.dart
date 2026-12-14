@@ -714,14 +714,19 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
           label,
           style: const TextStyle(fontSize: 12, color: NovaColors.inkSecondary),
         ),
-        const Spacer(),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontFamily: mono ? 'monospace' : null,
-            fontWeight: FontWeight.w700,
-            color: highlight ? NovaColors.greenPrimary : NovaColors.inkPrimary,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontFamily: mono ? 'monospace' : null,
+              fontWeight: FontWeight.w700,
+              color: highlight ? NovaColors.greenPrimary : NovaColors.inkPrimary,
+            ),
           ),
         ),
       ],

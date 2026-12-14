@@ -893,10 +893,13 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
     );
-    const labelStyle = TextStyle(
+    final labelStyle = TextStyle(
+      fontFamily:
+          s.isKhmer ? NovaTypography.khmerFamily : NovaTypography.sansFamily,
+      fontFamilyFallback: NovaTypography.khmerFallback,
       fontSize: 15,
       fontWeight: FontWeight.w600,
-      letterSpacing: -0.1,
+      letterSpacing: s.isKhmer ? 0 : -0.1,
     );
 
     if (_isExpired || _isFailed) {
