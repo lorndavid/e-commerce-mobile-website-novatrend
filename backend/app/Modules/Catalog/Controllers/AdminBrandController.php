@@ -23,7 +23,8 @@ class AdminBrandController extends Controller
         }
 
         if ($request->filled('search')) {
-            $query->where('name', 'like', '%'.$request->string('search')->toString().'%');
+            $term = '%'.$request->string('search')->toString().'%';
+            $query->where(fn ($q) => $q->where('name', 'like', $term)->orWhere('country', 'like', $term));
         }
 
         $brands = $query->orderBy('name')->paginate($request->integer('per_page', 20));

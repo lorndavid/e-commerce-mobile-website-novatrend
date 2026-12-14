@@ -34,6 +34,11 @@ class NovaTrendRepository {
     return (env.data as Map<String, dynamic>?) ?? const {};
   }
 
+  Future<Map<String, dynamic>> getCatalogPulse() async {
+    final env = await client.get('/catalog/pulse');
+    return (env.data as Map<String, dynamic>?) ?? const {};
+  }
+
   Future<Map<String, dynamic>> getHomeRaw() async {
     final env = await client.get('/home');
     return (env.data as Map<String, dynamic>?) ?? const {};

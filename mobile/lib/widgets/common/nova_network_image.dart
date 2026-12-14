@@ -12,6 +12,7 @@ class NovaNetworkImage extends StatelessWidget {
     super.key,
     required this.url,
     this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
     this.width,
     this.height,
     this.borderRadius,
@@ -26,6 +27,7 @@ class NovaNetworkImage extends StatelessWidget {
 
   final String url;
   final BoxFit fit;
+  final Alignment alignment;
   final double? width;
   final double? height;
   final BorderRadius? borderRadius;
@@ -45,6 +47,7 @@ class NovaNetworkImage extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
+        alignment: alignment,
         fadeInDuration: const Duration(milliseconds: 220),
         fadeOutDuration: const Duration(milliseconds: 100),
         placeholder: (_, _) => _loadingPlaceholder(),
@@ -59,6 +62,7 @@ class NovaNetworkImage extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
+        alignment: alignment,
         semanticLabel: semanticLabel,
         gaplessPlayback: true,
         frameBuilder: (context, img, frame, wasSync) {

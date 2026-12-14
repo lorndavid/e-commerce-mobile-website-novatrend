@@ -32,6 +32,7 @@ export function BatchesExpiryPage() {
   const pushToast = useAdminToastStore((s) => s.pushToast);
   const queryClient = useQueryClient();
 
+  const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [expiryMode, setExpiryMode] = useState<ExpiryFilterMode>('all');
   const [page, setPage] = useState(1);
@@ -40,14 +41,16 @@ export function BatchesExpiryPage() {
   const [quantityChange, setQuantityChange] = useState<string>('-1');
   const [reason, setReason] = useState('');
 
-  const isNearWindow = expiryMode === '30d' || expiryMode === '60d' || expiryMode === '90d';
+  const expiryDays =
+    expiryMode === '30d' ? 30 : expiryMode === '60d' ? 60 : expiryMode === '90d' ? 90 : undefined;
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-batches', { statusFilter, expiryMode, page }],
+    queryKey: ['admin-batches', { search, statusFilter, expiryMode, page }],
     queryFn: () =>
       batchApi.getBatches({
+        search: search.trim() || undefined,
         status: statusFilter || undefined,
-        near_expiry: isNearWindow ? true : undefined,
+        expiry_days: expiryDays,
         expired: expiryMode === 'expired' ? true : undefined,
         page,
       }),
@@ -236,7 +239,18 @@ export function BatchesExpiryPage() {
       />
 
       {/* Filter Bar */}
-      <div className="grid grid-cols-1 gap-3 border border-[#E5E9E5] bg-white p-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 border border-[#E5E9E5] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <TextInput
+          type="search"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
+          placeholder="Search product, SKU, batch #..."
+          aria-label="Search batches"
+        />
+
         <SelectInput
           value={expiryMode}
           onChange={(e) => {
@@ -516,6 +530,7 @@ export function StockMovementsPage() {
           <option value="order_reserve">Order FEFO Reservation</option>
           <option value="order_release">Order Reservation Release</option>
           <option value="order_commit">Order Shipped / Committed (-)</option>
+          <option value="return_in">Customer Return In (+)</option>
           <option value="adjustment_in">Manual Adjustment In (+)</option>
           <option value="adjustment_out">Manual Adjustment Out (-)</option>
         </SelectInput>

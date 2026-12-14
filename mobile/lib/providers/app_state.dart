@@ -155,6 +155,8 @@ class AppState extends ChangeNotifier {
   PendingPayWayOrder? _pendingPayWayOrder;
   String? _queuedTrackOrderNumber;
   int _ordersRevision = 0;
+  String? _lastCatalogVersion;
+  DateTime? _lastPulseCheckAt;
   List<String> _recentViewedSlugs = const [];
   List<RecentOrderEntry> _recentOrders = const [];
 
@@ -508,6 +510,34 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       // Keep last known store exchange rate
     }
+  }
+
+  /// Checks `/catalog/pulse` on resume/tab focus and reloads `/home` when Admin
+  /// updates products, stock, prices, brands, categories, or banners.
+  Future<bool> syncCatalogPulseIfChanged({bool force = false}) async {
+    final now = DateTime.now();
+    if (!force &&
+        _lastPulseCheckAt != null &&
+        now.difference(_lastPulseCheckAt!).inSeconds < 8) {
+      return false;
+    }
+    _lastPulseCheckAt = now;
+    try {
+      final pulse = await repository.getCatalogPulse();
+      final nextVersion = pulse['catalog_version']?.toString() ?? '';
+      if (nextVersion.isEmpty) return false;
+      final changed = _lastCatalogVersion != null && _lastCatalogVersion != nextVersion;
+      _lastCatalogVersion = nextVersion;
+      final rate = double.tryParse(pulse['usd_to_khr_rate']?.toString() ?? '');
+      if (rate != null && rate > 0) _exchangeRate = rate;
+      if (changed) {
+        await loadHome();
+        return true;
+      }
+    } catch (_) {
+      // Offline / transient network errors should never interrupt browsing
+    }
+    return false;
   }
 
   Future<void> setLanguage(String lang) async {

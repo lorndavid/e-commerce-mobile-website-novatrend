@@ -1,10 +1,12 @@
 import { apiClient } from './api-client';
 import type {
+  AbaExchangeRateInfo,
   ApiEnvelope,
   CustomerAddress,
   OrderRecord,
   PaymentMethodType,
   PayWayCheckoutInstructions,
+  PayWayTransactionDetail,
   PayWayVerificationResult,
 } from '../types/api';
 import { usePreferencesStore } from '../stores/preferences-store';
@@ -78,6 +80,41 @@ export const checkoutApi = {
       '/payments/aba-payway/verify',
       payload
     );
+    return data.data;
+  },
+
+  async closePayWayPayment(payload: {
+    order_number: string;
+    tran_id?: string;
+    email?: string;
+    phone?: string;
+  }): Promise<{ order_number: string; tran_id: string; closed: boolean; message: string }> {
+    const { data } = await apiClient.post<
+      ApiEnvelope<{ order_number: string; tran_id: string; closed: boolean; message: string }>
+    >('/payments/aba-payway/close', payload);
+    return data.data;
+  },
+
+  async getPayWayTransactionDetail(payload: {
+    order_number: string;
+    tran_id?: string;
+    email?: string;
+    phone?: string;
+  }): Promise<PayWayTransactionDetail> {
+    const { data } = await apiClient.post<ApiEnvelope<PayWayTransactionDetail>>(
+      '/payments/aba-payway/transaction-detail',
+      payload
+    );
+    return data.data;
+  },
+
+  async getAbaExchangeRate(): Promise<AbaExchangeRateInfo> {
+    const { data } = await apiClient.get<ApiEnvelope<AbaExchangeRateInfo>>(
+      '/payments/aba-payway/exchange-rate'
+    );
+    if (data.data?.usd_to_khr_rate) {
+      usePreferencesStore.getState().setExchangeRate(data.data.usd_to_khr_rate);
+    }
     return data.data;
   },
 

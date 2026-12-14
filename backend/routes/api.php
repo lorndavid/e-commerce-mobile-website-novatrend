@@ -3,6 +3,7 @@
 use App\Http\Responses\ApiResponse;
 use App\Modules\Authentication\Controllers\AuthController;
 use App\Modules\Authentication\Controllers\GoogleAuthController;
+use App\Modules\Catalog\Controllers\AdminBannerController;
 use App\Modules\Catalog\Controllers\AdminBrandController;
 use App\Modules\Catalog\Controllers\AdminCategoryController;
 use App\Modules\Catalog\Controllers\AdminProductController;
@@ -43,6 +44,7 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
     Route::get('/docs', [OpenApiController::class, 'spec']);
 
     // Public Customer Catalog APIs
+    Route::get('/catalog/pulse', [PublicCatalogController::class, 'pulse']);
     Route::get('/home', [PublicCatalogController::class, 'home']);
     Route::get('/products', [PublicCatalogController::class, 'products']);
     Route::get('/products/{slug}', [PublicCatalogController::class, 'productShow']);
@@ -111,6 +113,7 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
 
     // Admin APIs (Protected by Sanctum + EnsureAdminAccess + Permission Middleware)
     Route::prefix('admin')->middleware(['auth:sanctum', 'admin'])->group(function () {
+        Route::get('/live-summary', [AdminReportController::class, 'liveSummary']);
         Route::get('/dashboard', [AdminReportController::class, 'dashboard'])
             ->middleware('permission:dashboard.view');
 
@@ -133,6 +136,10 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
         // Brands CRUD
         Route::apiResource('brands', AdminBrandController::class)
             ->middleware('permission:brands.manage');
+
+        // Banners CRUD
+        Route::apiResource('banners', AdminBannerController::class)
+            ->middleware('permission:banners.manage');
 
         // Customers CRUD
         Route::get('/customers', [AdminCustomerController::class, 'index'])

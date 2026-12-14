@@ -6,30 +6,32 @@
     --nt-green-dark: #103D2D;
     --nt-green-secondary: #2F7655;
     --nt-green-soft: #F1F6F3;
-    --nt-bg-main: #FFFFFF;
-    --nt-bg-secondary: #FAFBFA;
-    --nt-bg-hover: #F4F7F5;
-    --nt-text-primary: #111111;
-    --nt-text-secondary: #5F665F;
-    --nt-text-muted: #858B85;
-    --nt-border: #E7EAE7;
+    --nt-bg-main: #FCFDFB;
+    --nt-bg-surface: #FFFFFF;
+    --nt-bg-secondary: #F7F9F7;
+    --nt-bg-hover: #F1F4F1;
+    --nt-text-primary: #171B18;
+    --nt-text-secondary: #626B64;
+    --nt-text-muted: #929A93;
+    --nt-border: #E7EBE7;
+    --nt-border-strong: #D7DED8;
   }
 
   html {
-    font-family: 'Inter', 'Manrope', 'Battambang', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    color: #111111;
-    background-color: #FFFFFF;
+    font-family: 'Inter', 'Manrope', 'Noto Sans Khmer', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: #171B18;
+    background-color: #FCFDFB;
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3, h4 {
-    font-family: 'Manrope', 'Inter', 'Battambang', sans-serif;
+    font-family: 'Manrope', 'Inter', 'Noto Sans Khmer', sans-serif;
     letter-spacing: -0.02em;
   }
 
   .font-display {
-    font-family: 'Manrope', 'Inter', 'Battambang', sans-serif;
+    font-family: 'Manrope', 'Inter', 'Noto Sans Khmer', sans-serif;
     letter-spacing: -0.025em;
   }
 
@@ -37,6 +39,14 @@
     font-family: 'Barlow Condensed', 'Antonio', 'Manrope', sans-serif;
     font-weight: 700;
     letter-spacing: -0.015em;
+  }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
   }
 
   @keyframes ntCinemaDrift {

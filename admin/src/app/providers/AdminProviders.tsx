@@ -7,8 +7,8 @@ export function AdminProviders({ children }: { children: ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 15_000,
-            refetchOnWindowFocus: false,
+            staleTime: 10_000,
+            refetchOnWindowFocus: true,
             retry: 1,
           },
         },

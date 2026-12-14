@@ -23,6 +23,7 @@ export function BrandsManagementPage() {
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingBrand, setEditingBrand] = useState<Brand | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Brand | null>(null);
@@ -41,7 +42,9 @@ export function BrandsManagementPage() {
     queryFn: () => brandApi.getBrands({ search: search || undefined }),
   });
 
-  const brands = data?.brands ?? [];
+  const brands = (data?.brands ?? []).filter((b) =>
+    statusFilter ? b.status === statusFilter : true
+  );
 
   const openCreate = () => {
     setEditingBrand(null);
@@ -221,15 +224,23 @@ export function BrandsManagementPage() {
         }
       />
 
-      <div className="border border-[#E5E9E5] bg-white p-4">
+      <div className="grid grid-cols-1 gap-3 border border-[#E5E9E5] bg-white p-4 sm:grid-cols-2">
         <TextInput
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search brand name or country..."
           aria-label="Search brand name"
-          className="max-w-sm"
         />
+        <SelectInput
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          aria-label="Filter by brand status"
+        >
+          <option value="">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </SelectInput>
       </div>
 
       <DataTable

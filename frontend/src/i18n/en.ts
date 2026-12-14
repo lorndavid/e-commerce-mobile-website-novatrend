@@ -26,8 +26,8 @@ export const en = {
     heroTitle: 'Discover Better Skincare. Experience Authentic Beauty.',
     heroSubtitle:
       'Explore carefully selected international skincare and cosmetics, with batch-verified inventory and trusted delivery across Cambodia.',
-    shopNow: 'SHOP COLLECTION',
-    exploreBrands: 'EXPLORE BRANDS',
+    shopNow: 'Shop Collection',
+    exploreBrands: 'Explore Brands',
     brandsTitle: 'International Beauty Brands',
     brandsSubtitle: 'Discover carefully selected skincare and cosmetics from international brands.',
     viewAllBrands: 'View All Brands',
@@ -109,6 +109,7 @@ export const en = {
     sortPriceAsc: 'Price: Low to High',
     sortPriceDesc: 'Price: High to Low',
     sortNameAsc: 'Name: A to Z',
+    sortNameDesc: 'Name: Z to A',
     showingResults: 'Showing products',
     noResultsTitle: 'No matching beauty products found',
     noResultsDesc: 'Try adjusting your search keywords or clearing active filters.',

@@ -356,8 +356,41 @@ class Product {
   }
 }
 
+class BannerModel {
+  const BannerModel({
+    required this.id,
+    required this.title,
+    this.subtitle,
+    this.imageUrl,
+    this.linkUrl,
+    this.position = 'home_hero',
+    this.sortOrder = 0,
+  });
+
+  final int id;
+  final String title;
+  final String? subtitle;
+  final String? imageUrl;
+  final String? linkUrl;
+  final String position;
+  final int sortOrder;
+
+  factory BannerModel.fromJson(Map<String, dynamic> json) {
+    return BannerModel(
+      id: _toInt(json['id']),
+      title: json['title']?.toString() ?? '',
+      subtitle: json['subtitle']?.toString(),
+      imageUrl: json['image_url']?.toString(),
+      linkUrl: json['link_url']?.toString(),
+      position: json['position']?.toString() ?? 'home_hero',
+      sortOrder: _toInt(json['sort_order']),
+    );
+  }
+}
+
 class HomePageData {
   const HomePageData({
+    this.banners = const [],
     this.featuredBrands = const [],
     this.categories = const [],
     this.featuredProducts = const [],
@@ -365,6 +398,7 @@ class HomePageData {
     this.usdToKhrRate = 4100.0,
   });
 
+  final List<BannerModel> banners;
   final List<Brand> featuredBrands;
   final List<Category> categories;
   final List<Product> featuredProducts;
@@ -393,6 +427,12 @@ class HomePageData {
         : null;
 
     return HomePageData(
+      banners: json['banners'] is List
+          ? (json['banners'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(BannerModel.fromJson)
+              .toList()
+          : const [],
       featuredBrands: json['featured_brands'] is List
           ? (json['featured_brands'] as List)
               .whereType<Map<String, dynamic>>()

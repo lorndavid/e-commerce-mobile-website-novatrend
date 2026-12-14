@@ -383,3 +383,39 @@ export interface OrderTrackingResponse {
     }[];
   }[];
 }
+
+export interface CatalogPulse {
+  catalog_version: string;
+  active_products_count: number;
+  usd_to_khr_rate: string;
+  server_time: string;
+}
+
+export interface AbaExchangeRateInfo {
+  source: string;
+  usd_to_khr_rate: string;
+  buy_rate?: string | null;
+  sell_rate?: string | null;
+  fetched_at: string;
+}
+
+export interface PayWayTransactionDetail {
+  tran_id: string;
+  payment_status_code?: number;
+  payment_status: string;
+  total_amount: string;
+  original_amount?: string;
+  refund_amount?: string;
+  discount_amount?: string;
+  payment_amount?: string;
+  payment_currency?: string;
+  apv?: string | null;
+  transaction_date?: string | null;
+  transaction_operations?: Array<{
+    transaction_type?: string;
+    status?: string;
+    amount?: string;
+    bank_ref?: string;
+    created_date?: string;
+  }>;
+}

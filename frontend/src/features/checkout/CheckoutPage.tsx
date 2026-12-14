@@ -34,6 +34,8 @@ import { useCurrency } from '../../hooks/useCurrency';
 import { useTranslation } from '../../hooks/useTranslation';
 import { usePayWayPlugin } from '../../hooks/usePayWayPlugin';
 import { cleanCatalogLabel } from '../../utils/visuals';
+import { recordRecentDeviceOrder } from '../../utils/recentOrders';
+import { formatDisplayPrice } from '../../utils/currency';
 import type {
   OrderRecord,
   PaymentMethodType,
@@ -198,6 +200,8 @@ export function CheckoutPage() {
   );
   const [paywayErrorMessage, setPaywayErrorMessage] = useState<string | null>(null);
   const [checkoutPrepareError, setCheckoutPrepareError] = useState<string | null>(null);
+  const [isClosingPayWay, setIsClosingPayWay] = useState(false);
+  const exchangeRate = usePreferencesStore((s) => s.exchangeRate);
   const [showPromoField, setShowPromoField] = useState(() =>
     Boolean(sessionStorage.getItem('novatrend_coupon_code'))
   );
@@ -265,6 +269,12 @@ export function CheckoutPage() {
     );
 
   const items = cart?.items ?? [];
+
+  useEffect(() => {
+    if (selectedPaymentMethod === 'aba_payway' && typeof checkoutApi.getAbaExchangeRate === 'function') {
+      void checkoutApi.getAbaExchangeRate().catch(() => {});
+    }
+  }, [selectedPaymentMethod]);
 
   useEffect(() => {
     return () => {
@@ -560,6 +570,11 @@ export function CheckoutPage() {
         `novatrend_order_${createdOrder.order_number}`,
         JSON.stringify(sanitizeOrderForStorage(createdOrder))
       );
+      recordRecentDeviceOrder({
+        order_number: createdOrder.order_number,
+        grand_total: createdOrder.financials.grand_total,
+        placed_at: createdOrder.placed_at,
+      });
       void queryClient.invalidateQueries({ queryKey: ['cart'] });
       void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
 
@@ -654,6 +669,30 @@ export function CheckoutPage() {
     }
   };
 
+  const handleClosePayWaySession = async () => {
+    if (!activePayWayOrder || typeof checkoutApi.closePayWayPayment !== 'function') return;
+    setIsClosingPayWay(true);
+    try {
+      const res = await checkoutApi.closePayWayPayment({
+        order_number: activePayWayOrder.order_number,
+        tran_id: paywaySession?.tran_id,
+        email: activePayWayOrder.customer.email ?? undefined,
+        phone: activePayWayOrder.customer.phone ?? undefined,
+      });
+      setPaywayStage('cancelled');
+      setPaywayErrorMessage(res.message || 'Payment session closed cleanly.');
+      pushToast({ type: 'info', title: 'ABA PayWay session closed' });
+    } catch (err) {
+      pushToast({
+        type: 'error',
+        title: 'Unable to close session',
+        description: extractApiErrorMessage(err),
+      });
+    } finally {
+      setIsClosingPayWay(false);
+    }
+  };
+
   const isInlinePayWayMode = Boolean(activePayWayOrder && paywaySession);
 
   const hasShippingInfo = Boolean(
@@ -674,9 +713,11 @@ export function CheckoutPage() {
   const reviewShipping = activePayWayOrder
     ? formatPrice(activePayWayOrder.financials.shipping_fee)
     : formatPrice('2.00');
-  const reviewGrandTotal = activePayWayOrder
-    ? formatPrice(activePayWayOrder.financials.grand_total)
-    : formatPrice((Number(cart?.subtotal ?? 0) + 2).toFixed(2));
+  const reviewGrandTotalNum = activePayWayOrder
+    ? activePayWayOrder.financials.grand_total
+    : (Number(cart?.subtotal ?? 0) + 2).toFixed(2);
+  const reviewGrandTotal = formatPrice(reviewGrandTotalNum);
+  const reviewKhrEstimate = formatDisplayPrice(reviewGrandTotalNum, 'KHR', exchangeRate);
 
   return (
     <div className="bg-white py-5 sm:py-8">
@@ -1196,6 +1237,14 @@ export function CheckoutPage() {
                     <dt>Total</dt>
                     <dd>{reviewGrandTotal}</dd>
                   </div>
+                  {selectedPaymentMethod === 'aba_payway' && (
+                    <div className="flex justify-between text-[11px] text-[#626B64]">
+                      <dt>ABA Exchange Reference</dt>
+                      <dd className="tabular-nums">
+                        $1 = {Math.round(Number(exchangeRate) || 4100).toLocaleString()} ៛ ({reviewKhrEstimate})
+                      </dd>
+                    </div>
+                  )}
                 </dl>
 
                 {isInlinePayWayMode ? (
@@ -1217,6 +1266,8 @@ export function CheckoutPage() {
                     }
                     onRetryPrepare={() => void handleRetryPrepare()}
                     onReloadPlugin={() => void reloadPlugin()}
+                    onCloseTransaction={() => void handleClosePayWaySession()}
+                    isClosingTransaction={isClosingPayWay}
                   />
                 ) : (
                   <button

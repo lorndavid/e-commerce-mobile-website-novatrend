@@ -131,7 +131,7 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
     usePreferencesStore.getState().setLanguage('km');
     renderWithProviders(<ProductCard product={sampleProduct} />);
 
-    expect(screen.getByText('មានក្នុងស្តុក')).toBeInTheDocument();
+    expect(screen.getByText('14% off')).toBeInTheDocument();
     expect(screen.getByText('ដាក់ចូលកន្ត្រក')).toBeInTheDocument();
   });
 
@@ -200,9 +200,19 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
     expect(retried).toBe(true);
   });
 
-  it('renders video-inspired HomePage editorial sections, interactive carousels, and USD pricing', async () => {
+  it('renders Mobile-matching HomePage sections, dynamic Admin banners, product-type tabs, and USD pricing', async () => {
     vi.spyOn(productApi, 'getHome').mockResolvedValue({
-      banners: [],
+      banners: [
+        {
+          id: 10,
+          title: 'Admin Botanical Hero',
+          subtitle: 'Synced live from Admin Console',
+          image_url: '/images/hero-novatrend-skin.jpg',
+          link_url: '/shop?category=skincare',
+          position: 'home_hero',
+          sort_order: 1,
+        },
+      ],
       currency_info: {
         default_currency: 'USD',
         display_currencies: ['USD'],
@@ -238,19 +248,22 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
 
     renderWithProviders(<HomePage />);
 
-    expect(await screen.findByText(/SCIENCE-DRIVEN/i)).toBeInTheDocument();
-    expect(screen.getByText('NOVATREND SKIN')).toBeInTheDocument();
-    expect(screen.getByText(/TRANSFORMING SKIN HEALTH/i)).toBeInTheDocument();
-    expect(screen.getByText('LOVED BY REAL SKIN')).toBeInTheDocument();
-    expect(screen.getByText('WHAT OUR CUSTOMERS SAY')).toBeInTheDocument();
-    expect(screen.getByText(/GLOW STARTS HERE/i)).toBeInTheDocument();
-    expect(screen.getByText('OUR COLLECTIONS')).toBeInTheDocument();
-    expect(screen.queryByText(/Private List/i)).not.toBeInTheDocument();
+    // Renders Admin-synced hero first + switches cleanly to curated botanical slide
+    expect(await screen.findByText('Admin Botanical Hero')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Next hero slide/i }));
+    expect(screen.getByText('Your Skin, Naturally Refined.')).toBeInTheDocument();
 
-    // Formula carousel navigation switches active formula card
-    expect(screen.getByText('Panthenol B5 + Centella Complex')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Next formula slide/i }));
-    expect(screen.getByText('Bio-Peptide Sculpting Formula')).toBeInTheDocument();
+    // Renders Mobile-parity sections without fake reviews or 4.8-star spam
+    expect(screen.getByText('Shop All')).toBeInTheDocument();
+    expect(screen.getByText('Shop by Product Type')).toBeInTheDocument();
+    expect(screen.getByText('Shop by Active Ingredient')).toBeInTheDocument();
+    expect(screen.getByText('Shop by Skin Concern')).toBeInTheDocument();
+    expect(screen.queryByText(/EMMA CRISTINE/i)).not.toBeInTheDocument();
+
+    // Product Type underline tabs respond interactively
+    fireEvent.click(screen.getByRole('tab', { name: 'Serums' }));
+    expect(screen.getAllByText('Advanced Snail 96 Mucin Power Essence').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('14% off').length).toBeGreaterThan(0);
   });
 
   it('portals Header navigation drawer to document.body outside sticky backdrop-blur header', () => {

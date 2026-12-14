@@ -111,6 +111,7 @@ export const km: TranslationDictionary = {
     sortPriceAsc: 'តម្លៃ៖ ទាប ទៅ ខ្ពស់',
     sortPriceDesc: 'តម្លៃ៖ ខ្ពស់ ទៅ ទាប',
     sortNameAsc: 'ឈ្មោះ៖ A ដល់ Z',
+    sortNameDesc: 'ឈ្មោះ៖ Z ដល់ A',
     showingResults: 'បង្ហាញផលិតផល',
     noResultsTitle: 'រកមិនឃើញផលិតផលដែលត្រូវនឹងការស្វែងរកទេ',
     noResultsDesc: 'សូមសាកល្បងប្តូរពាក្យស្វែងរក ឬសម្អាតតម្រង។',

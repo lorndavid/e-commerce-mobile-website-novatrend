@@ -18,6 +18,7 @@ export const km: AdminTranslationDict = {
     products: 'ផលិតផល',
     categories: 'ប្រភេទទំនិញ',
     brands: 'ម៉ាកផលិតផល',
+    banners: 'បដា និងរូបភាពមុខ',
     orders: 'ការកម្មង់ទិញ',
     payments: 'ការទូទាត់ប្រាក់',
     customers: 'អតិថិជន',

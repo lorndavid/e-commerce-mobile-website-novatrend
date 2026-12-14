@@ -16,6 +16,7 @@ export const en = {
     products: 'Products',
     categories: 'Categories',
     brands: 'Brands',
+    banners: 'Banners & Hero',
     orders: 'Orders',
     payments: 'Payments',
     customers: 'Customers',

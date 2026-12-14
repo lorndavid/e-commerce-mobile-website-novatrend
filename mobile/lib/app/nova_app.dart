@@ -33,7 +33,7 @@ class NovaTrendApp extends StatefulWidget {
   State<NovaTrendApp> createState() => _NovaTrendAppState();
 }
 
-class _NovaTrendAppState extends State<NovaTrendApp> {
+class _NovaTrendAppState extends State<NovaTrendApp> with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   final GlobalKey<ScaffoldMessengerState> _messengerKey =
       GlobalKey<ScaffoldMessengerState>();
@@ -48,6 +48,7 @@ class _NovaTrendAppState extends State<NovaTrendApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _ownsDeepLinkService = widget.deepLinkService == null;
     _deepLinks = widget.deepLinkService ?? NovaDeepLinkService();
     _deepLinkSub = _deepLinks.payWayCallbacks.listen(_handlePayWayCallback);
@@ -66,7 +67,15 @@ class _NovaTrendAppState extends State<NovaTrendApp> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(widget.appState.syncCatalogPulseIfChanged());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _deepLinkSub?.cancel();
     _googleAuthSub?.cancel();
     if (_ownsDeepLinkService) {

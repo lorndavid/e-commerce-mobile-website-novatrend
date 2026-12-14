@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Truck, RefreshCw, Clock, Edit3, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
@@ -20,6 +21,7 @@ import { formatPhnomPenhDateTime } from '../../utils/date';
 import type { AdminShipmentRecord, DeliveryProvider } from '../../types/admin';
 
 export function DeliveryShipmentsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const pushToast = useAdminToastStore((s) => s.pushToast);
   const queryClient = useQueryClient();
 
@@ -49,9 +51,23 @@ export function DeliveryShipmentsPage() {
   const [providerCode, setProviderCode] = useState('');
   const [providerPhone, setProviderPhone] = useState('');
   const [providerEmail, setProviderEmail] = useState('');
+  const [trackingUrlTemplate, setTrackingUrlTemplate] = useState('');
   const [providerStatus, setProviderStatus] =
     useState<DeliveryProvider['integration_status']>('manual');
   const [providerActive, setProviderActive] = useState(true);
+
+  useEffect(() => {
+    const createParam = searchParams.get('create');
+    const orderParam = Number(searchParams.get('order_id') ?? '0');
+    if (createParam === '1' || orderParam > 0) {
+      if (orderParam > 0) setOrderId(orderParam);
+      setCreateModalOpen(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete('create');
+      next.delete('order_id');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const { data: providers = [] } = useQuery({
     queryKey: ['admin-delivery-providers'],
@@ -163,6 +179,7 @@ export function DeliveryShipmentsPage() {
     setProviderCode('');
     setProviderPhone('');
     setProviderEmail('');
+    setTrackingUrlTemplate('');
     setProviderStatus('manual');
     setProviderActive(true);
     setProviderModalOpen(true);
@@ -174,6 +191,7 @@ export function DeliveryShipmentsPage() {
     setProviderCode(p.code);
     setProviderPhone(p.contact_phone ?? '');
     setProviderEmail(p.contact_email ?? '');
+    setTrackingUrlTemplate(p.tracking_url_template ?? '');
     setProviderStatus(p.integration_status);
     setProviderActive(p.is_active);
     setProviderModalOpen(true);
@@ -186,7 +204,7 @@ export function DeliveryShipmentsPage() {
         code: providerCode.trim(),
         contact_phone: providerPhone.trim() || null,
         contact_email: providerEmail.trim() || null,
-        tracking_url_template: null,
+        tracking_url_template: trackingUrlTemplate.trim() || null,
         integration_status: providerStatus,
         is_active: providerActive,
       };
@@ -697,6 +715,19 @@ export function DeliveryShipmentsPage() {
               />
             </FormField>
           </div>
+
+          <FormField
+            label="Tracking URL Template"
+            htmlFor="dp-track-url"
+            hint="Optional template with {tracking} placeholder (e.g. https://track.jtexpress.com.kh/{tracking})."
+          >
+            <TextInput
+              id="dp-track-url"
+              value={trackingUrlTemplate}
+              onChange={(e) => setTrackingUrlTemplate(e.target.value)}
+              placeholder="https://track.example.com/{tracking}"
+            />
+          </FormField>
 
           <FormField label="Integration Mode" htmlFor="dp-mode">
             <SelectInput

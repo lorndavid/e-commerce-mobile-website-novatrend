@@ -72,6 +72,15 @@ class CatalogQueryService
             });
         }
 
+        if ($request->boolean('in_stock')) {
+            $today = now()->toDateString();
+            $query->whereHas('activeVariants.batches', function ($q) use ($today) {
+                $q->where('status', 'active')
+                    ->whereDate('expiry_date', '>', $today)
+                    ->whereRaw('(remaining_quantity - reserved_quantity) > 0');
+            });
+        }
+
         if ($request->filled('min_price') || $request->filled('max_price')) {
             $minPrice = $request->input('min_price');
             $maxPrice = $request->input('max_price');

@@ -578,3 +578,71 @@ export interface SettingItem {
   description: string | null;
   is_public: boolean;
 }
+
+export interface BannerRecord {
+  id: number;
+  title: string;
+  subtitle: string | null;
+  image_path: string;
+  image_url: string;
+  link_url: string | null;
+  position: string;
+  sort_order: number;
+  is_active: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+export interface LiveSummaryData {
+  pending_orders: number;
+  pending_aba_payments: number;
+  low_stock_variants_count: number;
+  near_expiry_batches_count: number;
+  latest_order_id: number | null;
+  latest_order_number: string | null;
+  latest_paid_payment_id: number | null;
+  latest_paid_order_number: string | null;
+  latest_activity_id: number | null;
+  server_time: string;
+}
+
+export interface PayWayTransactionDetail {
+  tran_id: string;
+  payment_status: string;
+  apv: string | null;
+  total_amount: string;
+  original_amount?: string;
+  refund_amount?: string;
+  payment_amount?: string;
+  payment_currency?: string;
+  transaction_date?: string | null;
+  transaction_operations?: {
+    transaction_type?: string;
+    amount?: string;
+    status?: string;
+    created_date?: string;
+    bank_ref?: string;
+  }[];
+}
+
+export interface PayWayGatewayListResponse {
+  from_date: string;
+  to_date: string;
+  page: string;
+  pagination: string;
+  items: {
+    transaction_id: string;
+    transaction_date: string | null;
+    apv: string | null;
+    payment_status: string;
+    state: string;
+    total_amount: string;
+    original_currency: string;
+    payment_amount: string;
+    payment_currency: string | null;
+    refund_amount: string;
+    payment_type: string | null;
+    bank_name: string | null;
+    payer_account: string | null;
+  }[];
+}

@@ -32,6 +32,10 @@ import {
   AlertTriangle,
   Clock,
   CheckCircle2,
+  Image as ImageIcon,
+  RefreshCw,
+  Pause,
+  Play,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -111,6 +115,9 @@ export function AdminLayout() {
   const { user, hasAnyPermission } = usePermissions();
   const sidebarCollapsed = useAdminUiStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useAdminUiStore((s) => s.toggleSidebar);
+  const liveSyncEnabled = useAdminUiStore((s) => s.liveSyncEnabled);
+  const toggleLiveSync = useAdminUiStore((s) => s.toggleLiveSync);
+  const lastSyncedAt = useAdminUiStore((s) => s.lastSyncedAt);
   const clearSession = useAdminAuthStore((s) => s.clearSession);
   const pushToast = useAdminToastStore((s) => s.pushToast);
 
@@ -119,6 +126,7 @@ export function AdminLayout() {
   const [searchFocused, setSearchFocused] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [manualSyncing, setManualSyncing] = useState(false);
 
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
   const mainContentRef = useRef<HTMLDivElement>(null);
@@ -128,14 +136,23 @@ export function AdminLayout() {
   const location = useLocation();
   const queryClient = useQueryClient();
 
-  const canViewDashboard = Boolean(user && isAuthorizedStaffUser(user) && hasAnyPermission(['dashboard.view']));
+  const isStaffSession = Boolean(user && isAuthorizedStaffUser(user));
+  const canViewDashboard = Boolean(isStaffSession && hasAnyPermission(['dashboard.view']));
+
+  const { data: liveSummary } = useQuery({
+    queryKey: ['admin-live-summary'],
+    queryFn: () => dashboardApi.getLiveSummary(),
+    enabled: isStaffSession,
+    staleTime: 2_500,
+    refetchInterval: liveSyncEnabled ? 4_000 : false,
+  });
 
   const { data: liveDashboard } = useQuery({
     queryKey: ['admin-dashboard'],
     queryFn: () => dashboardApi.getOverview(),
     enabled: canViewDashboard,
     staleTime: 2_500,
-    refetchInterval: 4_000,
+    refetchInterval: liveSyncEnabled ? 4_000 : false,
   });
 
   const seenPaidPaymentIdsRef = useRef<Set<number> | null>(null);
@@ -173,7 +190,9 @@ export function AdminLayout() {
       queryClient.invalidateQueries({ queryKey: ['admin-order-detail'] });
       queryClient.invalidateQueries({ queryKey: ['admin-payments'] });
       queryClient.invalidateQueries({ queryKey: ['admin-sales-report'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-report-sales'] });
       queryClient.invalidateQueries({ queryKey: ['admin-inventory-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-live-summary'] });
     }
   }, [liveDashboard?.recent_orders, pushToast, queryClient]);
 
@@ -211,7 +230,9 @@ export function AdminLayout() {
       queryClient.invalidateQueries({ queryKey: ['admin-order-detail'] });
       queryClient.invalidateQueries({ queryKey: ['admin-payments'] });
       queryClient.invalidateQueries({ queryKey: ['admin-sales-report'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-report-sales'] });
       queryClient.invalidateQueries({ queryKey: ['admin-inventory-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-live-summary'] });
     }
   }, [liveDashboard?.recent_paid_payments, pushToast, queryClient]);
 
@@ -278,6 +299,12 @@ export function AdminLayout() {
           to: '/admin/brands',
           icon: Award,
           permissions: ['brands.manage'],
+        },
+        {
+          label: t.nav.banners,
+          to: '/admin/banners',
+          icon: ImageIcon,
+          permissions: ['banners.manage'],
         },
       ],
     },
@@ -431,12 +458,34 @@ export function AdminLayout() {
       .slice(0, 6);
   }, [searchQuery, permittedFlatItems]);
 
-  const alertCount = liveDashboard
-    ? Number(liveDashboard.summary.pending_orders > 0 ? 1 : 0) +
-      Number((liveDashboard.summary.pending_aba_payments_count ?? 0) > 0 ? 1 : 0) +
-      Number(liveDashboard.summary.low_stock_variants_count > 0 ? 1 : 0) +
-      Number(liveDashboard.summary.near_expiry_batches_count > 0 ? 1 : 0)
-    : 0;
+  const effectivePendingOrders =
+    liveSummary?.pending_orders ?? liveDashboard?.summary?.pending_orders ?? 0;
+  const effectivePendingAba =
+    liveSummary?.pending_aba_payments ??
+    liveDashboard?.summary?.pending_aba_payments_count ??
+    0;
+  const effectiveLowStock =
+    liveSummary?.low_stock_variants_count ??
+    liveDashboard?.summary?.low_stock_variants_count ??
+    0;
+  const effectiveNearExpiry =
+    liveSummary?.near_expiry_batches_count ??
+    liveDashboard?.summary?.near_expiry_batches_count ??
+    0;
+
+  const alertCount =
+    effectivePendingOrders + effectivePendingAba + effectiveLowStock + effectiveNearExpiry;
+
+  const handleManualSyncNow = async () => {
+    setManualSyncing(true);
+    try {
+      await queryClient.invalidateQueries();
+      useAdminUiStore.getState().markSynced();
+      pushToast({ type: 'success', title: 'Live data synchronized across modules' });
+    } finally {
+      setManualSyncing(false);
+    }
+  };
 
   const handleLogout = async () => {
     try {
@@ -679,8 +728,52 @@ export function AdminLayout() {
               )}
             </div>
 
+            {/* Live Sync Toggle + Manual Sync Now */}
+            <div className="hidden items-center border border-[#E5E9E5] bg-white text-[11px] sm:flex">
+              <button
+                type="button"
+                onClick={toggleLiveSync}
+                title={liveSyncEnabled ? 'Pause 4s auto-sync' : 'Resume 4s auto-sync'}
+                className={`inline-flex h-8 items-center gap-1.5 px-2.5 font-medium transition-colors ${
+                  liveSyncEnabled
+                    ? 'bg-[#F1F6F3] text-[#164A36]'
+                    : 'bg-white text-[#606760] hover:text-[#111111]'
+                }`}
+              >
+                {liveSyncEnabled ? (
+                  <>
+                    <span className="relative flex h-2 w-2">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#164A36] opacity-75" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-[#164A36]" />
+                    </span>
+                    <span>Live</span>
+                    <Pause className="h-3 w-3 opacity-70" />
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3 w-3 text-[#164A36]" />
+                    <span>Paused</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleManualSyncNow}
+                disabled={manualSyncing}
+                aria-label="Sync now"
+                title={
+                  lastSyncedAt
+                    ? `Sync now (last synced ${new Date(lastSyncedAt).toLocaleTimeString()})`
+                    : 'Sync all modules now'
+                }
+                className="inline-flex h-8 w-8 items-center justify-center border-l border-[#E5E9E5] text-[#606760] transition-colors hover:bg-[#F4F7F5] hover:text-[#164A36]"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${manualSyncing ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+
             {/* Operational Notifications */}
-            {canViewDashboard && (
+            {(canViewDashboard || Boolean(liveSummary)) && (
               <div className="relative">
                 <button
                   type="button"
@@ -695,7 +788,7 @@ export function AdminLayout() {
                   <Bell className="h-3.5 w-3.5" />
                   {alertCount > 0 && (
                     <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center bg-[#164A36] px-1 text-[9px] font-semibold text-white">
-                      {alertCount}
+                      {alertCount > 99 ? '99+' : alertCount}
                     </span>
                   )}
                 </button>
@@ -711,8 +804,7 @@ export function AdminLayout() {
                       </p>
                     ) : (
                       <div className="mt-2 space-y-2 text-xs">
-                        {liveDashboard &&
-                          (liveDashboard.summary.pending_aba_payments_count ?? 0) > 0 && (
+                        {effectivePendingAba > 0 && (
                             <Link
                               to="/admin/payments?method=aba_payway"
                               onClick={() => setAlertsOpen(false)}
@@ -721,7 +813,7 @@ export function AdminLayout() {
                               <CreditCard className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#004466]" />
                               <div>
                                 <p className="font-medium text-[#111111]">
-                                  {liveDashboard.summary.pending_aba_payments_count} Awaiting ABA
+                                  {effectivePendingAba} Awaiting ABA
                                   PayWay Scan
                                 </p>
                                 <p className="text-[11px] text-[#606760]">
@@ -730,7 +822,7 @@ export function AdminLayout() {
                               </div>
                             </Link>
                           )}
-                        {liveDashboard && liveDashboard.summary.pending_orders > 0 && (
+                        {effectivePendingOrders > 0 && (
                           <Link
                             to="/admin/orders?status=pending"
                             onClick={() => setAlertsOpen(false)}
@@ -739,13 +831,13 @@ export function AdminLayout() {
                             <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
                             <div>
                               <p className="font-medium text-[#111111]">
-                                {liveDashboard.summary.pending_orders} Pending Order(s)
+                                {effectivePendingOrders} Pending Order(s)
                               </p>
                               <p className="text-[11px] text-[#606760]">Review & confirm queue</p>
                             </div>
                           </Link>
                         )}
-                        {liveDashboard && liveDashboard.summary.low_stock_variants_count > 0 && (
+                        {effectiveLowStock > 0 && (
                           <Link
                             to="/admin/inventory"
                             onClick={() => setAlertsOpen(false)}
@@ -754,13 +846,13 @@ export function AdminLayout() {
                             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
                             <div>
                               <p className="font-medium text-[#111111]">
-                                {liveDashboard.summary.low_stock_variants_count} Low Stock Variant(s)
+                                {effectiveLowStock} Low Stock Variant(s)
                               </p>
                               <p className="text-[11px] text-[#606760]">Below reorder threshold</p>
                             </div>
                           </Link>
                         )}
-                        {liveDashboard && liveDashboard.summary.near_expiry_batches_count > 0 && (
+                        {effectiveNearExpiry > 0 && (
                           <Link
                             to="/admin/inventory/batches"
                             onClick={() => setAlertsOpen(false)}
@@ -769,7 +861,7 @@ export function AdminLayout() {
                             <CalendarClock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-700" />
                             <div>
                               <p className="font-medium text-[#111111]">
-                                {liveDashboard.summary.near_expiry_batches_count} Expiring Batch(es)
+                                {effectiveNearExpiry} Expiring Batch(es)
                               </p>
                               <p className="text-[11px] text-[#606760]">Inspect FEFO queue</p>
                             </div>

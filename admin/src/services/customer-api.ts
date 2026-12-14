@@ -1,6 +1,15 @@
 import { apiClient } from './api-client';
 import type { ApiEnvelope, PaginationMeta, StaffUser } from '../types/admin';
 
+export interface CustomerMutationPayload {
+  name: string;
+  email?: string;
+  phone?: string;
+  password?: string;
+  status: 'active' | 'inactive' | 'suspended';
+  preferred_language?: 'en' | 'km';
+}
+
 export const customerApi = {
   async getCustomers(params: { search?: string; status?: string; page?: number } = {}): Promise<{
     customers: StaffUser[];
@@ -34,13 +43,28 @@ export const customerApi = {
     return data.data;
   },
 
+  async createCustomer(payload: CustomerMutationPayload): Promise<StaffUser> {
+    const { data } = await apiClient.post<ApiEnvelope<StaffUser>>('/admin/customers', {
+      ...payload,
+      user_type: 'customer',
+      preferred_currency: 'USD',
+    });
+    return data.data;
+  },
+
+  async updateCustomer(id: number, payload: Partial<CustomerMutationPayload>): Promise<StaffUser> {
+    const { data } = await apiClient.patch<ApiEnvelope<StaffUser>>(`/admin/customers/${id}`, payload);
+    return data.data;
+  },
+
   async updateCustomerStatus(
     id: number,
     status: 'active' | 'inactive' | 'suspended'
   ): Promise<StaffUser> {
-    const { data } = await apiClient.patch<ApiEnvelope<StaffUser>>(`/admin/customers/${id}`, {
-      status,
-    });
-    return data.data;
+    return this.updateCustomer(id, { status });
+  },
+
+  async deleteCustomer(id: number): Promise<void> {
+    await apiClient.delete(`/admin/customers/${id}`);
   },
 };

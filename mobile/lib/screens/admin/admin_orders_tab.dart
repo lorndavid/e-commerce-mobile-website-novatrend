@@ -105,28 +105,36 @@ class AdminOrdersTab extends StatelessWidget {
                             PopupMenuButton<String>(
                               onSelected: (status) =>
                                   onUpdateOrderStatus(ord, status),
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(
-                                  value: 'confirmed',
-                                  child: Text('Mark Confirmed'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'processing',
-                                  child: Text('Mark Processing'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'packed',
-                                  child: Text('Mark Packed'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'shipped',
-                                  child: Text('Mark Shipped'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'delivered',
-                                  child: Text('Mark Delivered'),
-                                ),
-                              ],
+                              itemBuilder: (_) {
+                                const allowedMap = <String, List<String>>{
+                                  'pending': ['confirmed', 'cancelled'],
+                                  'confirmed': ['processing', 'cancelled'],
+                                  'processing': ['packed', 'cancelled'],
+                                  'packed': ['shipped', 'cancelled'],
+                                  'shipped': ['delivered', 'returned'],
+                                  'delivered': ['returned'],
+                                };
+                                final choices = allowedMap[ord.orderStatus.toLowerCase()] ??
+                                    const <String>[];
+                                if (choices.isEmpty) {
+                                  return const [
+                                    PopupMenuItem(
+                                      enabled: false,
+                                      value: 'none',
+                                      child: Text('No further transitions'),
+                                    ),
+                                  ];
+                                }
+                                return [
+                                  for (final next in choices)
+                                    PopupMenuItem(
+                                      value: next,
+                                      child: Text(
+                                        'Mark ${next[0].toUpperCase()}${next.substring(1)}',
+                                      ),
+                                    ),
+                                ];
+                              },
                               child: const Chip(
                                 label: Text(
                                   'Update Status',

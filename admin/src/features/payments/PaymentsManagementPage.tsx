@@ -1,11 +1,21 @@
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ShieldCheck, FileCheck, Eye, RefreshCw, CheckCircle2 } from 'lucide-react';
+import {
+  ShieldCheck,
+  FileCheck,
+  Eye,
+  RefreshCw,
+  CheckCircle2,
+  Receipt,
+  XCircle,
+  RotateCcw,
+  ListOrdered,
+} from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
 import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { ConfirmDialog, Modal } from '../../components/ui/Overlays';
+import { ConfirmDialog, Drawer, Modal } from '../../components/ui/Overlays';
 import { DataTable, type DataColumn } from '../../components/tables/DataTable';
 import {
   FormField,
@@ -18,8 +28,9 @@ import { extractApiError } from '../../services/api-client';
 import { useAdminCurrency } from '../../hooks/useAdminCurrency';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useAdminToastStore } from '../../stores/admin-toast-store';
+import { useAdminUiStore } from '../../stores/admin-ui-store';
 import { formatPhnomPenhDateTime } from '../../utils/date';
-import type { AdminPaymentRecord } from '../../types/admin';
+import type { AdminPaymentRecord, PayWayTransactionDetail } from '../../types/admin';
 
 function extractPaymentApv(p: AdminPaymentRecord): string | null {
   const fromInstr =
@@ -37,37 +48,74 @@ export function PaymentsManagementPage() {
   const { formatMoney } = useAdminCurrency();
   const { hasPermission } = usePermissions();
   const canVerify = hasPermission('payments.verify');
+  const liveSyncEnabled = useAdminUiStore((s) => s.liveSyncEnabled);
   const pushToast = useAdminToastStore((s) => s.pushToast);
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
 
+  const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') ?? '');
   const [methodFilter, setMethodFilter] = useState(() => searchParams.get('method') ?? '');
   const [page, setPage] = useState(1);
 
   const [selectedPayment, setSelectedPayment] = useState<AdminPaymentRecord | null>(null);
-  const [decision, setDecision] = useState<'paid' | 'failed' | 'refunded'>('paid');
+  const [decision, setDecision] = useState<'paid' | 'failed' | 'refunded' | 'partially_refunded'>('paid');
   const [providerReference, setProviderReference] = useState('');
   const [notes, setNotes] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  // ABA PayWay Full Operations state
+  const [paywayDetailModal, setPaywayDetailModal] = useState<{
+    payment: AdminPaymentRecord;
+    detail: PayWayTransactionDetail;
+  } | null>(null);
+  const [closeConfirmPayment, setCloseConfirmPayment] = useState<AdminPaymentRecord | null>(null);
+  const [refundTarget, setRefundTarget] = useState<AdminPaymentRecord | null>(null);
+  const [refundAmount, setRefundAmount] = useState('');
+  const [refundReason, setRefundReason] = useState('');
+
+  // Gateway Transaction List Drawer
+  const [gatewayDrawerOpen, setGatewayDrawerOpen] = useState(false);
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const twoDaysAgoIso = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+  const [gwFromDate, setGwFromDate] = useState(twoDaysAgoIso);
+  const [gwToDate, setGwToDate] = useState(todayIso);
+
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-payments', { statusFilter, methodFilter, page }],
+    queryKey: ['admin-payments', { search, statusFilter, methodFilter, page }],
     queryFn: () =>
       paymentApi.getPayments({
+        search: search || undefined,
         status: statusFilter || undefined,
         payment_method: methodFilter || undefined,
         page,
       }),
-    refetchInterval: 4_000,
+    refetchInterval: liveSyncEnabled ? 4_000 : false,
   });
+
+  const gatewayListQuery = useQuery({
+    queryKey: ['admin-payway-gateway-list', gwFromDate, gwToDate],
+    queryFn: () =>
+      paymentApi.getPayWayGatewayList({
+        from_date: gwFromDate,
+        to_date: gwToDate,
+        pagination: 40,
+      }),
+    enabled: gatewayDrawerOpen,
+  });
+
+  const invalidatePaymentCaches = () => {
+    queryClient.invalidateQueries({ queryKey: ['admin-payments'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-order-detail'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-live-summary'] });
+  };
 
   const syncPayWayMutation = useMutation({
     mutationFn: (paymentId: number) => paymentApi.syncPayWay(paymentId),
     onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ['admin-payments'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+      invalidatePaymentCaches();
       if (selectedPayment && selectedPayment.id === res.payment.id) {
         setSelectedPayment(res.payment);
         setProviderReference(res.payment.provider_reference ?? '');
@@ -85,6 +133,67 @@ export function PaymentsManagementPage() {
       pushToast({
         type: 'error',
         title: 'ABA PayWay sync failed',
+        description: extractApiError(err),
+      });
+    },
+  });
+
+  const detailPayWayMutation = useMutation({
+    mutationFn: (paymentId: number) => paymentApi.getPayWayDetail(paymentId),
+    onSuccess: (res) => {
+      setPaywayDetailModal({ payment: res.payment, detail: res.detail });
+    },
+    onError: (err) => {
+      pushToast({
+        type: 'error',
+        title: 'Unable to fetch ABA transaction detail',
+        description: extractApiError(err),
+      });
+    },
+  });
+
+  const closePayWayMutation = useMutation({
+    mutationFn: (paymentId: number) => paymentApi.closePayWay(paymentId),
+    onSuccess: (res) => {
+      invalidatePaymentCaches();
+      setCloseConfirmPayment(null);
+      if (selectedPayment?.id === res.payment.id) setSelectedPayment(res.payment);
+      pushToast({ type: 'info', title: 'ABA transaction closed', description: res.message });
+    },
+    onError: (err) => {
+      pushToast({
+        type: 'error',
+        title: 'Close transaction failed',
+        description: extractApiError(err),
+      });
+    },
+  });
+
+  const refundPayWayMutation = useMutation({
+    mutationFn: async () => {
+      if (!refundTarget) return;
+      return paymentApi.refundPayWay(refundTarget.id, {
+        amount: refundAmount.trim(),
+        reason: refundReason.trim() || undefined,
+      });
+    },
+    onSuccess: (res) => {
+      if (!res) return;
+      invalidatePaymentCaches();
+      setRefundTarget(null);
+      setRefundAmount('');
+      setRefundReason('');
+      if (selectedPayment?.id === res.payment.id) setSelectedPayment(res.payment);
+      pushToast({
+        type: 'success',
+        title: `ABA Refund processed ($${res.refund_amount})`,
+        description: res.message,
+      });
+    },
+    onError: (err) => {
+      pushToast({
+        type: 'error',
+        title: 'ABA PayWay refund failed',
         description: extractApiError(err),
       });
     },
@@ -113,9 +222,7 @@ export function PaymentsManagementPage() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin-payments'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+      invalidatePaymentCaches();
       setConfirmOpen(false);
       setSelectedPayment(null);
       pushToast({
@@ -186,7 +293,7 @@ export function PaymentsManagementPage() {
                 <span className="ml-0.5 text-[#00B2E3]">PAYWAY</span>
               </span>
             </div>
-            <p className="mt-1 text-[11px] text-[#606760]">Hosted Checkout v1</p>
+            <p className="mt-1 text-[11px] text-[#606760]">PayWay v1</p>
           </div>
         ) : (
           <div>
@@ -262,7 +369,7 @@ export function PaymentsManagementPage() {
       header: 'Action',
       align: 'right',
       render: (p) => (
-        <div className="flex items-center justify-end gap-1.5">
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
           {p.payment_method === 'aba_payway' && p.status !== 'paid' && (
             <Button
               size="sm"
@@ -282,6 +389,17 @@ export function PaymentsManagementPage() {
               Sync ABA
             </Button>
           )}
+          {p.payment_method === 'aba_payway' && p.provider_reference && (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={detailPayWayMutation.isPending}
+              leftIcon={<Receipt className="h-3 w-3 text-[#004466]" />}
+              onClick={() => detailPayWayMutation.mutate(p.id)}
+            >
+              Detail
+            </Button>
+          )}
           <Button
             size="sm"
             variant="secondary"
@@ -299,20 +417,42 @@ export function PaymentsManagementPage() {
     <div className="space-y-6">
       <PageHeader
         title="Payments"
-        subtitle="Monitor real-time ABA PayWay hosted checkout transactions, query live check-transaction-2 status, and confirm COD cash collection."
+        subtitle="Real-time ABA PayWay hosted/KHQR gateway sync, transaction inspection, close/RSA refunds, and COD confirmation."
         actions={
-          <span className="inline-flex items-center gap-2 border border-[#164A36]/25 bg-[#F1F6F3] px-3 py-1.5 text-xs font-medium text-[#164A36]">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#164A36] opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#164A36]" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<ListOrdered className="h-3.5 w-3.5 text-[#004466]" />}
+              onClick={() => setGatewayDrawerOpen(true)}
+            >
+              ABA Gateway List
+            </Button>
+            <span className="inline-flex items-center gap-2 border border-[#164A36]/25 bg-[#F1F6F3] px-3 py-1.5 text-xs font-medium text-[#164A36]">
+              <span className="relative flex h-2 w-2">
+                {liveSyncEnabled && (
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#164A36] opacity-75" />
+                )}
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#164A36]" />
+              </span>
+              <span>{liveSyncEnabled ? 'Live ABA PayWay Sync (4s)' : 'ABA Sync Paused'}</span>
             </span>
-            <span>Live ABA PayWay Sync (4s)</span>
-          </span>
+          </div>
         }
       />
 
       {/* Filter Bar */}
-      <div className="grid grid-cols-1 gap-3 border border-[#E5E9E5] bg-white p-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 border border-[#E5E9E5] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <TextInput
+          type="search"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
+          placeholder="Search order #, customer, or Tran ID..."
+          aria-label="Search payments"
+        />
         <SelectInput
           value={statusFilter}
           onChange={(e) => {
@@ -327,6 +467,7 @@ export function PaymentsManagementPage() {
           <option value="paid">Paid & Verified</option>
           <option value="failed">Failed / Rejected</option>
           <option value="refunded">Refunded</option>
+          <option value="partially_refunded">Partially Refunded</option>
         </SelectInput>
 
         <SelectInput
@@ -339,12 +480,14 @@ export function PaymentsManagementPage() {
         >
           <option value="">All Payment Methods</option>
           <option value="aba_payway">ABA PayWay</option>
+          <option value="bakong_khqr">Bakong KHQR</option>
+          <option value="bank_transfer">Bank Transfer</option>
           <option value="cod">Cash on Delivery (COD)</option>
         </SelectInput>
 
         <div className="flex items-center gap-2 text-xs text-[#606760]">
           <ShieldCheck className="h-4 w-4 shrink-0 text-[#164A36]" />
-          <span>Every ABA PayWay callback & staff action is recorded in the audit trail.</span>
+          <span>Every ABA callback & staff action is audit-logged.</span>
         </div>
       </div>
 
@@ -389,17 +532,16 @@ export function PaymentsManagementPage() {
         )}
       />
 
-      {/* Payment Verification Modal */}
+      {/* Payment Verification & ABA Gateway Action Modal */}
       <Modal
         isOpen={selectedPayment !== null}
         onClose={() => setSelectedPayment(null)}
         title={
           selectedPayment
-            ? `Review Payment #${selectedPayment.id} (${
-                selectedPayment.order?.order_number ?? ''
-              })`
+            ? `Review Payment #${selectedPayment.id} (${selectedPayment.order?.order_number ?? ''})`
             : 'Payment Review'
         }
+        maxWidthClass="max-w-2xl"
       >
         {selectedPayment && (
           <div className="space-y-4 text-xs">
@@ -419,7 +561,7 @@ export function PaymentsManagementPage() {
               <div>
                 <span className="text-[#606760]">Payment Method</span>
                 <p className="mt-0.5 font-medium uppercase text-[#111111]">
-                  {selectedPayment.payment_method.replace('_', ' ')}
+                  {(selectedPayment.payment_method ?? '').replace('_', ' ')}
                 </p>
               </div>
               <div>
@@ -433,36 +575,72 @@ export function PaymentsManagementPage() {
               </div>
             </div>
 
-            {/* Live ABA PayWay Gateway Sync Action inside Modal */}
             {selectedPayment.payment_method === 'aba_payway' && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border border-[#004466]/25 bg-[#004466]/5 p-3.5">
+              <div className="space-y-3 border border-[#004466]/25 bg-[#004466]/5 p-4">
                 <div>
-                  <p className="font-semibold text-[#004466]">
-                    ABA PayWay Check-Transaction v2
-                  </p>
+                  <p className="font-semibold text-[#004466]">ABA PayWay Gateway Controls</p>
                   <p className="mt-0.5 text-[11px] text-[#606760]">
-                    {selectedPayment.status === 'paid'
-                      ? 'Verified PAID against ABA PayWay server.'
-                      : 'Query ABA PayWay sandbox/production server right now to verify customer KHQR payment.'}
+                    Sync check-transaction-2, inspect ABA audit operations, close unpaid sessions, or issue RSA refunds.
                   </p>
                 </div>
-                {selectedPayment.status !== 'paid' && (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    disabled={syncPayWayMutation.isPending}
-                    leftIcon={
-                      <RefreshCw
-                        className={`h-3.5 w-3.5 ${
-                          syncPayWayMutation.isPending ? 'animate-spin' : ''
-                        }`}
-                      />
-                    }
-                    onClick={() => syncPayWayMutation.mutate(selectedPayment.id)}
-                  >
-                    {syncPayWayMutation.isPending ? 'Querying ABA...' : 'Sync Live with ABA'}
-                  </Button>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {selectedPayment.status !== 'paid' && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={syncPayWayMutation.isPending}
+                      leftIcon={
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${
+                            syncPayWayMutation.isPending ? 'animate-spin' : ''
+                          }`}
+                        />
+                      }
+                      onClick={() => syncPayWayMutation.mutate(selectedPayment.id)}
+                    >
+                      {syncPayWayMutation.isPending ? 'Querying ABA...' : 'Sync Live with ABA'}
+                    </Button>
+                  )}
+                  {selectedPayment.provider_reference && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={detailPayWayMutation.isPending}
+                      leftIcon={<Receipt className="h-3.5 w-3.5 text-[#004466]" />}
+                      onClick={() => detailPayWayMutation.mutate(selectedPayment.id)}
+                    >
+                      Inspect ABA Detail
+                    </Button>
+                  )}
+                  {canVerify &&
+                    selectedPayment.provider_reference &&
+                    ['unpaid', 'pending'].includes(selectedPayment.status) && (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        leftIcon={<XCircle className="h-3.5 w-3.5" />}
+                        onClick={() => setCloseConfirmPayment(selectedPayment)}
+                      >
+                        Close ABA Tx
+                      </Button>
+                    )}
+                  {canVerify &&
+                    selectedPayment.provider_reference &&
+                    selectedPayment.status === 'paid' && (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                        onClick={() => {
+                          setRefundTarget(selectedPayment);
+                          setRefundAmount(selectedPayment.amount);
+                          setRefundReason('');
+                        }}
+                      >
+                        Issue ABA Refund
+                      </Button>
+                    )}
+                </div>
               </div>
             )}
 
@@ -501,12 +679,15 @@ export function PaymentsManagementPage() {
                       id="pay-decision"
                       value={decision}
                       onChange={(e) =>
-                        setDecision(e.target.value as 'paid' | 'failed' | 'refunded')
+                        setDecision(
+                          e.target.value as 'paid' | 'failed' | 'refunded' | 'partially_refunded'
+                        )
                       }
                     >
                       <option value="paid">Approve & Mark as PAID</option>
                       <option value="failed">Reject & Mark as FAILED</option>
                       <option value="refunded">Mark as REFUNDED</option>
+                      <option value="partially_refunded">Mark as PARTIALLY REFUNDED</option>
                     </SelectInput>
                   </FormField>
 
@@ -563,6 +744,201 @@ export function PaymentsManagementPage() {
           </div>
         )}
       </Modal>
+
+      {/* ABA Transaction Detail Modal */}
+      <Modal
+        isOpen={paywayDetailModal !== null}
+        onClose={() => setPaywayDetailModal(null)}
+        title={`ABA PayWay Transaction Detail (${paywayDetailModal?.detail?.tran_id ?? ''})`}
+      >
+        {paywayDetailModal && (
+          <div className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-3 border border-[#E5E9E5] bg-[#F7F8F7] p-4">
+              <div>
+                <span className="text-[#606760]">Payment Status</span>
+                <p className="mt-1">
+                  <StatusBadge status={paywayDetailModal.detail.payment_status} />
+                </p>
+              </div>
+              <div>
+                <span className="text-[#606760]">APV Code</span>
+                <p className="mt-1 font-mono font-semibold text-[#164A36]">
+                  {paywayDetailModal.detail.apv ?? '—'}
+                </p>
+              </div>
+              <div>
+                <span className="text-[#606760]">Total Amount</span>
+                <p className="mt-1 tabular-nums font-semibold">
+                  ${paywayDetailModal.detail.total_amount}
+                </p>
+              </div>
+              <div>
+                <span className="text-[#606760]">Refunded Amount</span>
+                <p className="mt-1 tabular-nums font-semibold">
+                  ${paywayDetailModal.detail.refund_amount ?? '0.00'}
+                </p>
+              </div>
+            </div>
+
+            {paywayDetailModal.detail.transaction_operations &&
+              paywayDetailModal.detail.transaction_operations.length > 0 && (
+                <div>
+                  <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#606760]">
+                    Gateway Operations Ledger
+                  </h4>
+                  <div className="divide-y divide-[#E5E9E5] border border-[#E5E9E5]">
+                    {paywayDetailModal.detail.transaction_operations.map((op, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-2.5">
+                        <div>
+                          <p className="font-medium text-[#111111]">
+                            {op.transaction_type ?? 'OPERATION'} · {op.status ?? ''}
+                          </p>
+                          <p className="font-mono text-[11px] text-[#606760]">
+                            {op.bank_ref ?? '—'} · {op.created_date ?? ''}
+                          </p>
+                        </div>
+                        <span className="tabular-nums font-semibold">${op.amount ?? '0.00'}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+          </div>
+        )}
+      </Modal>
+
+      {/* ABA Refund Modal */}
+      <Modal
+        isOpen={refundTarget !== null}
+        onClose={() => setRefundTarget(null)}
+        title={`Issue ABA PayWay RSA Refund (${refundTarget?.order?.order_number ?? ''})`}
+        subtitle="Submits RSA-encrypted refund directly to ABA PayWay."
+      >
+        {refundTarget && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              refundPayWayMutation.mutate();
+            }}
+            className="space-y-4 text-xs"
+          >
+            <FormField label="Refund Amount (USD)" htmlFor="aba-refund-amt" required>
+              <TextInput
+                id="aba-refund-amt"
+                type="number"
+                step="0.01"
+                min="0.01"
+                max={refundTarget.amount}
+                required
+                value={refundAmount}
+                onChange={(e) => setRefundAmount(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Refund Reason" htmlFor="aba-refund-reason">
+              <TextareaInput
+                id="aba-refund-reason"
+                rows={2}
+                value={refundReason}
+                onChange={(e) => setRefundReason(e.target.value)}
+                placeholder="Customer requested refund before dispatch..."
+              />
+            </FormField>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setRefundTarget(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="danger" disabled={refundPayWayMutation.isPending}>
+                {refundPayWayMutation.isPending ? 'Submitting...' : 'Submit ABA Refund'}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* ABA Gateway Transaction List Drawer */}
+      <Drawer
+        isOpen={gatewayDrawerOpen}
+        onClose={() => setGatewayDrawerOpen(false)}
+        title="ABA PayWay Gateway Transactions"
+        subtitle="Live transaction-list-2 reconciliation directly from ABA PayWay"
+        widthClass="max-w-2xl"
+      >
+        <div className="space-y-4 text-xs">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <FormField label="From Date" htmlFor="gw-from">
+              <TextInput
+                id="gw-from"
+                type="date"
+                value={gwFromDate}
+                onChange={(e) => setGwFromDate(e.target.value)}
+              />
+            </FormField>
+            <FormField label="To Date" htmlFor="gw-to">
+              <TextInput
+                id="gw-to"
+                type="date"
+                value={gwToDate}
+                onChange={(e) => setGwToDate(e.target.value)}
+              />
+            </FormField>
+            <div className="flex items-end">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => gatewayListQuery.refetch()}
+                leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+              >
+                Query ABA
+              </Button>
+            </div>
+          </div>
+
+          {gatewayListQuery.isLoading ? (
+            <p className="py-6 text-center text-[#606760]">Loading ABA gateway feed...</p>
+          ) : gatewayListQuery.isError ? (
+            <p className="border border-red-200 bg-red-50 p-3 text-red-700">
+              {extractApiError(gatewayListQuery.error)}
+            </p>
+          ) : (gatewayListQuery.data?.items ?? []).length === 0 ? (
+            <p className="py-6 text-center text-[#606760]">
+              No gateway transactions found in this date range.
+            </p>
+          ) : (
+            <div className="divide-y divide-[#E5E9E5] border border-[#E5E9E5]">
+              {(gatewayListQuery.data?.items ?? []).map((item) => (
+                <div key={item.transaction_id} className="flex items-center justify-between gap-3 p-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-mono font-semibold text-[#164A36]">
+                      {item.transaction_id}
+                    </p>
+                    <p className="text-[11px] text-[#606760]">
+                      {item.bank_name ?? item.payment_type ?? 'ABA PayWay'}
+                      {item.apv ? ` • APV ${item.apv}` : ''} · {item.transaction_date ?? ''}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="tabular-nums font-semibold text-[#111111]">
+                      ${item.total_amount} {item.original_currency}
+                    </p>
+                    <StatusBadge status={item.state} label={item.payment_status} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Drawer>
+
+      <ConfirmDialog
+        isOpen={Boolean(closeConfirmPayment)}
+        onClose={() => setCloseConfirmPayment(null)}
+        onConfirm={() => closeConfirmPayment && closePayWayMutation.mutate(closeConfirmPayment.id)}
+        title="Close Unpaid ABA Transaction?"
+        description={`Calls ABA close-transaction for ${closeConfirmPayment?.order?.order_number ?? ''} (${closeConfirmPayment?.provider_reference ?? ''}). Incoming scans will be rejected.`}
+        confirmLabel="Close ABA Tx"
+        tone="danger"
+        isPending={closePayWayMutation.isPending}
+      />
 
       <ConfirmDialog
         isOpen={confirmOpen}

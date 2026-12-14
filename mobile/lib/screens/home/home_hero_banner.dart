@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../core/animations/app_motion.dart';
+import '../../core/config/api_config.dart';
 import '../../core/l10n/nova_strings.dart';
 import '../../core/responsive/responsive_layout.dart';
 import '../../core/theme/app_theme.dart';
+import '../../providers/app_state.dart';
+import '../../widgets/nova_widgets.dart';
 
 /// Multi-slide editorial hero carousel with lightweight scroll parallax and
 /// centered emerald dot indicators matching clinical D2C beauty storefronts.
@@ -69,7 +73,30 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
             ? const Alignment(0.55, -0.88)
             : const Alignment(0.42, -0.95);
 
+    final appState = context.watch<AppState>();
+    final remoteHeroBanners = (appState.homeData?.banners ?? const [])
+        .where((b) =>
+            b.position == 'home_hero' &&
+            b.title.trim().isNotEmpty &&
+            !(b.imageUrl ?? '').contains('hero-skincare-dev.jpg'))
+        .toList();
+
     final slides = [
+      for (final b in remoteHeroBanners)
+        (
+          badge: l10n.heroIngredient,
+          eyebrow: l10n.heroEyebrow,
+          headline: b.title,
+          subtitle: (b.subtitle?.trim().isNotEmpty == true)
+              ? b.subtitle!.trim()
+              : l10n.heroSubtitle,
+          cta: l10n.heroCta,
+          assetPath: 'assets/images/hero-novatrend-skin.jpg',
+          networkUrl: (b.imageUrl != null && b.imageUrl!.trim().isNotEmpty)
+              ? ApiConfig.resolveRemoteUrl(b.imageUrl!, appState.apiOrigin)
+              : null,
+          alignment: imgAlignment,
+        ),
       (
         badge: l10n.heroIngredient,
         eyebrow: l10n.heroEyebrow,
@@ -77,6 +104,7 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
         subtitle: l10n.heroSubtitle,
         cta: l10n.heroCta,
         assetPath: 'assets/images/hero-novatrend-skin.jpg',
+        networkUrl: null as String?,
         alignment: imgAlignment,
       ),
       (
@@ -90,6 +118,7 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
             : 'Batch-verified Korean & French skincare delivered across all 25 Cambodian provinces.',
         cta: l10n.closingCta,
         assetPath: 'assets/images/footer-novatrend-ritual.jpg',
+        networkUrl: null as String?,
         alignment: Alignment.centerRight,
       ),
       (
@@ -103,6 +132,7 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
             : 'Science-led formulas paired with seamless NBC KHQR verification at checkout.',
         cta: l10n.exploreAll,
         assetPath: 'assets/images/hero-novatrend-skin.jpg',
+        networkUrl: null as String?,
         alignment: const Alignment(0.48, -0.78),
       ),
     ];
@@ -144,13 +174,19 @@ class _HomeHeroBannerState extends State<HomeHeroBanner> {
                             ),
                           );
                         },
-                        child: Image.asset(
-                          slide.assetPath,
-                          fit: BoxFit.cover,
-                          alignment: slide.alignment,
-                          errorBuilder: (_, _, _) =>
-                              Container(color: NovaColors.greenDark),
-                        ),
+                        child: slide.networkUrl != null
+                            ? NovaNetworkImage(
+                                url: slide.networkUrl!,
+                                fit: BoxFit.cover,
+                                alignment: slide.alignment,
+                              )
+                            : Image.asset(
+                                slide.assetPath,
+                                fit: BoxFit.cover,
+                                alignment: slide.alignment,
+                                errorBuilder: (_, _, _) =>
+                                    Container(color: NovaColors.greenDark),
+                              ),
                       ),
                       DecoratedBox(
                         decoration: BoxDecoration(

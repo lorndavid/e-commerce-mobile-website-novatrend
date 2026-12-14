@@ -41,6 +41,7 @@ import { useAdminCurrency } from '../../hooks/useAdminCurrency';
 import { useAdminTranslation } from '../../hooks/useAdminTranslation';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useAdminToastStore } from '../../stores/admin-toast-store';
+import { useAdminUiStore } from '../../stores/admin-ui-store';
 import { useDashboardEntrance } from '../../hooks/useAdminMotion';
 import { daysUntilExpiry, formatPhnomPenhDate, formatPhnomPenhDateTime } from '../../utils/date';
 
@@ -61,6 +62,7 @@ export function DashboardOverviewPage() {
   const { t } = useAdminTranslation();
   const { formatMoney } = useAdminCurrency();
   const { hasAnyPermission } = usePermissions();
+  const liveSyncEnabled = useAdminUiStore((s) => s.liveSyncEnabled);
   const pushToast = useAdminToastStore((s) => s.pushToast);
   const queryClient = useQueryClient();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -86,7 +88,7 @@ export function DashboardOverviewPage() {
   } = useQuery({
     queryKey: ['admin-dashboard'],
     queryFn: () => dashboardApi.getOverview(),
-    refetchInterval: 4_000,
+    refetchInterval: liveSyncEnabled ? 4_000 : false,
   });
 
   const canViewReports = hasAnyPermission(['reports.view']);
@@ -129,7 +131,7 @@ export function DashboardOverviewPage() {
     queryKey: ['admin-sales-report', fromDate, toDate],
     queryFn: () => reportsApi.getSalesReport({ from: fromDate, to: toDate }),
     enabled: canViewReports,
-    refetchInterval: 4_000,
+    refetchInterval: liveSyncEnabled ? 4_000 : false,
   });
 
   const { data: productReport } = useQuery({
@@ -142,7 +144,7 @@ export function DashboardOverviewPage() {
     queryKey: ['admin-inventory-overview'],
     queryFn: () => inventoryApi.getOverview(),
     enabled: canViewInventory,
-    refetchInterval: 4_000,
+    refetchInterval: liveSyncEnabled ? 4_000 : false,
   });
 
   useDashboardEntrance(rootRef, [Boolean(dashboard)]);

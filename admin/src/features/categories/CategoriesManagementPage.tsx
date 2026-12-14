@@ -23,6 +23,8 @@ export function CategoriesManagementPage() {
   const queryClient = useQueryClient();
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [editingCat, setEditingCat] = useState<Category | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
 
@@ -41,6 +43,17 @@ export function CategoriesManagementPage() {
   });
 
   const categories = data?.categories ?? [];
+  const filteredCategories = categories.filter((c) => {
+    if (statusFilter && c.status !== statusFilter) return false;
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.slug.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
 
   const openCreate = () => {
     setEditingCat(null);
@@ -207,8 +220,27 @@ export function CategoriesManagementPage() {
         }
       />
 
+      <div className="grid grid-cols-1 gap-3 border border-[#E5E9E5] bg-white p-4 sm:grid-cols-2">
+        <TextInput
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search category name or slug..."
+          aria-label="Search categories"
+        />
+        <SelectInput
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          aria-label="Filter by status"
+        >
+          <option value="">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </SelectInput>
+      </div>
+
       <DataTable
-        data={categories}
+        data={filteredCategories}
         columns={columns}
         keyExtractor={(c) => c.id}
         isLoading={isLoading}

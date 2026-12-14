@@ -16,9 +16,32 @@ use App\Modules\Catalog\Services\CatalogQueryService;
 use App\Modules\Settings\Models\Setting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PublicCatalogController extends Controller
 {
+    public function pulse(): JsonResponse
+    {
+        $timestamps = [
+            Product::withTrashed()->max('updated_at'),
+            DB::table('product_variants')->max('updated_at'),
+            DB::table('inventory_batches')->max('updated_at'),
+            Category::max('updated_at'),
+            Brand::max('updated_at'),
+            Banner::max('updated_at'),
+            Setting::max('updated_at'),
+        ];
+        $activeProducts = Product::where('status', 'active')->count();
+        $version = md5(implode('|', array_map(fn ($v) => (string) ($v ?? '0'), $timestamps)).'|'.$activeProducts);
+
+        return ApiResponse::success([
+            'catalog_version' => $version,
+            'active_products_count' => $activeProducts,
+            'usd_to_khr_rate' => Setting::exchangeRate(),
+            'server_time' => now()->toIso8601String(),
+        ], 'Catalog pulse retrieved');
+    }
+
     public function home(): JsonResponse
     {
         $banners = Banner::active()->get();
@@ -26,7 +49,7 @@ class PublicCatalogController extends Controller
         $brands = Brand::where('status', 'active')
             ->withCount(['products' => fn ($q) => $q->where('status', 'active')])
             ->orderBy('name')
-            ->take(12)
+            ->take(24)
             ->get();
 
         $categories = Category::where('status', 'active')

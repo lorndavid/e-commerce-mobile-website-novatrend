@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, Printer, AlertTriangle, Truck, CreditCard, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
@@ -20,13 +20,16 @@ import { extractApiError } from '../../services/api-client';
 import { useAdminCurrency } from '../../hooks/useAdminCurrency';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useAdminToastStore } from '../../stores/admin-toast-store';
+import { useAdminUiStore } from '../../stores/admin-ui-store';
 import { formatPhnomPenhDateTime } from '../../utils/date';
 import type { AdminOrderRecord, OrderStatusType } from '../../types/admin';
 
 export function OrdersManagementPage() {
+  const navigate = useNavigate();
   const { formatMoney } = useAdminCurrency();
   const { hasPermission } = usePermissions();
   const canManageOrders = hasPermission('orders.manage');
+  const liveSyncEnabled = useAdminUiStore((s) => s.liveSyncEnabled);
   const pushToast = useAdminToastStore((s) => s.pushToast);
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -57,14 +60,14 @@ export function OrdersManagementPage() {
         payment_method: paymentMethodFilter || undefined,
         page,
       }),
-    refetchInterval: 4_000,
+    refetchInterval: liveSyncEnabled ? 4_000 : false,
   });
 
   const { data: orderDetail, isLoading: detailLoading } = useQuery({
     queryKey: ['admin-order-detail', selectedOrderId],
     queryFn: () => orderApi.getOrder(selectedOrderId!),
     enabled: selectedOrderId !== null,
-    refetchInterval: 4_000,
+    refetchInterval: liveSyncEnabled ? 4_000 : false,
   });
 
   const syncPayWayMutation = useMutation({
@@ -275,6 +278,7 @@ export function OrdersManagementPage() {
           <option value="unpaid">Unpaid</option>
           <option value="pending">Pending Verification</option>
           <option value="paid">Paid</option>
+          <option value="partially_refunded">Partially Refunded</option>
           <option value="failed">Failed</option>
           <option value="refunded">Refunded</option>
         </SelectInput>
@@ -289,6 +293,8 @@ export function OrdersManagementPage() {
         >
           <option value="">All Payment Methods</option>
           <option value="aba_payway">ABA PayWay</option>
+          <option value="bakong_khqr">Bakong KHQR</option>
+          <option value="bank_transfer">Bank Transfer</option>
           <option value="cod">Cash on Delivery (COD)</option>
         </SelectInput>
       </div>
@@ -488,9 +494,33 @@ export function OrdersManagementPage() {
                     <p className="mt-0.5 font-mono text-[11px] text-[#606760]">
                       Tracking: {orderDetail.shipments[0].tracking_number ?? 'Pending waybill'}
                     </p>
+                    <div className="mt-3">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => navigate('/admin/delivery')}
+                      >
+                        Manage Shipment
+                      </Button>
+                    </div>
                   </>
                 ) : (
-                  <p className="mt-2 text-[#606760]">No courier shipment dispatched yet.</p>
+                  <>
+                    <p className="mt-2 text-[#606760]">No courier shipment dispatched yet.</p>
+                    {!['cancelled', 'returned'].includes(orderDetail.order_status) && (
+                      <div className="mt-3">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            navigate(`/admin/delivery?create=1&order_id=${orderDetail.id}`)
+                          }
+                        >
+                          Create Shipment
+                        </Button>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </div>
