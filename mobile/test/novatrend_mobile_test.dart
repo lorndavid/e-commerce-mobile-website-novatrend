@@ -1935,6 +1935,165 @@ void main() {
       expect(state.selectedTab, 3);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+        'OrdersScreen renders 4-stage tracking stepper, smart milestone labels without FEFO jargon, and filtered empty reset at 360px',
+        (tester) async {
+      final secure = _MemoryTokenStorage();
+      await secure.writeAccessToken('orders-user-token');
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/home')) return _jsonResponse(_sampleHomePayload());
+        if (request.url.path.endsWith('/cart')) return _jsonResponse(_emptyCartPayload());
+        if (request.url.path.endsWith('/me')) {
+          return _jsonResponse({
+            'success': true,
+            'message': 'OK',
+            'data': {
+              'id': 7,
+              'name': 'Sokha',
+              'email': 'sokha@gmail.com',
+              'phone': '012345678',
+              'user_type': 'customer',
+              'status': 'active',
+            },
+            'meta': {},
+          });
+        }
+        if (request.url.path.endsWith('/orders')) {
+          return _jsonResponse({
+            'success': true,
+            'message': 'OK',
+            'meta': {},
+            'data': [
+              {
+                'id': 42,
+                'order_number': 'NT-20261214-C7EJPS',
+                'customer_name': 'Sokha',
+                'customer_phone': '012345678',
+                'shipping_address': {
+                  'address_line_1': 'Phnom Penh',
+                  'city_province': 'Phnom Penh',
+                },
+                'financials': {
+                  'subtotal': '32.00',
+                  'discount_total': '0.00',
+                  'shipping_fee': '2.00',
+                  'grand_total': '34.00',
+                  'currency': 'USD',
+                },
+                'payment_method': 'aba_payway',
+                'payment_status': 'paid',
+                'order_status': 'pending',
+                'placed_at': '2026-12-14T06:40:00Z',
+                'items': [
+                  {
+                    'id': 1,
+                    'product_id': 6,
+                    'product_variant_id': 25,
+                    'product_name': 'Anthelios UVmune 400 Invisible Fluid',
+                    'variant_name': '50ml Invisible Fluid',
+                    'sku': 'NT-LRP-50ML',
+                    'unit_price': '21.00',
+                    'quantity': 1,
+                    'line_total': '21.00',
+                  },
+                ],
+                'payments': [],
+              },
+            ],
+          });
+        }
+        if (request.url.path.endsWith('/orders/NT-20261214-C7EJPS/tracking')) {
+          return _jsonResponse({
+            'success': true,
+            'message': 'OK',
+            'meta': {},
+            'data': {
+              'order_number': 'NT-20261214-C7EJPS',
+              'payment_status': 'paid',
+              'order_status': 'pending',
+              'payment_method': 'aba_payway',
+              'financials': {'grand_total': '34.00', 'currency': 'USD'},
+              'placed_at': '2026-12-14T06:40:00Z',
+              'items': [],
+              'order_timeline': [
+                {
+                  'from_status': null,
+                  'to_status': 'pending',
+                  'comment': 'Order placed and inventory reserved via FEFO.',
+                  'timestamp': '2026-12-14T06:40:00Z',
+                },
+                {
+                  'from_status': 'pending',
+                  'to_status': 'pending',
+                  'comment':
+                      'ABA PayWay payment verified (\$34.00 USD • Ref: NT2612140640359CON • APV: 212140).',
+                  'timestamp': '2026-12-14T06:41:00Z',
+                },
+              ],
+            },
+          });
+        }
+        return _jsonResponse({'success': true, 'data': [], 'meta': {}});
+      });
+
+      final state = AppState(httpClient: mockClient, tokenStorage: secure);
+      await state.initialize();
+
+      await tester.binding.setSurfaceSize(const Size(360, 780));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppState>.value(
+          value: state,
+          child: MaterialApp(
+            theme: NovaTheme.light(),
+            home: const OrdersScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('NT-20261214-C7EJPS'), findsOneWidget);
+      expect(find.text('Payment:'), findsOneWidget);
+      expect(find.text('Order:'), findsOneWidget);
+
+      // Tap Track to verify 4-stage stepper + smart milestone normalization
+      await tester.tap(find.text('Track').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Placed'), findsOneWidget);
+      expect(find.text('Confirmed'), findsOneWidget);
+      expect(find.text('Shipped'), findsOneWidget);
+      expect(find.text('Delivered'), findsWidgets);
+      expect(find.text('Order Placed'), findsOneWidget);
+      expect(find.text('Payment Verified'), findsOneWidget);
+      expect(find.textContaining('FEFO'), findsNothing);
+      expect(find.text('Order placed and skincare stock reserved.'), findsOneWidget);
+
+      // Scroll down to Order History filter tabs after tracking panel expanded
+      await tester.scrollUntilVisible(
+        find.text('Active'),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      final filterScroller = find.byType(SingleChildScrollView).last;
+      await tester.drag(filterScroller, const Offset(-140, 0));
+      await tester.pumpAndSettle();
+      final deliveredTab = find.text('Delivered').last;
+      await tester.tap(deliveredTab);
+      await tester.pumpAndSettle();
+      expect(find.text('No matching orders in this filter'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Show all orders'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show all orders'));
+      await tester.pumpAndSettle();
+      expect(find.text('NT-20261214-C7EJPS'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
 

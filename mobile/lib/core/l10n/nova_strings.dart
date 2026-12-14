@@ -387,11 +387,37 @@ class NovaStrings {
   String get copyOrderNumber =>
       isKhmer ? 'ចម្លងលេខការបញ្ជាទិញ' : 'Copy order number';
   String get timelinePlaced => isKhmer ? 'បានដាក់បញ្ជាទិញ' : 'Order Placed';
+  String get timelinePaymentVerified =>
+      isKhmer ? 'បានផ្ទៀងផ្ទាត់ការទូទាត់' : 'Payment Verified';
+  String get timelineStockReservedNote => isKhmer
+      ? 'បានដាក់បញ្ជាទិញ និងកក់ស្តុកផលិតផលរួចរាល់។'
+      : 'Order placed and skincare stock reserved.';
   String get timelineConfirmed => isKhmer ? 'បានបញ្ជាក់' : 'Confirmed';
   String get timelineProcessing => isKhmer ? 'កំពុងរៀបចំ' : 'Processing';
   String get timelinePacked => isKhmer ? 'បានវេចខ្ចប់' : 'Packed';
   String get timelineShipped => isKhmer ? 'កំពុងដឹកជញ្ជូន' : 'Shipped';
   String get timelineDelivered => isKhmer ? 'បានដឹកជញ្ជូនរួច' : 'Delivered';
+  String get stepPlaced => isKhmer ? 'បញ្ជាទិញ' : 'Placed';
+  String get stepConfirmed => isKhmer ? 'បញ្ជាក់' : 'Confirmed';
+  String get stepShipped => isKhmer ? 'ដឹកជញ្ជូន' : 'Shipped';
+  String get stepDelivered => isKhmer ? 'ប្រគល់' : 'Delivered';
+  String get paymentTag => isKhmer ? 'ការទូទាត់' : 'Payment';
+  String get fulfillmentTag => isKhmer ? 'ស្ថានភាព' : 'Order';
+  String get shippingAddressLabel =>
+      isKhmer ? 'អាសយដ្ឋានដឹកជញ្ជូន' : 'Delivery Address';
+  String get estDeliveryCambodia => isKhmer
+      ? 'ប៉ាន់ស្មានដឹកជញ្ជូនទូទាំងកម្ពុជា៖ ១–៣ ថ្ងៃធ្វើការ'
+      : 'Estimated Cambodia delivery: 1–3 business days';
+  String get noFilteredOrdersTitle => isKhmer
+      ? 'មិនមានការបញ្ជាទិញក្នុងក្រុមនេះទេ'
+      : 'No matching orders in this filter';
+  String get showAllOrders =>
+      isKhmer ? 'បង្ហាញការបញ្ជាទិញទាំងអស់' : 'Show all orders';
+  String ordersCountLabel(int count) => isKhmer
+      ? '$count ការបញ្ជាទិញ'
+      : '$count ${count == 1 ? 'order' : 'orders'}';
+  String moreItemsCount(int count) =>
+      isKhmer ? '+$count មុខទៀត' : '+$count more item${count == 1 ? '' : 's'}';
 
   String statusLabel(String raw) {
     final normalized = raw.trim().toLowerCase().replaceAll(' ', '_');
