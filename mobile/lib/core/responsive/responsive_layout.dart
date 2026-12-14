@@ -38,11 +38,25 @@ class NovaBreakpoints {
     required int columns,
     required double spacing,
     double textScale = 1.0,
+    bool isKhmer = false,
   }) {
     final cardWidth = (availableWidth - spacing * (columns - 1)) / columns;
-    final imageHeight = cardWidth / 0.88; // refined portrait ratio
+    return productCarouselCardHeight(
+      cardWidth,
+      textScale: textScale,
+      isKhmer: isKhmer,
+    );
+  }
+
+  /// Shared height calculation for horizontal and grid [NovaProductCard] shelves.
+  static double productCarouselCardHeight(
+    double cardWidth, {
+    double textScale = 1.0,
+    bool isKhmer = false,
+  }) {
+    final imageHeight = cardWidth / 0.90; // crisp clinical portrait ratio
     final scaleFactor = textScale.clamp(1.0, 1.35);
-    final infoHeight = 142.0 * scaleFactor;
+    final infoHeight = 186.0 * scaleFactor + (isKhmer ? 10.0 : 0.0);
     return imageHeight + infoHeight;
   }
 

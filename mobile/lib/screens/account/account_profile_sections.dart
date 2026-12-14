@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/l10n/nova_strings.dart';
+import '../../core/responsive/responsive_layout.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/cart_order_models.dart';
 import '../../models/catalog_models.dart';
@@ -15,18 +16,18 @@ class AccountMenuIconBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 38,
-      height: 38,
+      width: 36,
+      height: 36,
       decoration: BoxDecoration(
         color: NovaColors.greenSoft,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(NovaRadius.button),
       ),
-      child: Icon(icon, size: 19, color: NovaColors.greenPrimary),
+      child: Icon(icon, size: 18, color: NovaColors.greenPrimary),
     );
   }
 }
 
-/// Shared bordered card grouping account list tiles cleanly.
+/// Shared flat hairline-framed card grouping account list rows cleanly.
 class AccountMenuCard extends StatelessWidget {
   const AccountMenuCard({super.key, required this.children});
 
@@ -38,7 +39,7 @@ class AccountMenuCard extends StatelessWidget {
       color: NovaColors.bgMain,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(NovaRadius.card),
+        borderRadius: BorderRadius.circular(NovaRadius.sm),
         side: const BorderSide(color: NovaColors.border),
       ),
       child: Column(children: children),
@@ -63,10 +64,10 @@ class AccountProfileCard extends StatelessWidget {
     ].join(' · ');
 
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: NovaColors.greenDark,
-        borderRadius: BorderRadius.circular(NovaRadius.large),
+        borderRadius: BorderRadius.circular(NovaRadius.sm),
       ),
       child: Row(
         children: [
@@ -253,9 +254,11 @@ class AccountWishlistSection extends StatelessWidget {
     final l10n = NovaStrings.of(context);
     final isKhmer = l10n.isKhmer;
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14.0;
-    final wishlistHeight = (160 / 0.88) +
-        (128.0 * textScale.clamp(1.0, 1.35)) +
-        (isKhmer ? 12.0 : 0.0);
+    final wishlistHeight = NovaBreakpoints.productCarouselCardHeight(
+      160,
+      textScale: textScale,
+      isKhmer: isKhmer,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

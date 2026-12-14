@@ -4,14 +4,18 @@ import 'package:flutter/widgets.dart';
 class NovaRadius {
   NovaRadius._();
 
+  static const double clinical = 4;
+  static const double button = 6;
   static const double sm = 8;
-  static const double input = 12;
-  static const double productCard = 14;
-  static const double card = 16;
-  static const double large = 20;
+  static const double input = 10;
+  static const double productCard = 8;
+  static const double card = 12;
+  static const double large = 16;
   static const double sheet = 24;
   static const double pill = 999;
 
+  static final BorderRadius clinicalAll = BorderRadius.circular(clinical);
+  static final BorderRadius buttonAll = BorderRadius.circular(button);
   static final BorderRadius smAll = BorderRadius.circular(sm);
   static final BorderRadius inputAll = BorderRadius.circular(input);
   static final BorderRadius productCardAll = BorderRadius.circular(productCard);

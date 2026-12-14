@@ -15,19 +15,114 @@ class AccountPreferencesSection extends StatelessWidget {
     super.key,
     required this.language,
     required this.onLanguageChanged,
+    this.flatHairline = false,
   });
 
   final String language;
   final ValueChanged<bool> onLanguageChanged;
+  final bool flatHairline;
 
   @override
   Widget build(BuildContext context) {
     final l10n = NovaStrings.of(context);
     final isKhmer = l10n.isKhmer;
     final titleStyle = NovaTypography.bodyMedium(
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w500,
       isKhmer: isKhmer,
-    );
+    ).copyWith(fontSize: flatHairline ? 15 : 14);
+
+    final tiles = <Widget>[
+      ListTile(
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: flatHairline ? 2 : 16,
+          vertical: flatHairline ? 6 : 6,
+        ),
+        leading: flatHairline
+            ? null
+            : const AccountMenuIconBox(Icons.translate_rounded),
+        title: Text(
+          l10n.languageLabel,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: titleStyle,
+        ),
+        subtitle: flatHairline
+            ? null
+            : Text(
+                language == 'km' ? 'ភាសាខ្មែរ (Khmer)' : 'English',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: NovaTypography.bodySmall(
+                  color: NovaColors.inkSecondary,
+                  isKhmer: language == 'km',
+                ).copyWith(fontSize: 12),
+              ),
+        trailing: _InlineSegmentToggle(
+          leftLabel: 'EN',
+          rightLabel: 'ខ្មែរ',
+          rightIsKhmer: true,
+          rightSelected: language == 'km',
+          onChanged: onLanguageChanged,
+        ),
+      ),
+      const Divider(height: 1),
+      ListTile(
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: flatHairline ? 2 : 16,
+          vertical: flatHairline ? 6 : 4,
+        ),
+        leading: flatHairline
+            ? null
+            : const AccountMenuIconBox(Icons.attach_money_rounded),
+        title: Text(
+          l10n.currencyLabel,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: titleStyle,
+        ),
+        subtitle: flatHairline
+            ? null
+            : Text(
+                isKhmer
+                    ? 'ប្រាក់ដុល្លារ USD · សម្រាប់ការបញ្ជាទិញ និង ABA KHQR'
+                    : 'US Dollar · All store prices & ABA KHQR checkout',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: NovaTypography.bodySmall(
+                  color: NovaColors.inkSecondary,
+                  isKhmer: isKhmer,
+                ).copyWith(fontSize: 12),
+              ),
+        trailing: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: NovaColors.greenSoft,
+            borderRadius: BorderRadius.circular(NovaRadius.clinical),
+            border: Border.all(
+              color: NovaColors.greenPrimary.withValues(alpha: 0.2),
+            ),
+          ),
+          child: const Text(
+            'USD',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.3,
+              color: NovaColors.greenPrimary,
+              fontFeatures: NovaTypography.tabular,
+            ),
+          ),
+        ),
+      ),
+      if (flatHairline) const Divider(height: 1),
+    ];
+
+    if (flatHairline) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: tiles,
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -45,89 +140,7 @@ class AccountPreferencesSection extends StatelessWidget {
             ),
           ),
         ),
-        AccountMenuCard(
-          children: [
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 6,
-              ),
-              leading: const AccountMenuIconBox(Icons.translate_rounded),
-              title: Text(
-                l10n.languageLabel,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: titleStyle,
-              ),
-              subtitle: Text(
-                language == 'km' ? 'ភាសាខ្មែរ (Khmer)' : 'English',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: NovaTypography.bodySmall(
-                  color: NovaColors.inkSecondary,
-                  isKhmer: language == 'km',
-                ).copyWith(fontSize: 12),
-              ),
-              trailing: _InlineSegmentToggle(
-                leftLabel: 'EN',
-                rightLabel: 'ខ្មែរ',
-                rightIsKhmer: true,
-                rightSelected: language == 'km',
-                onChanged: onLanguageChanged,
-              ),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 4,
-              ),
-              leading: const AccountMenuIconBox(
-                Icons.attach_money_rounded,
-              ),
-              title: Text(
-                l10n.currencyLabel,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: titleStyle,
-              ),
-              subtitle: Text(
-                isKhmer
-                    ? 'ប្រាក់ដុល្លារ USD · សម្រាប់ការបញ្ជាទិញ និង ABA KHQR'
-                    : 'US Dollar · All store prices & ABA KHQR checkout',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: NovaTypography.bodySmall(
-                  color: NovaColors.inkSecondary,
-                  isKhmer: isKhmer,
-                ).copyWith(fontSize: 12),
-              ),
-              trailing: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: NovaColors.greenSoft,
-                  borderRadius: BorderRadius.circular(NovaRadius.pill),
-                  border: Border.all(
-                    color: NovaColors.greenPrimary.withValues(alpha: 0.2),
-                  ),
-                ),
-                child: const Text(
-                  'USD',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.3,
-                    color: NovaColors.greenPrimary,
-                    fontFeatures: NovaTypography.tabular,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+        AccountMenuCard(children: tiles),
       ],
     );
   }
@@ -135,7 +148,9 @@ class AccountPreferencesSection extends StatelessWidget {
 
 /// Editorial customer care & store guide section available to both guests and members.
 class AccountCareGuideSection extends StatelessWidget {
-  const AccountCareGuideSection({super.key});
+  const AccountCareGuideSection({super.key, this.flatHairline = false});
+
+  final bool flatHairline;
 
   void _showGuideSheet(
     BuildContext context, {
@@ -210,36 +225,43 @@ class AccountCareGuideSection extends StatelessWidget {
     final l10n = NovaStrings.of(context);
     final isKhmer = l10n.isKhmer;
     final titleStyle = NovaTypography.bodyMedium(
-      fontWeight: FontWeight.w600,
+      fontWeight: flatHairline ? FontWeight.w500 : FontWeight.w600,
       isKhmer: isKhmer,
-    );
+    ).copyWith(fontSize: flatHairline ? 15 : 14);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: 10),
-          child: Text(
-            l10n.careAndDeliveryTitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: NovaTypography.bodySmall(
-              color: NovaColors.inkSecondary,
-              fontWeight: FontWeight.w600,
-              isKhmer: isKhmer,
-            ),
-          ),
+    final rows = <Widget>[
+      ListTile(
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: flatHairline ? 2 : 16,
+          vertical: flatHairline ? 6 : 4,
         ),
-        AccountMenuCard(
-          children: [
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 4,
-              ),
-              leading: const AccountMenuIconBox(Icons.local_shipping_outlined),
-              title: Text(l10n.deliveryGuideTitle, style: titleStyle),
-              subtitle: Text(
+        leading: flatHairline
+            ? null
+            : const AccountMenuIconBox(Icons.receipt_long_outlined),
+        title: Text(l10n.trackYourOrder, style: titleStyle),
+        trailing: const Icon(
+          Icons.chevron_right_rounded,
+          size: 19,
+          color: NovaColors.inkMuted,
+        ),
+        onTap: () {
+          NovaMotion.hapticSelection();
+          context.read<AppState>().setSelectedTab(3);
+        },
+      ),
+      const Divider(height: 1),
+      ListTile(
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: flatHairline ? 2 : 16,
+          vertical: flatHairline ? 6 : 4,
+        ),
+        leading: flatHairline
+            ? null
+            : const AccountMenuIconBox(Icons.local_shipping_outlined),
+        title: Text(l10n.deliveryGuideTitle, style: titleStyle),
+        subtitle: flatHairline
+            ? null
+            : Text(
                 isKhmer
                     ? 'ថ្លៃដឹកជញ្ជូន \$2.00 ទូទាំង ២៥ ខេត្ត-ក្រុង'
                     : 'Flat \$2.00 courier rate across all 25 provinces',
@@ -248,29 +270,33 @@ class AccountCareGuideSection extends StatelessWidget {
                   isKhmer: isKhmer,
                 ),
               ),
-              trailing: const Icon(
-                Icons.chevron_right_rounded,
-                size: 19,
-                color: NovaColors.inkMuted,
-              ),
-              onTap: () => _showGuideSheet(
-                context,
-                icon: Icons.local_shipping_outlined,
-                title: l10n.deliveryGuideTitle,
-                body: isKhmer
-                    ? 'រាល់ការបញ្ជាទិញត្រូវបានវេចខ្ចប់ដោយប្រុងប្រយ័ត្ននៅភ្នំពេញ និងដឹកជញ្ជូនទូទាំង ២៥ ខេត្ត-ក្រុង ក្នុងរយៈពេល ១–៣ ថ្ងៃធ្វើការ ដោយគិតថ្លៃដឹកជញ្ជូនថេរ \$2.00។'
-                    : 'All orders are packed in Phnom Penh and delivered across all 25 Cambodian provinces within 1–3 business days at a flat \$2.00 courier rate.',
-              ),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 4,
-              ),
-              leading: const AccountMenuIconBox(Icons.qr_code_2_rounded),
-              title: Text(l10n.abaGuideTitle, style: titleStyle),
-              subtitle: Text(
+        trailing: const Icon(
+          Icons.chevron_right_rounded,
+          size: 19,
+          color: NovaColors.inkMuted,
+        ),
+        onTap: () => _showGuideSheet(
+          context,
+          icon: Icons.local_shipping_outlined,
+          title: l10n.deliveryGuideTitle,
+          body: isKhmer
+              ? 'រាល់ការបញ្ជាទិញត្រូវបានវេចខ្ចប់ដោយប្រុងប្រយ័ត្ននៅភ្នំពេញ និងដឹកជញ្ជូនទូទាំង ២៥ ខេត្ត-ក្រុង ក្នុងរយៈពេល ១–៣ ថ្ងៃធ្វើការ ដោយគិតថ្លៃដឹកជញ្ជូនថេរ \$2.00។'
+              : 'All orders are packed in Phnom Penh and delivered across all 25 Cambodian provinces within 1–3 business days at a flat \$2.00 courier rate.',
+        ),
+      ),
+      const Divider(height: 1),
+      ListTile(
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: flatHairline ? 2 : 16,
+          vertical: flatHairline ? 6 : 4,
+        ),
+        leading: flatHairline
+            ? null
+            : const AccountMenuIconBox(Icons.qr_code_2_rounded),
+        title: Text(l10n.abaGuideTitle, style: titleStyle),
+        subtitle: flatHairline
+            ? null
+            : Text(
                 isKhmer
                     ? 'ស្កេនកូដ ឬបើកកម្មវិធី ABA Mobile ផ្ទាល់'
                     : 'Scan NBC KHQR or open ABA Mobile in one tap',
@@ -279,29 +305,33 @@ class AccountCareGuideSection extends StatelessWidget {
                   isKhmer: isKhmer,
                 ),
               ),
-              trailing: const Icon(
-                Icons.chevron_right_rounded,
-                size: 19,
-                color: NovaColors.inkMuted,
-              ),
-              onTap: () => _showGuideSheet(
-                context,
-                icon: Icons.qr_code_2_rounded,
-                title: l10n.abaGuideTitle,
-                body: isKhmer
-                    ? 'បង្កើតកូដ ABA KHQR ភ្លាមៗនៅពេលទូទាត់។ លោកអ្នកអាចបើកកម្មវិធី ABA Mobile ដោយផ្ទាល់ ឬស្កេនកូដ QR ហើយប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់ការទូទាត់ដោយស្វ័យប្រវត្តិ។'
-                    : 'Generate an official NBC Bakong KHQR session at checkout, launch ABA Mobile directly, or scan the QR card from another banking app. Payments verify automatically with server-side ABA PayWay confirmation.',
-              ),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 4,
-              ),
-              leading: const AccountMenuIconBox(Icons.verified_outlined),
-              title: Text(l10n.authenticityGuideTitle, style: titleStyle),
-              subtitle: Text(
+        trailing: const Icon(
+          Icons.chevron_right_rounded,
+          size: 19,
+          color: NovaColors.inkMuted,
+        ),
+        onTap: () => _showGuideSheet(
+          context,
+          icon: Icons.qr_code_2_rounded,
+          title: l10n.abaGuideTitle,
+          body: isKhmer
+              ? 'បង្កើតកូដ ABA KHQR ភ្លាមៗនៅពេលទូទាត់។ លោកអ្នកអាចបើកកម្មវិធី ABA Mobile ដោយផ្ទាល់ ឬស្កេនកូដ QR ហើយប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់ការទូទាត់ដោយស្វ័យប្រវត្តិ។'
+              : 'Generate an official NBC Bakong KHQR session at checkout, launch ABA Mobile directly, or scan the QR card from another banking app. Payments verify automatically with server-side ABA PayWay confirmation.',
+        ),
+      ),
+      const Divider(height: 1),
+      ListTile(
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: flatHairline ? 2 : 16,
+          vertical: flatHairline ? 6 : 4,
+        ),
+        leading: flatHairline
+            ? null
+            : const AccountMenuIconBox(Icons.verified_outlined),
+        title: Text(l10n.authenticityGuideTitle, style: titleStyle),
+        subtitle: flatHairline
+            ? null
+            : Text(
                 isKhmer
                     ? 'នាំចូលផ្ទាល់ពីមន្ទីរពិសោធន៍កូរ៉េ និងបារាំង'
                     : 'Direct sourcing from certified Korean & French labs',
@@ -310,22 +340,43 @@ class AccountCareGuideSection extends StatelessWidget {
                   isKhmer: isKhmer,
                 ),
               ),
-              trailing: const Icon(
-                Icons.chevron_right_rounded,
-                size: 19,
-                color: NovaColors.inkMuted,
-              ),
-              onTap: () => _showGuideSheet(
-                context,
-                icon: Icons.verified_outlined,
-                title: l10n.authenticityGuideTitle,
-                body: isKhmer
-                    ? 'រាល់ផលិតផល NovaTrend Skin ត្រូវបានត្រួតពិនិត្យលេខឡូត៍ និងកាលបរិច្ឆេទផលិតយ៉ាងត្រឹមត្រូវ ដើម្បីធានាគុណភាព និងសុវត្ថិភាពសម្រាប់ស្បែករបស់អ្នក។'
-                    : 'Every NovaTrend Skin formula is batch-verified and sourced directly from authorized Korean and French skincare distributors.',
-              ),
-            ),
-          ],
+        trailing: const Icon(
+          Icons.chevron_right_rounded,
+          size: 19,
+          color: NovaColors.inkMuted,
         ),
+        onTap: () => _showGuideSheet(
+          context,
+          icon: Icons.verified_outlined,
+          title: l10n.authenticityGuideTitle,
+          body: isKhmer
+              ? 'រាល់ផលិតផល NovaTrend Skin ត្រូវបានត្រួតពិនិត្យលេខឡូត៍ និងកាលបរិច្ឆេទផលិតយ៉ាងត្រឹមត្រូវ ដើម្បីធានាគុណភាព និងសុវត្ថិភាពសម្រាប់ស្បែករបស់អ្នក។'
+              : 'Every NovaTrend Skin formula is batch-verified and sourced directly from authorized Korean and French skincare distributors.',
+        ),
+      ),
+      if (flatHairline) const Divider(height: 1),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(left: 2, bottom: flatHairline ? 4 : 10),
+          child: Text(
+            l10n.careAndDeliveryTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: NovaTypography.bodySmall(
+              color: NovaColors.inkMuted,
+              fontWeight: FontWeight.w600,
+              isKhmer: isKhmer,
+            ).copyWith(fontSize: flatHairline ? 11.5 : 12),
+          ),
+        ),
+        if (flatHairline)
+          ...rows
+        else
+          AccountMenuCard(children: rows),
       ],
     );
   }
@@ -401,7 +452,7 @@ class _InlineSegmentToggle extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: NovaColors.bgSoft,
-        borderRadius: BorderRadius.circular(NovaRadius.pill),
+        borderRadius: BorderRadius.circular(NovaRadius.button),
         border: Border.all(color: NovaColors.border),
       ),
       child: Row(
@@ -449,7 +500,7 @@ class _SegOption extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: active ? NovaColors.greenPrimary : Colors.transparent,
-          borderRadius: BorderRadius.circular(NovaRadius.pill),
+          borderRadius: BorderRadius.circular(NovaRadius.clinical),
         ),
         child: Text(
           label,

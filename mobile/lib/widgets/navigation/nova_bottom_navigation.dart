@@ -134,8 +134,17 @@ class _NovaNavTab extends StatelessWidget {
         onTap: onTap,
         splashColor: NovaColors.greenSoft.withValues(alpha: 0.6),
         highlightColor: Colors.transparent,
-        child: Padding(
+        child: AnimatedContainer(
+          duration: dur,
+          curve: NovaMotion.easeOut,
+          margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
           padding: const EdgeInsets.symmetric(horizontal: 2),
+          decoration: BoxDecoration(
+            color: selected
+                ? NovaColors.greenSoft.withValues(alpha: 0.85)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(NovaRadius.sm),
+          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -144,8 +153,8 @@ class _NovaNavTab extends StatelessWidget {
                 duration: dur,
                 curve: NovaMotion.easeOut,
                 width: selected ? 20 : 0,
-                height: 2.5,
-                margin: const EdgeInsets.only(bottom: 5),
+                height: 2,
+                margin: const EdgeInsets.only(bottom: 4),
                 decoration: BoxDecoration(
                   color: selected ? NovaColors.greenPrimary : Colors.transparent,
                   borderRadius: BorderRadius.circular(99),

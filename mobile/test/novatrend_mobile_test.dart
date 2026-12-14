@@ -583,9 +583,12 @@ void main() {
 
       await tester.tap(find.text('Account'));
       await tester.pumpAndSettle();
-      expect(find.text('Sign In to NovaTrend'), findsOneWidget);
+      expect(find.text('Sign In'), findsOneWidget);
       expect(find.text('USD'), findsOneWidget);
       expect(find.text('KHR'), findsNothing);
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sign In to NovaTrend'), findsOneWidget);
     });
 
     testWidgets(
@@ -1439,6 +1442,8 @@ void main() {
       await tester.pumpWidget(NovaTrendApp(appState: state));
       await tester.pumpAndSettle();
 
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Continue with Google'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue with Google'));
@@ -1762,6 +1767,130 @@ void main() {
       await tester.dragFrom(const Offset(195, 620), const Offset(0, -520));
       await tester.pumpAndSettle();
       expect(find.text('Care & Store Guide'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'renders clinical story strip, ingredient underline tabs, Add to Bag card CTA and Track your order row',
+        (tester) async {
+      final homePayload = _sampleHomePayload();
+      (homePayload['data']['featured_products'] as List).add({
+        'id': 6,
+        'name': 'Anthelios UVmune 400 Invisible Fluid SPF50+',
+        'slug': 'anthelios-uvmune-400-invisible-fluid-spf50-sample',
+        'country_of_origin': 'France',
+        'brand': {'id': 2, 'name': 'La Roche-Posay', 'slug': 'la-roche-posay'},
+        'details': {
+          'skin_concerns': ['Sun Protection'],
+          'benefits': ['Broad-spectrum UV shield'],
+        },
+        'variants': [
+          {
+            'id': 25,
+            'product_id': 6,
+            'sku': 'NT-LRP-SPF50',
+            'variant_name': '50ml Fluid',
+            'selling_price': '21.00',
+            'effective_price': '21.00',
+            'in_stock': true,
+            'available_quantity': 15,
+            'is_active': true,
+          },
+        ],
+        'images': [],
+      });
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/home')) return _jsonResponse(homePayload);
+        if (request.url.path.endsWith('/cart')) return _jsonResponse(_emptyCartPayload());
+        return _jsonResponse({'success': true, 'data': [], 'meta': {}});
+      });
+
+      final state = AppState(
+        httpClient: mockClient,
+        tokenStorage: _MemoryTokenStorage(),
+      );
+      await state.initialize();
+
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(NovaTrendApp(appState: state));
+      await tester.pumpAndSettle();
+
+      // Top circular category/concern strip
+      expect(find.text('All'), findsOneWidget);
+      expect(find.text('Hydration'), findsOneWidget);
+
+      // Scroll to Shop by Skin Type 2x2 grid first
+      await tester.scrollUntilVisible(
+        find.text('Oily Skin'),
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Oily Skin'), findsOneWidget);
+      expect(find.text('Dry Skin'), findsOneWidget);
+
+      // Scroll to Best Sellers clinical cards & centered Explore all button
+      await tester.scrollUntilVisible(
+        find.text('Explore all').first,
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sun Protection'), findsWidgets);
+      expect(find.text('Add to Bag'), findsWidgets);
+      expect(find.text('Explore all'), findsWidgets);
+
+      // Scroll down to Shop by Product Type underline tabs (`Serums`, `Sunscreen`, ...)
+      await tester.scrollUntilVisible(
+        find.text('Shop by Product Type'),
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Sunscreen'));
+      await tester.pumpAndSettle();
+      expect(find.text('View all'), findsWidgets);
+      expect(find.text('Anthelios UVmune 400 Invisible Fluid SPF50+'), findsWidgets);
+
+      // Scroll down to Shop by Ingredients & test underline tab switching
+      await tester.scrollUntilVisible(
+        find.text('Shop by Ingredients'),
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('UV / SPF'));
+      await tester.pumpAndSettle();
+      expect(find.text('Anthelios UVmune 400 Invisible Fluid SPF50+'), findsWidgets);
+
+      // Scroll to Shop by Concern square tiles
+      await tester.scrollUntilVisible(
+        find.text('Shop by Concern'),
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Acne Control'), findsOneWidget);
+
+      // Account hairline Track your order row routes straight to Orders tab
+      state.setSelectedTab(4);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Track your order'),
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Track your order'));
+      await tester.pumpAndSettle();
+      expect(state.selectedTab, 3);
       expect(tester.takeException(), isNull);
     });
   });

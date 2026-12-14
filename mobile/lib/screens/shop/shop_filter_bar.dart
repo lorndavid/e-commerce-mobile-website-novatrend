@@ -27,10 +27,13 @@ class _ShopCategoryStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = NovaStrings.of(context);
-    final stripHeight = 38.0 * textScale.clamp(1.0, 1.35);
+    final stripHeight = 40.0 * textScale.clamp(1.0, 1.35);
 
-    return SizedBox(
+    return Container(
       height: stripHeight,
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: NovaColors.border)),
+      ),
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
@@ -103,14 +106,14 @@ class _ShopResultsToolbar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           InkWell(
-            borderRadius: BorderRadius.circular(NovaRadius.pill),
+            borderRadius: BorderRadius.circular(NovaRadius.clinical),
             onTap: onToggleInStock,
             child: AnimatedContainer(
               duration: NovaMotion.duration(context, NovaMotion.fast),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: inStockOnly ? NovaColors.greenSoft : NovaColors.bgSoft,
-                borderRadius: BorderRadius.circular(NovaRadius.pill),
+                borderRadius: BorderRadius.circular(NovaRadius.clinical),
                 border: Border.all(
                   color: inStockOnly
                       ? NovaColors.greenPrimary.withValues(alpha: 0.35)
@@ -152,7 +155,7 @@ class _ShopResultsToolbar extends StatelessWidget {
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: maxSortWidth),
             child: InkWell(
-              borderRadius: BorderRadius.circular(NovaRadius.pill),
+              borderRadius: BorderRadius.circular(NovaRadius.clinical),
               onTap: onOpenSort,
               child: Container(
                 padding: const EdgeInsets.symmetric(
@@ -161,7 +164,7 @@ class _ShopResultsToolbar extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: NovaColors.bgSoft,
-                  borderRadius: BorderRadius.circular(NovaRadius.pill),
+                  borderRadius: BorderRadius.circular(NovaRadius.clinical),
                   border: Border.all(color: NovaColors.border),
                 ),
                 child: Row(
@@ -292,31 +295,30 @@ class _CategoryPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Material(
-        color: selected ? NovaColors.greenPrimary : NovaColors.bgSoft,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: selected ? NovaColors.greenPrimary : NovaColors.border,
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: NovaMotion.duration(context, NovaMotion.fast),
+        margin: const EdgeInsets.only(right: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: selected ? NovaColors.greenPrimary : Colors.transparent,
+              width: 2,
+            ),
           ),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Center(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected ? Colors.white : NovaColors.inkPrimary,
-                ),
-              ),
+        child: Center(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? NovaColors.greenPrimary : NovaColors.inkMuted,
             ),
           ),
         ),

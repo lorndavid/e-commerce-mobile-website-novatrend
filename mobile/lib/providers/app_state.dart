@@ -207,6 +207,8 @@ class AppState extends ChangeNotifier {
       _pendingPayWayOrder?.isFresh == true ? _pendingPayWayOrder : null;
   String? get queuedTrackOrderNumber => _queuedTrackOrderNumber;
   List<RecentOrderEntry> get recentOrders => _recentOrders;
+  List<Product> get cachedProducts =>
+      List<Product>.unmodifiable(_catalogProductsBySlug.values);
 
   /// Resolves up to 6 recently viewed catalog products available from home/session cache.
   List<Product> get recentlyViewedProducts {

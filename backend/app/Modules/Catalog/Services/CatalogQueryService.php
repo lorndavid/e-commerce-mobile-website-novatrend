@@ -41,7 +41,9 @@ class CatalogQueryService
         if ($request->filled('category')) {
             $categoryParam = $request->string('category')->toString();
             $query->whereHas('category', function ($q) use ($categoryParam) {
-                $q->where('slug', $categoryParam)->orWhere('id', $categoryParam);
+                $q->where('slug', $categoryParam)
+                    ->orWhere('id', $categoryParam)
+                    ->orWhereHas('parent', fn ($parentQuery) => $parentQuery->where('slug', $categoryParam)->orWhere('id', $categoryParam));
             });
         }
 
@@ -57,14 +59,14 @@ class CatalogQueryService
         }
 
         if ($request->filled('skin_type')) {
-            $skinType = $request->string('skin_type')->toString();
+            $skinType = strtolower(trim($request->string('skin_type')->toString()));
             $query->whereHas('details', function ($q) use ($skinType) {
                 $q->whereJsonContains('skin_types', $skinType);
             });
         }
 
         if ($request->filled('skin_concern')) {
-            $skinConcern = $request->string('skin_concern')->toString();
+            $skinConcern = strtolower(trim($request->string('skin_concern')->toString()));
             $query->whereHas('details', function ($q) use ($skinConcern) {
                 $q->whereJsonContains('skin_concerns', $skinConcern);
             });

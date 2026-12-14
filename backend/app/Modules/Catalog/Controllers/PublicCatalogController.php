@@ -39,14 +39,14 @@ class PublicCatalogController extends Controller
             ->where('status', 'active')
             ->where('is_featured', true)
             ->latest('id')
-            ->take(8)
+            ->take(14)
             ->get();
 
         $newArrivals = Product::with(['brand', 'category', 'details', 'images', 'activeVariants.batches'])
             ->where('status', 'active')
             ->latest('created_at')
             ->latest('id')
-            ->take(8)
+            ->take(14)
             ->get();
 
         return ApiResponse::success([

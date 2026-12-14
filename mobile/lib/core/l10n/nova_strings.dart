@@ -107,6 +107,19 @@ class NovaStrings {
   String get closingCta =>
       isKhmer ? 'ស្វែងរកផលិតផល' : 'Explore Collection';
   String get exploreLabel => isKhmer ? 'ស្វែងយល់' : 'Explore';
+  String get exploreAll => isKhmer ? 'ស្វែងរកទាំងអស់' : 'Explore all';
+  String get shopByCategoryTitle =>
+      isKhmer ? 'ទិញតាមប្រភេទ' : 'Shop by Category';
+  String get shopByIngredientsTitle =>
+      isKhmer ? 'ទិញតាមសារធាតុសំខាន់' : 'Shop by Ingredients';
+  String get shopByConcernTitle =>
+      isKhmer ? 'ទិញតាមបញ្ហាស្បែក' : 'Shop by Concern';
+  String get shopByProductTypeTitle =>
+      isKhmer ? 'ទិញតាមប្រភេទផលិតផល' : 'Shop by Product Type';
+  String get allProductsBanner =>
+      isKhmer ? 'ផលិតផលទាំងអស់' : 'All Products';
+  String get trackYourOrder =>
+      isKhmer ? 'តាមដានការបញ្ជាទិញ' : 'Track your order';
 
   // Shop Screen
   String get shopTitle => isKhmer ? 'ហាងថែរក្សាស្បែក' : 'Shop';

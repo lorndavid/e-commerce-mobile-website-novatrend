@@ -289,7 +289,7 @@ class _ShopScreenState extends State<ShopScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final l10n = NovaStrings.of(context);
-    final categories = state.homeData?.categories ?? const <Category>[];
+    final categories = state.homeData?.flattenedCategories ?? const <Category>[];
     final brands = state.homeData?.featuredBrands ?? const <Brand>[];
     final visible = _visibleProducts;
     final displayTotal = _inStockOnly
@@ -298,7 +298,7 @@ class _ShopScreenState extends State<ShopScreen> {
     final filterCount = _advancedFilterCount;
 
     return Scaffold(
-      backgroundColor: NovaColors.bgWarm,
+      backgroundColor: NovaColors.bgMain,
       appBar: AppBar(
         backgroundColor: NovaColors.bgMain,
         title: Text(
@@ -610,6 +610,15 @@ class _ShopScreenState extends State<ShopScreen> {
                 child: Center(
                   child: OutlinedButton(
                     onPressed: () => _fetchProducts(reset: false),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 28,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(NovaRadius.clinical),
+                      ),
+                    ),
                     child: Text(
                       l10n.seeMore,
                       maxLines: 1,

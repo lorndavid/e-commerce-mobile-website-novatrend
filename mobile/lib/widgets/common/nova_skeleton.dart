@@ -122,7 +122,7 @@ class NovaProductCardSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AspectRatio(
-            aspectRatio: 0.88,
+            aspectRatio: 0.90,
             child: NovaSkeletonBox(radius: 0),
           ),
           Expanded(

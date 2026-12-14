@@ -160,7 +160,9 @@ class NovaTheme {
           shadowColor: Colors.transparent,
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(NovaRadius.button),
+          ),
           textStyle: TextStyle(
             fontFamily: isKhmer
                 ? NovaTypography.khmerFamily
@@ -175,11 +177,13 @@ class NovaTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: NovaColors.inkPrimary,
-          backgroundColor: Colors.transparent,
+          backgroundColor: NovaColors.bgMain,
           side: const BorderSide(color: NovaColors.borderStrong),
           minimumSize: const Size(0, 46),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(NovaRadius.button),
+          ),
           textStyle: TextStyle(
             fontFamily: isKhmer
                 ? NovaTypography.khmerFamily

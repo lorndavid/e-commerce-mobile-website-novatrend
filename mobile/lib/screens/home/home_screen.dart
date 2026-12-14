@@ -62,11 +62,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final l10n = NovaStrings.of(context);
     final home = state.homeData;
 
+    final compactLogo = MediaQuery.sizeOf(context).width < 410;
+
     return Scaffold(
-      backgroundColor: NovaColors.bgWarm,
+      backgroundColor: NovaColors.bgMain,
       appBar: AppBar(
         backgroundColor: NovaColors.bgMain,
-        title: const NovaBrandWordmark(),
+        titleSpacing: compactLogo ? 14 : 20,
+        title: NovaBrandWordmark(compact: compactLogo),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1, color: NovaColors.border),
@@ -83,7 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.all(2.5),
                 decoration: BoxDecoration(
                   color: NovaColors.bgSoft,
-                  borderRadius: BorderRadius.circular(NovaRadius.pill),
+                  borderRadius: BorderRadius.circular(NovaRadius.button),
                   border: Border.all(color: NovaColors.border),
                 ),
                 child: Row(
@@ -116,49 +119,102 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 2),
-          if (state.isAuthenticated)
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                IconButton(
-                  tooltip: l10n.wishlistTitle,
-                  icon: Icon(
-                    state.wishlist.isNotEmpty
-                        ? Icons.favorite_rounded
-                        : Icons.favorite_border_rounded,
-                    size: 21,
-                    color: state.wishlist.isNotEmpty
-                        ? NovaColors.abaRed
-                        : NovaColors.inkPrimary,
-                  ),
-                  onPressed: () {
-                    NovaMotion.hapticSelection();
-                    state.setSelectedTab(4);
-                  },
-                ),
-                if (state.wishlist.isNotEmpty)
-                  Positioned(
-                    right: 7,
-                    top: 8,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: NovaColors.abaRed,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
           IconButton(
             tooltip: l10n.searchSkincare,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             icon: const Icon(Icons.search_rounded, size: 22),
             onPressed: () {
               NovaMotion.hapticSelection();
               state.setSelectedTab(1);
             },
+          ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              IconButton(
+                tooltip: l10n.wishlistTitle,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                icon: Icon(
+                  state.wishlist.isNotEmpty
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
+                  size: 21,
+                  color: state.wishlist.isNotEmpty
+                      ? NovaColors.abaRed
+                      : NovaColors.inkPrimary,
+                ),
+                onPressed: () {
+                  NovaMotion.hapticSelection();
+                  if (!state.isAuthenticated) {
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        SnackBar(
+                          content: Text(l10n.signInForWishlist),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                  }
+                  state.setSelectedTab(4);
+                },
+              ),
+              if (state.wishlist.isNotEmpty)
+                Positioned(
+                  right: 5,
+                  top: 7,
+                  child: Container(
+                    width: 7.5,
+                    height: 7.5,
+                    decoration: const BoxDecoration(
+                      color: NovaColors.abaRed,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              IconButton(
+                tooltip: l10n.navBag,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                icon: const Icon(Icons.shopping_bag_outlined, size: 21),
+                onPressed: () {
+                  NovaMotion.hapticSelection();
+                  state.setSelectedTab(2);
+                },
+              ),
+              if (state.cartCount > 0)
+                Positioned(
+                  right: 3,
+                  top: 5,
+                  child: Container(
+                    constraints: const BoxConstraints(
+                      minWidth: 15,
+                      minHeight: 15,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 3.5),
+                    decoration: BoxDecoration(
+                      color: NovaColors.greenPrimary,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      state.cartCount > 9 ? '9+' : '${state.cartCount}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        height: 1.0,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(width: 8),
         ],
@@ -195,7 +251,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    final categories = home?.categories ?? const <Category>[];
+    final categories = home?.flattenedCategories ?? const <Category>[];
     final featured = home?.featuredProducts ?? const <Product>[];
     final newArrivals = home?.newArrivals ?? const <Product>[];
     final brands = home?.featuredBrands ?? const <Brand>[];
@@ -215,9 +271,23 @@ class _HomeScreenState extends State<HomeScreen> {
           textScale: textScale,
         );
         final carouselCardW = w >= NovaBreakpoints.tablet ? 198.0 : 172.0;
-        final carouselHeight =
-            (carouselCardW / 0.88) + (142.0 * textScale.clamp(1.0, 1.35));
+        final carouselHeight = NovaBreakpoints.productCarouselCardHeight(
+          carouselCardW,
+          textScale: textScale,
+          isKhmer: l10n.isKhmer,
+        );
         final recentlyViewed = state.recentlyViewedProducts;
+        final catalogById = <int, Product>{};
+        for (final p in featured) {
+          catalogById[p.id] = p;
+        }
+        for (final p in newArrivals) {
+          catalogById.putIfAbsent(p.id, () => p);
+        }
+        for (final p in state.cachedProducts) {
+          catalogById.putIfAbsent(p.id, () => p);
+        }
+        final ingredientCatalogPool = catalogById.values.toList();
         final maxNewCount = w >= NovaBreakpoints.desktop
             ? 8
             : (w >= NovaBreakpoints.tablet ? 6 : 4);
@@ -230,6 +300,28 @@ class _HomeScreenState extends State<HomeScreen> {
             if (state.homeError != null ||
                 (state.isShowingCachedHome && !state.homeLoading))
               NovaOfflineBanner(onRetry: () => state.loadHome()),
+            if (categories.isNotEmpty || featured.isNotEmpty)
+              NovaMaxWidth(
+                maxWidth: maxW,
+                child: HomeStoryCategoryStrip(
+                  categories: categories,
+                  horizontalPadding: hPad,
+                  apiOrigin: state.apiOrigin,
+                  onSelectAll: () {
+                    NovaMotion.hapticSelection();
+                    state.clearShopFilters();
+                    state.setSelectedTab(1);
+                  },
+                  onSelectCategory: (slug) {
+                    NovaMotion.hapticSelection();
+                    state.openShopWithFilters(category: slug);
+                  },
+                  onSelectSkinType: (skinType) {
+                    NovaMotion.hapticSelection();
+                    state.openShopWithFilters(skinType: skinType);
+                  },
+                ),
+              ),
             HomeHeroBanner(
               viewportWidth: w,
               scrollOffset: _scrollOffset,
@@ -248,9 +340,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     NovaSectionHeader(
                       eyebrow: l10n.collectionsEyebrow,
-                      title: l10n.collectionsTitle,
+                      title: categories.length >= 4
+                          ? l10n.shopByCategoryTitle
+                          : l10n.collectionsTitle,
                       actionLabel: l10n.viewAll,
-                      padding: EdgeInsets.fromLTRB(hPad, 32, hPad, 14),
+                      padding: EdgeInsets.fromLTRB(hPad, 30, hPad, 14),
                       onAction: () {
                         state.clearShopFilters();
                         state.setSelectedTab(1);
@@ -281,6 +375,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   HomeSkinTypesSection(
                     horizontalPadding: hPad,
+                    apiOrigin: state.apiOrigin,
                     onSelectSkinType: (skinType) {
                       NovaMotion.hapticSelection();
                       state.openShopWithFilters(skinType: skinType);
@@ -298,12 +393,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     NovaSectionHeader(
                       eyebrow: l10n.bestSellersEyebrow,
                       title: l10n.bestSellersTitle,
-                      actionLabel: l10n.shopAll,
-                      padding: EdgeInsets.fromLTRB(hPad, 34, hPad, 14),
-                      onAction: () {
-                        state.clearShopFilters();
-                        state.setSelectedTab(1);
-                      },
+                      padding: EdgeInsets.fromLTRB(hPad, 32, hPad, 14),
                     ),
                     SizedBox(
                       height: carouselHeight,
@@ -323,6 +413,15 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    HomeExploreButton(
+                      label: l10n.exploreAll,
+                      onTap: () {
+                        NovaMotion.hapticSelection();
+                        state.clearShopFilters();
+                        state.setSelectedTab(1);
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -335,12 +434,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     NovaSectionHeader(
                       eyebrow: l10n.newArrivalsEyebrow,
                       title: l10n.newArrivalsTitle,
-                      actionLabel: l10n.seeMore,
-                      padding: EdgeInsets.fromLTRB(hPad, 34, hPad, 14),
-                      onAction: () {
-                        state.clearShopFilters();
-                        state.setSelectedTab(1);
-                      },
+                      padding: EdgeInsets.fromLTRB(hPad, 32, hPad, 14),
                     ),
                     Padding(
                       padding: EdgeInsets.symmetric(horizontal: hPad),
@@ -366,6 +460,15 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    HomeExploreButton(
+                      label: l10n.exploreAll,
+                      onTap: () {
+                        NovaMotion.hapticSelection();
+                        state.clearShopFilters();
+                        state.setSelectedTab(1);
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -378,7 +481,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     NovaSectionHeader(
                       eyebrow: l10n.recentlyViewedEyebrow,
                       title: l10n.recentlyViewedTitle,
-                      padding: EdgeInsets.fromLTRB(hPad, 34, hPad, 14),
+                      padding: EdgeInsets.fromLTRB(hPad, 32, hPad, 14),
                     ),
                     SizedBox(
                       height: carouselHeight,
@@ -401,6 +504,82 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
+            if (ingredientCatalogPool.length >= 2) ...[
+              NovaMaxWidth(
+                maxWidth: maxW,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    NovaSectionHeader(
+                      title: l10n.shopByProductTypeTitle,
+                      padding: EdgeInsets.fromLTRB(hPad, 32, hPad, 6),
+                    ),
+                    HomeProductTypeSection(
+                      catalogProducts: ingredientCatalogPool,
+                      horizontalPadding: hPad,
+                      cardWidth: carouselCardW,
+                      carouselHeight: carouselHeight,
+                      onOpenProduct: (p) =>
+                          _openProduct(p, heroPrefix: 'home-type'),
+                      onExploreCategory: (slug) {
+                        NovaMotion.hapticSelection();
+                        if (slug != null && slug.isNotEmpty) {
+                          state.openShopWithFilters(category: slug);
+                        } else {
+                          state.clearShopFilters();
+                          state.setSelectedTab(1);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              NovaMaxWidth(
+                maxWidth: maxW,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    NovaSectionHeader(
+                      title: l10n.shopByIngredientsTitle,
+                      padding: EdgeInsets.fromLTRB(hPad, 32, hPad, 6),
+                    ),
+                    HomeIngredientsSection(
+                      catalogProducts: ingredientCatalogPool,
+                      horizontalPadding: hPad,
+                      cardWidth: carouselCardW,
+                      carouselHeight: carouselHeight,
+                      onOpenProduct: (p) =>
+                          _openProduct(p, heroPrefix: 'home-ing'),
+                      onExploreAll: () {
+                        NovaMotion.hapticSelection();
+                        state.clearShopFilters();
+                        state.setSelectedTab(1);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            NovaMaxWidth(
+              maxWidth: maxW,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  NovaSectionHeader(
+                    title: l10n.shopByConcernTitle,
+                    padding: EdgeInsets.fromLTRB(hPad, 30, hPad, 12),
+                  ),
+                  HomeConcernsCarousel(
+                    horizontalPadding: hPad,
+                    apiOrigin: state.apiOrigin,
+                    onSelectSkinType: (skinType) {
+                      NovaMotion.hapticSelection();
+                      state.openShopWithFilters(skinType: skinType);
+                    },
+                  ),
+                ],
+              ),
+            ),
             if (brands.isNotEmpty)
               NovaMaxWidth(
                 maxWidth: maxW,
@@ -482,7 +661,7 @@ class _HeaderLangOption extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: active ? NovaColors.greenPrimary : Colors.transparent,
-          borderRadius: BorderRadius.circular(NovaRadius.pill),
+          borderRadius: BorderRadius.circular(NovaRadius.clinical),
         ),
         child: Text(
           label,

@@ -371,6 +371,21 @@ class HomePageData {
   final List<Product> newArrivals;
   final double usdToKhrRate;
 
+  /// Flattens top-level categories together with any active child subcategories.
+  List<Category> get flattenedCategories => flattenCategoryList(categories);
+
+  static List<Category> flattenCategoryList(List<Category> roots) {
+    final result = <Category>[];
+    final seen = <String>{};
+    for (final cat in roots) {
+      if (seen.add(cat.slug)) result.add(cat);
+      for (final child in cat.children) {
+        if (seen.add(child.slug)) result.add(child);
+      }
+    }
+    return result;
+  }
+
   factory HomePageData.fromJson(Map<String, dynamic> json) {
     final currencyInfo = json['currency_info'];
     final rateStr = currencyInfo is Map<String, dynamic>

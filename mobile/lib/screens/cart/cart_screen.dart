@@ -541,8 +541,12 @@ class _BagRoutineSuggestionsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14.0;
-    const cardW = 158.0;
-    final cardH = (cardW / 0.88) + (142.0 * textScale.clamp(1.0, 1.35));
+    const cardW = 162.0;
+    final cardH = NovaBreakpoints.productCarouselCardHeight(
+      cardW,
+      textScale: textScale,
+      isKhmer: isKhmer,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

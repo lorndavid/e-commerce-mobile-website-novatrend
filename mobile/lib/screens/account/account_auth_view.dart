@@ -5,6 +5,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:provider/provider.dart';
 import '../../core/animations/app_motion.dart';
 import '../../core/l10n/nova_strings.dart';
+import '../../core/responsive/responsive_layout.dart';
 import '../../core/services/google_auth_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
@@ -12,9 +13,78 @@ import '../../providers/app_state.dart';
 import '../../widgets/auth/google_web_button.dart';
 import '../../widgets/nova_widgets.dart';
 
-/// Guest authentication card supporting segmented Sign In and Create Account flows.
+/// Full-page Sign In & Create Account screen pushed when a guest taps Sign In.
+class AccountAuthScreen extends StatefulWidget {
+  const AccountAuthScreen({
+    super.key,
+    this.initialRegisterMode = false,
+  });
+
+  final bool initialRegisterMode;
+
+  @override
+  State<AccountAuthScreen> createState() => _AccountAuthScreenState();
+}
+
+class _AccountAuthScreenState extends State<AccountAuthScreen> {
+  bool _poppedOnAuth = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NovaStrings.of(context);
+    final isAuthenticated = context.watch<AppState>().isAuthenticated;
+    if (isAuthenticated && !_poppedOnAuth) {
+      _poppedOnAuth = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
+      });
+    }
+
+    return Scaffold(
+      backgroundColor: NovaColors.bgMain,
+      appBar: AppBar(
+        backgroundColor: NovaColors.bgMain,
+        title: Text(
+          l10n.signInTab,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: NovaColors.border),
+        ),
+      ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final hPad = NovaBreakpoints.horizontalPadding(constraints.maxWidth);
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(hPad, 20, hPad, 36),
+            child: NovaMaxWidth(
+              maxWidth: 480,
+              child: AccountAuthView(
+                embeddedFullPage: true,
+                initialRegisterMode: widget.initialRegisterMode,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Guest authentication view supporting segmented Sign In and Create Account flows.
 class AccountAuthView extends StatefulWidget {
-  const AccountAuthView({super.key});
+  const AccountAuthView({
+    super.key,
+    this.embeddedFullPage = false,
+    this.initialRegisterMode = false,
+  });
+
+  final bool embeddedFullPage;
+  final bool initialRegisterMode;
 
   @override
   State<AccountAuthView> createState() => _AccountAuthViewState();
@@ -29,7 +99,7 @@ class _AccountAuthViewState extends State<AccountAuthView> {
   final _regPhoneCtrl = TextEditingController();
   final _regPassCtrl = TextEditingController();
 
-  bool _registerMode = false;
+  late bool _registerMode = widget.initialRegisterMode;
   bool _obscureLoginPass = true;
   bool _obscureRegPass = true;
   bool _authBusy = false;
@@ -252,24 +322,27 @@ class _AccountAuthViewState extends State<AccountAuthView> {
     final isKhmer = l10n.isKhmer;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
-      decoration: BoxDecoration(
-        color: NovaColors.bgMain,
-        borderRadius: BorderRadius.circular(NovaRadius.large),
-        border: Border.all(color: NovaColors.border),
-        boxShadow: NovaShadows.subtle,
-      ),
+      padding: widget.embeddedFullPage
+          ? const EdgeInsets.symmetric(vertical: 6)
+          : const EdgeInsets.fromLTRB(20, 22, 20, 22),
+      decoration: widget.embeddedFullPage
+          ? null
+          : BoxDecoration(
+              color: NovaColors.bgMain,
+              borderRadius: BorderRadius.circular(NovaRadius.sm),
+              border: Border.all(color: NovaColors.border),
+            ),
       child: Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const NovaBrandWordmark(compact: true),
-            const SizedBox(height: 16),
+            const Center(child: NovaBrandWordmark(compact: true)),
+            const SizedBox(height: 18),
             Text(
               _registerMode ? l10n.createAccountTitle : l10n.signInTitle,
               style: NovaTypography.headingLarge(isKhmer: isKhmer)
-                  .copyWith(fontSize: 22),
+                  .copyWith(fontSize: 21),
             ),
             const SizedBox(height: 6),
             Text(
@@ -284,7 +357,7 @@ class _AccountAuthViewState extends State<AccountAuthView> {
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 color: NovaColors.bgSoft,
-                borderRadius: BorderRadius.circular(NovaRadius.pill),
+                borderRadius: BorderRadius.circular(NovaRadius.button),
                 border: Border.all(color: NovaColors.border),
               ),
               child: Row(
@@ -406,7 +479,9 @@ class _AccountAuthViewState extends State<AccountAuthView> {
                     foregroundColor: NovaColors.inkPrimary,
                     side: const BorderSide(color: NovaColors.borderStrong),
                     minimumSize: const Size(double.infinity, 48),
-                    shape: const StadiumBorder(),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(NovaRadius.button),
+                    ),
                   ),
                   onPressed:
                       (_authBusy || _googleBusy) ? null : _signInWithGoogle,
@@ -587,7 +662,7 @@ class _ModeTab extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
         decoration: BoxDecoration(
           color: active ? NovaColors.bgMain : Colors.transparent,
-          borderRadius: BorderRadius.circular(NovaRadius.pill),
+          borderRadius: BorderRadius.circular(NovaRadius.clinical),
           border: active ? Border.all(color: NovaColors.border) : null,
         ),
         alignment: Alignment.center,

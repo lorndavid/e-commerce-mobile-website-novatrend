@@ -10,8 +10,9 @@ import '../../providers/app_state.dart';
 import '../common/nova_network_image.dart';
 import 'nova_price_display.dart';
 
-/// Editorial skincare product card (`radius 14`, hairline border, portrait `0.88` image,
-/// Hero transition, real discount `%` pill, animated wishlist heart, and circular `+` quick-add).
+/// Clinical-minimalist skincare product card (`radius 8`, hairline border, crisp
+/// `0.90` portrait image, concern/category emerald tag, bottom-right heart toggle,
+/// inline discount badge, and full-width Forest Emerald Add to Bag action).
 class NovaProductCard extends StatefulWidget {
   const NovaProductCard({
     super.key,
@@ -129,6 +130,17 @@ class _NovaProductCardState extends State<NovaProductCard> {
     final brandLabel = cleanCatalogLabel(widget.product.brand?.name ?? 'NovaTrend');
     final productName = cleanCatalogLabel(widget.product.name);
     final variantLabel = variant != null ? cleanCatalogLabel(variant.variantName) : '';
+    final concerns = widget.product.details?.skinConcerns ?? const <String>[];
+    final benefits = widget.product.details?.benefits ?? const <String>[];
+    final categoryName = cleanCatalogLabel(widget.product.category?.name ?? '');
+    final clinicalTag = !inStock
+        ? l10n.soldOut
+        : concerns.isNotEmpty
+            ? cleanCatalogLabel(concerns.first)
+            : (categoryName.isNotEmpty ? categoryName : null);
+    final subtitleLine = benefits.isNotEmpty
+        ? cleanCatalogLabel(benefits.first)
+        : variantLabel;
     final heroTag = '${widget.heroPrefix}-${widget.product.id}';
 
     return NovaTapScale(
@@ -137,119 +149,98 @@ class _NovaProductCardState extends State<NovaProductCard> {
       child: Semantics(
         button: true,
         label: '$brandLabel $productName',
-        child: Container(
+        child: SizedBox(
           width: widget.width,
-          decoration: BoxDecoration(
-            color: NovaColors.bgMain,
-            borderRadius: BorderRadius.circular(NovaRadius.card),
-            border: Border.all(color: NovaColors.border),
-            boxShadow: NovaShadows.subtle,
-          ),
-          clipBehavior: Clip.antiAlias,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AspectRatio(
-                aspectRatio: 0.88,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Hero(
-                      tag: heroTag,
-                      child: NovaNetworkImage(
-                        url: imageUrl,
-                        backgroundColor: NovaColors.bgSoft,
-                        semanticLabel: productName,
-                      ),
+                aspectRatio: 0.90,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: NovaColors.bgSoft,
+                    borderRadius: BorderRadius.circular(3),
+                    border: Border.all(
+                      color: NovaColors.border.withValues(alpha: 0.75),
+                      width: 0.7,
                     ),
-                    if (!inStock)
-                      Positioned(
-                        left: 10,
-                        top: 10,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: NovaColors.inkPrimary.withValues(alpha: 0.8),
-                            borderRadius: BorderRadius.circular(NovaRadius.pill),
-                          ),
-                          child: Text(
-                            l10n.soldOut,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.2,
-                              height: 1.0,
-                            ),
-                          ),
-                        ),
-                      )
-                    else if (discountPct != null)
-                      Positioned(
-                        left: 10,
-                        top: 10,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: NovaColors.greenPrimary,
-                            borderRadius: BorderRadius.circular(NovaRadius.pill),
-                          ),
-                          child: Text(
-                            '-$discountPct%',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.15,
-                              height: 1.0,
-                              fontFeatures: NovaTypography.tabular,
-                            ),
-                          ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Hero(
+                        tag: heroTag,
+                        child: NovaNetworkImage(
+                          url: imageUrl,
+                          backgroundColor: NovaColors.bgSoft,
+                          semanticLabel: productName,
                         ),
                       ),
-                    Positioned(
-                      right: 8,
-                      top: 8,
-                      child: Semantics(
-                        button: true,
-                        label: wishlisted
-                            ? 'Remove $productName from wishlist'
-                            : 'Save $productName to wishlist',
-                        child: Material(
-                          color: Colors.white.withValues(alpha: 0.94),
-                          shape: const CircleBorder(
-                            side: BorderSide(color: NovaColors.border, width: 0.7),
+                      if (clinicalTag != null && clinicalTag.isNotEmpty)
+                        Positioned(
+                          left: 8,
+                          top: 8,
+                          child: Container(
+                            constraints: const BoxConstraints(maxWidth: 118),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: !inStock
+                                  ? NovaColors.inkPrimary.withValues(alpha: 0.88)
+                                  : NovaColors.greenDark,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                            child: Text(
+                              clinicalTag,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.15,
+                                height: 1.0,
+                              ),
+                            ),
                           ),
-                          elevation: 1.5,
-                          shadowColor: Colors.black.withValues(alpha: 0.14),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: _toggleWishlist,
-                            child: SizedBox(
-                              width: 32,
-                              height: 32,
-                              child: Center(
-                                child: AnimatedScale(
-                                  scale: wishlisted ? 1.12 : 1.0,
-                                  duration: NovaMotion.duration(
-                                    context,
-                                    NovaMotion.fast,
-                                  ),
-                                  curve: NovaMotion.easeOut,
-                                  child: Icon(
-                                    wishlisted
-                                        ? Icons.favorite_rounded
-                                        : Icons.favorite_border_rounded,
-                                    size: 15.5,
-                                    color: wishlisted
-                                        ? NovaColors.abaRed
-                                        : NovaColors.inkPrimary,
+                        ),
+                      Positioned(
+                        right: 6,
+                        bottom: 6,
+                        child: Semantics(
+                          button: true,
+                          label: wishlisted
+                              ? 'Remove $productName from wishlist'
+                              : 'Save $productName to wishlist',
+                          child: Material(
+                            color: Colors.white.withValues(alpha: 0.72),
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: _toggleWishlist,
+                              child: SizedBox(
+                                width: 32,
+                                height: 32,
+                                child: Center(
+                                  child: AnimatedScale(
+                                    scale: wishlisted ? 1.14 : 1.0,
+                                    duration: NovaMotion.duration(
+                                      context,
+                                      NovaMotion.fast,
+                                    ),
+                                    curve: NovaMotion.easeOut,
+                                    child: Icon(
+                                      wishlisted
+                                          ? Icons.favorite_rounded
+                                          : Icons.favorite_border_rounded,
+                                      size: 18,
+                                      color: wishlisted
+                                          ? NovaColors.abaRed
+                                          : NovaColors.inkPrimary,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -257,13 +248,13 @@ class _NovaProductCardState extends State<NovaProductCard> {
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+                  padding: const EdgeInsets.fromLTRB(1, 9, 1, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -277,9 +268,9 @@ class _NovaProductCardState extends State<NovaProductCard> {
                               style: const TextStyle(
                                 fontFamily: NovaTypography.sansFamily,
                                 fontFamilyFallback: NovaTypography.khmerFallback,
-                                fontSize: 10.5,
+                                fontSize: 10,
                                 fontWeight: FontWeight.w600,
-                                letterSpacing: 0.4,
+                                letterSpacing: 0.35,
                                 color: NovaColors.greenSecondary,
                               ),
                             ),
@@ -298,7 +289,7 @@ class _NovaProductCardState extends State<NovaProductCard> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 2.5),
                       Text(
                         productName,
                         maxLines: 2,
@@ -307,111 +298,131 @@ class _NovaProductCardState extends State<NovaProductCard> {
                           fontFamily: NovaTypography.sansFamily,
                           fontFamilyFallback: NovaTypography.khmerFallback,
                           fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          height: 1.26,
+                          fontWeight: FontWeight.w500,
+                          height: 1.24,
                           color: NovaColors.inkPrimary,
                         ),
                       ),
+                      if (subtitleLine.isNotEmpty) ...[
+                        const SizedBox(height: 3.5),
+                        Text(
+                          subtitleLine,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: NovaTypography.sansFamily,
+                            fontFamilyFallback: NovaTypography.khmerFallback,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: NovaColors.inkSecondary,
+                          ),
+                        ),
+                      ],
                       const Spacer(),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                NovaPriceDisplay(
-                                  variant: variant,
-                                  fontSize: 14.5,
-                                  compareFontSize: 11,
-                                  compactCompare: true,
-                                ),
-                                if (variantLabel.isNotEmpty) ...[
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    variantLabel,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontFamily: NovaTypography.sansFamily,
-                                      fontFamilyFallback:
-                                          NovaTypography.khmerFallback,
-                                      fontSize: 10.5,
-                                      color: NovaColors.inkMuted,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
+                          NovaPriceDisplay(
+                            variant: variant,
+                            fontSize: 14,
+                            compareFontSize: 11,
+                            compactCompare: false,
                           ),
-                          const SizedBox(width: 8),
-                          Semantics(
-                            button: true,
-                            label: 'Add $productName to bag',
-                            child: AnimatedContainer(
-                              duration: NovaMotion.duration(
-                                context,
-                                NovaMotion.fast,
+                          if (discountPct != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5.5,
+                                vertical: 3,
                               ),
-                              width: 36,
-                              height: 36,
                               decoration: BoxDecoration(
-                                color: !inStock
-                                    ? NovaColors.bgSurfaceAlt
-                                    : _justAdded
-                                        ? NovaColors.success
-                                        : NovaColors.greenPrimary,
-                                shape: BoxShape.circle,
-                                boxShadow: (!inStock || _justAdded)
-                                    ? null
-                                    : [
-                                        BoxShadow(
-                                          color: NovaColors.greenPrimary
-                                              .withValues(alpha: 0.2),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 3),
-                                        ),
-                                      ],
+                                color: NovaColors.greenPrimary,
+                                borderRadius: BorderRadius.circular(2),
                               ),
-                              child: Material(
-                                color: Colors.transparent,
-                                shape: const CircleBorder(),
-                                clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  onTap: inStock ? _quickAdd : null,
-                                  child: Center(
-                                    child: _adding
-                                        ? const SizedBox(
-                                            width: 14,
-                                            height: 14,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 1.8,
-                                              color: Colors.white,
-                                            ),
-                                          )
-                                        : AnimatedSwitcher(
-                                            duration: NovaMotion.duration(
-                                              context,
-                                              NovaMotion.button,
-                                            ),
-                                            child: Icon(
-                                              _justAdded
-                                                  ? Icons.check_rounded
-                                                  : Icons.add_rounded,
-                                              key: ValueKey<bool>(_justAdded),
-                                              size: 18,
-                                              color: !inStock
-                                                  ? NovaColors.inkDisabled
-                                                  : Colors.white,
-                                            ),
-                                          ),
-                                  ),
+                              child: Text(
+                                '-$discountPct%',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.1,
+                                  height: 1.0,
+                                  fontFeatures: NovaTypography.tabular,
                                 ),
                               ),
                             ),
-                          ),
                         ],
+                      ),
+                      const SizedBox(height: 8),
+                      Semantics(
+                        button: true,
+                        label: 'Add $productName to bag',
+                        child: AnimatedContainer(
+                          duration: NovaMotion.duration(
+                            context,
+                            NovaMotion.fast,
+                          ),
+                          width: double.infinity,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: !inStock
+                                ? NovaColors.bgSurfaceAlt
+                                : _justAdded
+                                    ? NovaColors.success
+                                    : NovaColors.greenPrimary,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                          child: Material(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(3),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: inStock ? _quickAdd : null,
+                              child: Center(
+                                child: _adding
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 1.8,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : AnimatedSwitcher(
+                                        duration: NovaMotion.duration(
+                                          context,
+                                          NovaMotion.button,
+                                        ),
+                                        child: Text(
+                                          !inStock
+                                              ? l10n.soldOut
+                                              : _justAdded
+                                                  ? '✓ ${l10n.addedToBag}'
+                                                  : l10n.addToBag,
+                                          key: ValueKey<bool>(_justAdded),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontFamily: l10n.isKhmer
+                                                ? NovaTypography.khmerFamily
+                                                : NovaTypography.sansFamily,
+                                            fontFamilyFallback:
+                                                NovaTypography.khmerFallback,
+                                            fontSize: l10n.isKhmer ? 11 : 12.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: !inStock
+                                                ? NovaColors.inkDisabled
+                                                : Colors.white,
+                                            letterSpacing:
+                                                l10n.isKhmer ? 0 : 0.15,
+                                          ),
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),

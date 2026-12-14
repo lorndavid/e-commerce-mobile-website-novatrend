@@ -836,7 +836,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     if (suggestions.isEmpty) return const [];
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14.0;
     const cardW = 160.0;
-    final cardH = (cardW / 0.88) + (142.0 * textScale.clamp(1.0, 1.35));
+    final cardH = NovaBreakpoints.productCarouselCardHeight(
+      cardW,
+      textScale: textScale,
+      isKhmer: l10n.isKhmer,
+    );
 
     return [
       const SizedBox(height: 28),
