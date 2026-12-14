@@ -61,16 +61,20 @@ class _ShopResultsToolbar extends StatelessWidget {
     required this.loading,
     required this.displayTotal,
     required this.sort,
+    required this.inStockOnly,
     required this.horizontalPadding,
     required this.maxSortWidth,
+    required this.onToggleInStock,
     required this.onOpenSort,
   });
 
   final bool loading;
   final int displayTotal;
   final String sort;
+  final bool inStockOnly;
   final double horizontalPadding;
   final double maxSortWidth;
+  final VoidCallback onToggleInStock;
   final VoidCallback onOpenSort;
 
   @override
@@ -93,10 +97,58 @@ class _ShopResultsToolbar extends StatelessWidget {
               style: NovaTypography.bodySmall(
                 color: NovaColors.inkSecondary,
                 fontWeight: FontWeight.w500,
+                isKhmer: l10n.isKhmer,
               ).copyWith(fontFeatures: NovaTypography.tabular),
             ),
           ),
           const SizedBox(width: 8),
+          InkWell(
+            borderRadius: BorderRadius.circular(NovaRadius.pill),
+            onTap: onToggleInStock,
+            child: AnimatedContainer(
+              duration: NovaMotion.duration(context, NovaMotion.fast),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: inStockOnly ? NovaColors.greenSoft : NovaColors.bgSoft,
+                borderRadius: BorderRadius.circular(NovaRadius.pill),
+                border: Border.all(
+                  color: inStockOnly
+                      ? NovaColors.greenPrimary.withValues(alpha: 0.35)
+                      : NovaColors.border,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    inStockOnly
+                        ? Icons.check_circle_rounded
+                        : Icons.inventory_2_outlined,
+                    size: 13,
+                    color: inStockOnly
+                        ? NovaColors.greenPrimary
+                        : NovaColors.inkSecondary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    l10n.inStock,
+                    style: TextStyle(
+                      fontFamily: l10n.isKhmer
+                          ? NovaTypography.khmerFamily
+                          : NovaTypography.sansFamily,
+                      fontFamilyFallback: NovaTypography.khmerFallback,
+                      fontSize: 11.2,
+                      fontWeight: FontWeight.w600,
+                      color: inStockOnly
+                          ? NovaColors.greenPrimary
+                          : NovaColors.inkSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: maxSortWidth),
             child: InkWell(

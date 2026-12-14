@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/animations/app_motion.dart';
+import '../../core/config/api_config.dart';
 import '../../core/l10n/nova_strings.dart';
 import '../../core/responsive/responsive_layout.dart';
 import '../../core/theme/app_theme.dart';
@@ -24,29 +25,150 @@ class HomePromiseBar extends StatelessWidget {
         color: NovaColors.bgMain,
         border: Border(bottom: BorderSide(color: NovaColors.border)),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 18,
-        runSpacing: 6,
-        children: [
-          for (final (icon, label) in items)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 13.5, color: NovaColors.greenSecondary),
-                const SizedBox(width: 5),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                    color: NovaColors.inkSecondary,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Center(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: NovaColors.greenSoft,
+                    borderRadius: BorderRadius.circular(NovaRadius.pill),
+                    border: Border.all(
+                      color: NovaColors.greenPrimary.withValues(alpha: 0.1),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(items[i].$1, size: 13, color: NovaColors.greenPrimary),
+                      const SizedBox(width: 5),
+                      Text(
+                        items[i].$2,
+                        style: NovaTypography.caption(
+                          color: NovaColors.greenDark,
+                          fontWeight: FontWeight.w600,
+                          isKhmer: l10n.isKhmer,
+                        ).copyWith(fontSize: 10.8),
+                      ),
+                    ],
                   ),
                 ),
               ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class HomeSkinTypesSection extends StatelessWidget {
+  const HomeSkinTypesSection({
+    super.key,
+    required this.horizontalPadding,
+    required this.onSelectSkinType,
+  });
+
+  final double horizontalPadding;
+  final ValueChanged<String> onSelectSkinType;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NovaStrings.of(context);
+    final options = [
+      (
+        'Dry',
+        l10n.isKhmer ? 'ស្បែកស្ងួត' : 'Dry',
+        Icons.water_drop_outlined,
+      ),
+      (
+        'Oily',
+        l10n.isKhmer ? 'ស្បែកខ្លាញ់' : 'Oily',
+        Icons.blur_on_rounded,
+      ),
+      (
+        'Sensitive',
+        l10n.isKhmer ? 'ស្បែកងាយប្រតិកម្ម' : 'Sensitive',
+        Icons.spa_outlined,
+      ),
+      (
+        'Combination',
+        l10n.isKhmer ? 'ស្បែកចម្រុះ' : 'Combination',
+        Icons.grain_rounded,
+      ),
+      (
+        'Acne-Prone',
+        l10n.isKhmer ? 'ងាយកើតមុន' : 'Acne-Prone',
+        Icons.shield_outlined,
+      ),
+      (
+        'Normal',
+        l10n.isKhmer ? 'ស្បែកធម្មតា' : 'Normal',
+        Icons.auto_awesome_outlined,
+      ),
+    ];
+
+    return SizedBox(
+      height: 50,
+      child: ListView.separated(
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+        scrollDirection: Axis.horizontal,
+        itemCount: options.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (_, i) {
+          final (value, label, icon) = options[i];
+          return Material(
+            color: NovaColors.bgMain,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(NovaRadius.pill),
+              side: const BorderSide(color: NovaColors.border),
             ),
-        ],
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => onSelectSkinType(value),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: const BoxDecoration(
+                        color: NovaColors.greenSoft,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        icon,
+                        size: 15,
+                        color: NovaColors.greenPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      label,
+                      style: NovaTypography.bodySmall(
+                        color: NovaColors.inkPrimary,
+                        fontWeight: FontWeight.w600,
+                        isKhmer: l10n.isKhmer,
+                      ).copyWith(fontSize: 12.5),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -299,49 +421,48 @@ class HomeBrandChip extends StatelessWidget {
   const HomeBrandChip({
     super.key,
     required this.name,
+    required this.slug,
     required this.country,
     required this.onTap,
+    this.logoUrl,
+    this.apiOrigin = '',
   });
 
   final String name;
+  final String slug;
   final String country;
   final VoidCallback onTap;
+  final String? logoUrl;
+  final String apiOrigin;
 
   @override
   Widget build(BuildContext context) {
-    final initial = name.isNotEmpty ? name[0].toUpperCase() : 'N';
+    final cleanLogo = logoUrl?.trim() ?? '';
+    final resolvedLogo = cleanLogo.isNotEmpty && apiOrigin.isNotEmpty
+        ? ApiConfig.resolveRemoteUrl(cleanLogo, apiOrigin)
+        : cleanLogo;
+
     return Material(
       color: NovaColors.bgMain,
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(NovaRadius.input),
+        borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: NovaColors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.fromLTRB(11, 10, 14, 10),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: NovaColors.greenSoft,
-                  borderRadius: BorderRadius.circular(NovaRadius.sm),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  initial,
-                  style: NovaTypography.wordmark(
-                    fontSize: 17,
-                    color: NovaColors.greenPrimary,
-                    letterSpacing: 0,
-                  ),
-                ),
+              _BrandLogoFrame(
+                name: name,
+                slug: slug,
+                resolvedLogoUrl: resolvedLogo,
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: 12),
               Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,19 +471,22 @@ class HomeBrandChip extends StatelessWidget {
                     name,
                     style: const TextStyle(
                       fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: NovaColors.inkPrimary,
-                      letterSpacing: 0.1,
+                      letterSpacing: 0.05,
                     ),
                   ),
-                  if (country.trim().isNotEmpty)
+                  if (country.trim().isNotEmpty) ...[
+                    const SizedBox(height: 2),
                     Text(
                       country,
                       style: const TextStyle(
                         fontSize: 11,
+                        fontWeight: FontWeight.w500,
                         color: NovaColors.inkMuted,
                       ),
                     ),
+                  ],
                 ],
               ),
             ],
@@ -371,6 +495,291 @@ class HomeBrandChip extends StatelessWidget {
       ),
     );
   }
+}
+
+class _BrandLogoFrame extends StatelessWidget {
+  const _BrandLogoFrame({
+    required this.name,
+    required this.slug,
+    required this.resolvedLogoUrl,
+  });
+
+  final String name;
+  final String slug;
+  final String resolvedLogoUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    if (resolvedLogoUrl.isNotEmpty) {
+      return Container(
+        width: 52,
+        height: 44,
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: NovaColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: NovaNetworkImage(
+          url: resolvedLogoUrl,
+          fit: BoxFit.contain,
+          compactFallback: true,
+          backgroundColor: Colors.white,
+          semanticLabel: name,
+        ),
+      );
+    }
+
+    final normalizedSlug = slug.trim().toLowerCase();
+    final normalizedName = name.trim().toLowerCase();
+
+    if (normalizedSlug.contains('la-roche') ||
+        normalizedName.contains('la roche')) {
+      return Container(
+        width: 52,
+        height: 44,
+        decoration: BoxDecoration(
+          color: const Color(0xFF009ADE),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        padding: const EdgeInsets.all(5),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 24,
+                height: 3.5,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'LRP',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.1,
+                  height: 1.0,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'DERM',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontSize: 6.8,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.0,
+                  height: 1.0,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (normalizedSlug.contains('cosrx') || normalizedName.contains('cosrx')) {
+      return Container(
+        width: 52,
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xFF151816),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  'COS',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                    height: 1.0,
+                  ),
+                ),
+                Text(
+                  'RX',
+                  style: TextStyle(
+                    color: Color(0xFF9BE7C4),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.4,
+                    height: 1.0,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (normalizedSlug.contains('shiseido') ||
+        normalizedName.contains('shiseido')) {
+      return Container(
+        width: 52,
+        height: 44,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: const Color(0xFFC8102E).withValues(alpha: 0.25),
+          ),
+        ),
+        child: const Center(
+          child: SizedBox(
+            width: 24,
+            height: 24,
+            child: CustomPaint(painter: _CamelliaCrestPainter()),
+          ),
+        ),
+      );
+    }
+
+    if (normalizedSlug.contains('romand') ||
+        normalizedName.contains('rom&nd')) {
+      return Container(
+        width: 52,
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFDF0F3),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: const Color(0xFFE7B6C2).withValues(alpha: 0.7),
+          ),
+        ),
+        child: const Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'r&',
+              style: TextStyle(
+                color: Color(0xFF9E334B),
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                fontStyle: FontStyle.italic,
+                letterSpacing: -0.4,
+                height: 1.0,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (normalizedSlug.contains('ordinary') ||
+        normalizedName.contains('ordinary')) {
+      return Container(
+        width: 52,
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFAFAFA),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFF1A1D1B), width: 1.15),
+        ),
+        child: const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'The',
+                style: TextStyle(
+                  color: Color(0xFF1A1D1B),
+                  fontSize: 7.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.0,
+                ),
+              ),
+              Text(
+                'O.',
+                style: TextStyle(
+                  color: Color(0xFF1A1D1B),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  height: 1.05,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final initial = name.isNotEmpty ? name[0].toUpperCase() : 'N';
+    return Container(
+      width: 52,
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: NovaColors.greenSoft,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      alignment: Alignment.center,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          initial,
+          style: NovaTypography.wordmark(
+            fontSize: 18,
+            color: NovaColors.greenPrimary,
+            letterSpacing: 0,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CamelliaCrestPainter extends CustomPainter {
+  const _CamelliaCrestPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..color = const Color(0xFFC8102E)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.7
+      ..strokeCap = StrokeCap.round;
+
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+
+    // Stylized twin botanical camellia flower crest
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx - 2.4, cy - 1.5), width: 11.5, height: 15),
+      stroke,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx + 2.4, cy + 1.5), width: 11.5, height: 15),
+      stroke,
+    );
+    canvas.drawCircle(
+      Offset(cx, cy),
+      2.1,
+      Paint()..color = const Color(0xFFC8102E),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class HomeClosingRitualBanner extends StatelessWidget {

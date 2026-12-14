@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/animations/app_motion.dart';
 import '../../core/l10n/nova_strings.dart';
@@ -7,6 +6,7 @@ import '../../core/responsive/responsive_layout.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/cart_order_models.dart';
+import '../../models/catalog_models.dart';
 import '../../providers/app_state.dart';
 import '../../widgets/nova_widgets.dart';
 import '../checkout/checkout_screen.dart';
@@ -73,11 +73,52 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
+  Future<void> _confirmClearBag() async {
+    final l10n = NovaStrings.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(l10n.clearBag),
+        content: Text(
+          l10n.isKhmer
+              ? 'តើអ្នកចង់ដកផលិតផលទាំងអស់ចេញពីកន្ត្រកឬ?'
+              : 'Remove all items currently in your shopping bag?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: NovaColors.danger,
+              minimumSize: const Size(0, 40),
+            ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: Text(l10n.clearBag),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      NovaMotion.hapticLight();
+      await context.read<AppState>().clearBag();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final l10n = NovaStrings.of(context);
     final cart = state.cart;
+    final bagProductIds = cart.items
+        .map((e) => e.variant?.product?.id)
+        .whereType<int>()
+        .toSet();
+    final routineSuggestions = state.routineSuggestions(
+      excludeProductIds: bagProductIds,
+      limit: 6,
+    );
 
     return Scaffold(
       backgroundColor: NovaColors.bgWarm,
@@ -118,6 +159,26 @@ class _CartScreenState extends State<CartScreen> {
           child: Divider(height: 1),
         ),
         actions: [
+          if (cart.items.length > 1)
+            TextButton(
+              onPressed: _confirmClearBag,
+              style: TextButton.styleFrom(
+                foregroundColor: NovaColors.inkSecondary,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                minimumSize: const Size(0, 36),
+              ),
+              child: Text(
+                l10n.clearBag,
+                style: TextStyle(
+                  fontFamily: l10n.isKhmer
+                      ? NovaTypography.khmerFamily
+                      : NovaTypography.sansFamily,
+                  fontFamilyFallback: NovaTypography.khmerFallback,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           IconButton(
             tooltip: l10n.refresh,
             icon: const Icon(Icons.refresh_rounded, size: 21),
@@ -174,6 +235,7 @@ class _CartScreenState extends State<CartScreen> {
                             Expanded(
                               flex: 7,
                               child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   for (var i = 0; i < cart.items.length; i++) ...[
                                     if (i > 0) const SizedBox(height: 12),
@@ -182,6 +244,29 @@ class _CartScreenState extends State<CartScreen> {
                                       onTapProduct: () =>
                                           _openProduct(cart.items[i]),
                                       onRemovedWithUndo: _handleRemovedWithUndo,
+                                    ),
+                                  ],
+                                  const SizedBox(height: 14),
+                                  _BagDeliveryAssuranceBanner(
+                                    label: l10n.cambodiaDeliveryPromise,
+                                    isKhmer: l10n.isKhmer,
+                                  ),
+                                  if (routineSuggestions.isNotEmpty) ...[
+                                    const SizedBox(height: 24),
+                                    _BagRoutineSuggestionsSection(
+                                      title: l10n.completeYourRoutine,
+                                      products: routineSuggestions,
+                                      isKhmer: l10n.isKhmer,
+                                      onOpenProduct: (p) =>
+                                          Navigator.of(context).push(
+                                        novaFadeSlideRoute(
+                                          ProductDetailScreen(
+                                            slug: p.slug,
+                                            initialProduct: p,
+                                            heroTag: 'bag-rec-${p.id}',
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ],
@@ -206,45 +291,43 @@ class _CartScreenState extends State<CartScreen> {
                       Expanded(
                         child: NovaMaxWidth(
                           maxWidth: 720,
-                          child: ListView.separated(
+                          child: ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
-                            padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 20),
-                            itemCount: cart.items.length + 1,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 12),
-                            itemBuilder: (_, index) {
-                              if (index == cart.items.length) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(
-                                        Icons.swipe_left_outlined,
-                                        size: 13.5,
-                                        color: NovaColors.inkMuted,
+                            padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 24),
+                            children: [
+                              for (var i = 0; i < cart.items.length; i++) ...[
+                                if (i > 0) const SizedBox(height: 12),
+                                NovaCartItemTile(
+                                  item: cart.items[i],
+                                  onTapProduct: () =>
+                                      _openProduct(cart.items[i]),
+                                  onRemovedWithUndo: _handleRemovedWithUndo,
+                                ),
+                              ],
+                              const SizedBox(height: 14),
+                              _BagDeliveryAssuranceBanner(
+                                label: l10n.cambodiaDeliveryPromise,
+                                isKhmer: l10n.isKhmer,
+                              ),
+                              if (routineSuggestions.isNotEmpty) ...[
+                                const SizedBox(height: 22),
+                                _BagRoutineSuggestionsSection(
+                                  title: l10n.completeYourRoutine,
+                                  products: routineSuggestions,
+                                  isKhmer: l10n.isKhmer,
+                                  onOpenProduct: (p) =>
+                                      Navigator.of(context).push(
+                                    novaFadeSlideRoute(
+                                      ProductDetailScreen(
+                                        slug: p.slug,
+                                        initialProduct: p,
+                                        heroTag: 'bag-rec-${p.id}',
                                       ),
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: Text(
-                                          'Swipe an item left or tap × to remove',
-                                          textAlign: TextAlign.center,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: NovaTypography.caption(),
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
-                                );
-                              }
-                              final item = cart.items[index];
-                              return NovaCartItemTile(
-                                item: item,
-                                onTapProduct: () => _openProduct(item),
-                                onRemovedWithUndo: _handleRemovedWithUndo,
-                              );
-                            },
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ),
@@ -276,10 +359,6 @@ class _CartSummaryPanel extends StatelessWidget {
     final estimatedNum = subtotalNum + deliveryFee;
     final estimatedTotal = estimatedNum.toStringAsFixed(2);
     final hasStockError = cart.items.any((i) => !i.hasSufficientStock);
-    final fxFormatted =
-        NumberFormat('#,##0', 'en_US').format(state.exchangeRate.round());
-    final approxKhr = NumberFormat('#,##0', 'en_US')
-        .format((estimatedNum * state.exchangeRate).round());
 
     final content = Column(
       mainAxisSize: MainAxisSize.min,
@@ -323,28 +402,16 @@ class _CartSummaryPanel extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    state.formatPrice(usdAmount: estimatedTotal),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: NovaTypography.price(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: NovaColors.greenPrimary,
-                    ),
-                  ),
-                  if (state.currency == 'USD')
-                    Text(
-                      '≈ $approxKhr ៛ · FX $fxFormatted',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: NovaTypography.caption(color: NovaColors.inkMuted)
-                          .copyWith(fontFeatures: NovaTypography.tabular),
-                    ),
-                ],
+              child: Text(
+                state.formatPrice(usdAmount: estimatedTotal),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: NovaTypography.price(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: NovaColors.greenPrimary,
+                ),
               ),
             ),
           ],
@@ -391,16 +458,118 @@ class _CartSummaryPanel extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: NovaColors.bgMain,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         border: const Border(top: BorderSide(color: NovaColors.border)),
         boxShadow: NovaShadows.stickyBar,
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
           child: content,
         ),
       ),
+    );
+  }
+}
+
+class _BagDeliveryAssuranceBanner extends StatelessWidget {
+  const _BagDeliveryAssuranceBanner({
+    required this.label,
+    required this.isKhmer,
+  });
+
+  final String label;
+  final bool isKhmer;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: NovaColors.greenSoft,
+        borderRadius: BorderRadius.circular(NovaRadius.input),
+        border: Border.all(
+          color: NovaColors.greenPrimary.withValues(alpha: 0.14),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.local_shipping_outlined,
+              size: 16,
+              color: NovaColors.greenPrimary,
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Text(
+              label,
+              style: NovaTypography.bodySmall(
+                color: NovaColors.greenDark,
+                fontWeight: FontWeight.w500,
+                isKhmer: isKhmer,
+              ).copyWith(fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BagRoutineSuggestionsSection extends StatelessWidget {
+  const _BagRoutineSuggestionsSection({
+    required this.title,
+    required this.products,
+    required this.isKhmer,
+    required this.onOpenProduct,
+  });
+
+  final String title;
+  final List<Product> products;
+  final bool isKhmer;
+  final ValueChanged<Product> onOpenProduct;
+
+  @override
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14.0;
+    const cardW = 158.0;
+    final cardH = (cardW / 0.88) + (142.0 * textScale.clamp(1.0, 1.35));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: NovaTypography.headingSmall(
+            color: NovaColors.inkPrimary,
+            isKhmer: isKhmer,
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: cardH,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: products.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (_, i) => NovaProductCard(
+              width: cardW,
+              product: products[i],
+              heroPrefix: 'bag-rec',
+              onTap: () => onOpenProduct(products[i]),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

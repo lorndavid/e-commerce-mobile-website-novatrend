@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../core/l10n/nova_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
@@ -52,10 +51,6 @@ class CheckoutSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = NovaStrings.of(context);
     final hasActiveOrder = activeOrder != null;
-    final fxFormatted =
-        NumberFormat('#,##0', 'en_US').format(state.exchangeRate.round());
-    final fxSource =
-        state.abaExchangeRate?.isLiveAba == true ? 'ABA Bank FX' : 'Store FX';
 
     return CheckoutSectionCard(
       stepLabel: l10n.stepSummaryTitle,
@@ -185,14 +180,6 @@ class CheckoutSummaryCard extends StatelessWidget {
             label: l10n.totalLabel,
             value: state.formatPrice(usdAmount: totalNum.toStringAsFixed(2)),
             bold: true,
-          ),
-          const SizedBox(height: 3),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              '$fxSource: 1 USD = $fxFormatted ៛',
-              style: const TextStyle(fontSize: 10.5, color: NovaColors.inkMuted),
-            ),
           ),
           if (activePaymentPanel != null) ...[
             const SizedBox(height: 16),

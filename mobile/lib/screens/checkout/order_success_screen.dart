@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../core/animations/app_motion.dart';
 import '../../core/l10n/nova_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/file_export_helper.dart';
@@ -37,11 +39,26 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final state = context.read<AppState>();
       final isConfirmed = widget.verification?.isApproved == true ||
           widget.order.paymentStatus == 'paid' ||
           widget.order.paymentMethod == 'cod';
+      unawaited(
+        state.recordRecentOrder(
+          orderNumber: widget.order.orderNumber,
+          grandTotal: widget.order.grandTotal,
+          paymentMethod: widget.order.paymentMethod,
+          paymentStatus: isConfirmed && widget.order.paymentMethod == 'aba_payway'
+              ? 'paid'
+              : widget.order.paymentStatus,
+          orderStatus: isConfirmed && widget.order.orderStatus == 'pending'
+              ? 'confirmed'
+              : widget.order.orderStatus,
+          placedAt: widget.order.placedAt,
+        ),
+      );
       if (isConfirmed) {
-        context.read<AppState>().completeOrderAndSync();
+        state.completeOrderAndSync();
       }
     });
   }
@@ -176,6 +193,7 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final l10n = NovaStrings.of(context);
+    final isKhmer = l10n.isKhmer;
     final order = widget.order;
     final paid =
         widget.verification?.isApproved == true || order.paymentStatus == 'paid';
@@ -183,515 +201,712 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
     final tranId = widget.verification?.tranId ??
         order.payments.firstOrNull?.providerReference;
     final discountVal = double.tryParse(order.discountTotal) ?? 0;
+    final destinationParts = [
+      if (order.addressLine1.trim().isNotEmpty &&
+          order.addressLine1.trim().toLowerCase() !=
+              order.cityProvince.trim().toLowerCase())
+        order.addressLine1.trim(),
+      if (order.cityProvince.trim().isNotEmpty) order.cityProvince.trim(),
+    ];
 
     return Scaffold(
-      backgroundColor: NovaColors.bgSecondary,
+      backgroundColor: NovaColors.bgWarm,
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: NovaColors.bgMain,
+          border: const Border(top: BorderSide(color: NovaColors.border)),
+          boxShadow: NovaShadows.stickyBar,
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: () {
+                          NovaMotion.hapticSelection();
+                          state.openOrdersWithTracking(order.orderNumber);
+                          Navigator.of(context).popUntil((r) => r.isFirst);
+                        },
+                        child: Text(
+                          l10n.trackOrder,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: NovaColors.greenPrimary,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: () {
+                          NovaMotion.hapticLight();
+                          state.setSelectedTab(0);
+                          Navigator.of(context).popUntil((r) => r.isFirst);
+                        },
+                        child: Text(
+                          l10n.continueShopping,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             final isWide = constraints.maxWidth >= 640;
 
             return SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
-                horizontal: isWide ? 24 : 16,
-                vertical: isWide ? 28 : 16,
+              padding: EdgeInsets.fromLTRB(
+                isWide ? 28 : 16,
+                isWide ? 32 : 20,
+                isWide ? 28 : 16,
+                28,
               ),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: Container(
-                    padding: EdgeInsets.all(isWide ? 32 : 20),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: NovaColors.border),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 24,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Subtle editorial botanical confirmation emblem
-                        _AnimatedSuccessEmblem(paid: paid),
-                        const SizedBox(height: 18),
-
-                        // Website OrderSuccessPage header
-                        Center(
-                          child: Column(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Clean Centered Editorial Confirmation Hero (no boxy wrapper)
+                      _AnimatedSuccessEmblem(paid: paid),
+                      const SizedBox(height: 16),
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: NovaColors.greenSoft,
+                            borderRadius:
+                                BorderRadius.circular(NovaRadius.pill),
+                            border: Border.all(
+                              color:
+                                  NovaColors.greenPrimary.withValues(alpha: 0.16),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
+                              const Icon(
+                                Icons.verified_outlined,
+                                size: 13.5,
+                                color: NovaColors.greenPrimary,
+                              ),
+                              const SizedBox(width: 5),
                               Text(
                                 paid
-                                    ? l10n.verifiedAbaDetails
-                                    : l10n.orderConfirmedSubtitle,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 0.4,
+                                    ? l10n.paymentConfirmedLabel
+                                    : l10n.orderConfirmedLabel,
+                                style: NovaTypography.caption(
                                   color: NovaColors.greenPrimary,
-                                ),
+                                  fontWeight: FontWeight.w700,
+                                  isKhmer: isKhmer,
+                                ).copyWith(fontSize: 11.5),
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                paid ? l10n.successTitle : order.customerName,
-                                textAlign: TextAlign.center,
-                                style: NovaTheme.display(
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              if (paid && order.customerName.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  order.customerName,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    color: NovaColors.inkSecondary,
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        paid ? l10n.successTitle : order.customerName,
+                        textAlign: TextAlign.center,
+                        style: NovaTypography.displayMedium(
+                          fontSize: 28,
+                          color: NovaColors.inkPrimary,
+                          isKhmer: isKhmer,
+                        ),
+                      ),
+                      if (paid && order.customerName.trim().isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          order.customerName.trim(),
+                          textAlign: TextAlign.center,
+                          style: NovaTypography.bodyMedium(
+                            color: NovaColors.inkSecondary,
+                            isKhmer: isKhmer,
+                          ),
+                        ),
+                      ] else ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          l10n.orderConfirmedSubtitle,
+                          textAlign: TextAlign.center,
+                          style: NovaTypography.bodySmall(
+                            color: NovaColors.inkSecondary,
+                            isKhmer: isKhmer,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      Center(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(NovaRadius.pill),
+                          onTap: () async {
+                            HapticFeedback.selectionClick();
+                            await Clipboard.setData(
+                              ClipboardData(text: order.orderNumber),
+                            );
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    '${l10n.copied} ${order.orderNumber}',
                                   ),
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: NovaColors.bgMain,
+                              borderRadius:
+                                  BorderRadius.circular(NovaRadius.pill),
+                              border: Border.all(color: NovaColors.border),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${l10n.orderNumberLabel} · ',
+                                  style: NovaTypography.caption(
+                                    color: NovaColors.inkSecondary,
+                                    isKhmer: isKhmer,
+                                  ).copyWith(fontSize: 12),
+                                ),
+                                Flexible(
+                                  child: Text(
+                                    order.orderNumber,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: NovaTypography.mono(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: NovaColors.greenPrimary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.copy_rounded,
+                                  size: 13.5,
+                                  color: NovaColors.inkMuted,
                                 ),
                               ],
-                              const SizedBox(height: 6),
-                              Wrap(
-                                alignment: WrapAlignment.center,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 4,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 22),
+
+                      // Clean Unified 2x2 Summary Matrix Card (zero nested mini-boxes)
+                      Container(
+                        decoration: BoxDecoration(
+                          color: NovaColors.bgMain,
+                          borderRadius: BorderRadius.circular(NovaRadius.card),
+                          border: Border.all(color: NovaColors.border),
+                          boxShadow: NovaShadows.subtle,
+                        ),
+                        child: Column(
+                          children: [
+                            IntrinsicHeight(
+                              child: Row(
                                 children: [
-                                  Text(
-                                    '${l10n.orderNumberLabel}: ',
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      color: NovaColors.inkSecondary,
+                                  Expanded(
+                                    child: _MetricCell(
+                                      label: l10n.orderStatusLabel,
+                                      valueWidget: NovaStatusPill(
+                                        status: order.orderStatus,
+                                      ),
                                     ),
                                   ),
-                                  Text(
-                                    order.orderNumber,
-                                    style: NovaTypography.mono(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                                  const VerticalDivider(
+                                    width: 1,
+                                    color: NovaColors.border,
                                   ),
-                                  InkWell(
-                                    borderRadius: BorderRadius.circular(6),
-                                    onTap: () async {
-                                      HapticFeedback.selectionClick();
-                                      await Clipboard.setData(
-                                        ClipboardData(text: order.orderNumber),
-                                      );
-                                      if (!context.mounted) return;
-                                      ScaffoldMessenger.of(context)
-                                        ..hideCurrentSnackBar()
-                                        ..showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              'Copied ${order.orderNumber}',
-                                            ),
-                                            duration:
-                                                const Duration(seconds: 2),
-                                          ),
-                                        );
-                                    },
-                                    child: const Padding(
-                                      padding: EdgeInsets.all(4),
-                                      child: Icon(
-                                        Icons.copy_rounded,
-                                        size: 14,
-                                        color: NovaColors.inkMuted,
+                                  Expanded(
+                                    child: _MetricCell(
+                                      label: l10n.paymentStatusLabel,
+                                      valueWidget: NovaStatusPill(
+                                        status:
+                                            paid ? 'paid' : order.paymentStatus,
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
-                            ],
-                          ),
-                        ),
-
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 18),
-                          child: Divider(height: 1, color: NovaColors.border),
-                        ),
-
-                        // Exact website 4 status summary tiles
-                        GridView.count(
-                          crossAxisCount: isWide ? 4 : 2,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                          childAspectRatio: isWide ? 2.15 : 2.35,
-                          children: [
-                            _StatusTile(
-                              label: l10n.orderStatusLabel,
-                              value: l10n.statusLabel(order.orderStatus),
                             ),
-                            _StatusTile(
-                              label: l10n.paymentStatusLabel,
-                              value: l10n.statusLabel(
-                                  paid ? 'paid' : order.paymentStatus),
-                              valueColor: paid
-                                  ? NovaColors.greenPrimary
-                                  : NovaColors.inkPrimary,
-                            ),
-                            _StatusTile(
-                              label: l10n.paymentMethodLabel,
-                              value: order.paymentMethod == 'aba_payway'
-                                  ? 'ABA PayWay'
-                                  : 'COD',
-                            ),
-                            _StatusTile(
-                              label: l10n.totalLabel,
-                              value: state.formatPrice(
-                                  usdAmount: order.grandTotal),
+                            const Divider(height: 1, color: NovaColors.border),
+                            IntrinsicHeight(
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: _MetricCell(
+                                      label: l10n.paymentMethodLabel,
+                                      valueWidget: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (order.paymentMethod ==
+                                              'aba_payway') ...[
+                                            const AbaKhqrBadge(size: 18),
+                                            const SizedBox(width: 6),
+                                          ],
+                                          Flexible(
+                                            child: Text(
+                                              order.paymentMethod ==
+                                                      'aba_payway'
+                                                  ? 'ABA PayWay'
+                                                  : 'COD',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: NovaColors.inkPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const VerticalDivider(
+                                    width: 1,
+                                    color: NovaColors.border,
+                                  ),
+                                  Expanded(
+                                    child: _MetricCell(
+                                      label: l10n.totalLabel,
+                                      valueWidget: Text(
+                                        state.formatPrice(
+                                          usdAmount: order.grandTotal,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: NovaTypography.price(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: NovaColors.greenPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
+                      ),
 
-                        // Server verification details block (matches website #F1F6F3 panel)
-                        if (tranId != null || apv != null) ...[
-                          const SizedBox(height: 16),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(15),
-                            decoration: BoxDecoration(
-                              color: NovaColors.greenSoft,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: NovaColors.greenPrimary
-                                    .withValues(alpha: 0.22),
-                              ),
+                      // Verified ABA Details (rendered strictly once with clean hierarchy)
+                      if (tranId != null || apv != null) ...[
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: NovaColors.bgMain,
+                            borderRadius:
+                                BorderRadius.circular(NovaRadius.card),
+                            border: Border.all(
+                              color: NovaColors.abaBorder,
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const AbaKhqrBadge(size: 22),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.verifiedAbaDetails,
+                                      style: NovaTypography.bodySmall(
+                                        color: NovaColors.abaNavy,
+                                        fontWeight: FontWeight.w700,
+                                        isKhmer: isKhmer,
+                                      ).copyWith(fontSize: 13),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 11),
+                                child: Divider(
+                                  height: 1,
+                                  color: NovaColors.border,
+                                ),
+                              ),
+                              if (tranId != null && tranId.isNotEmpty)
+                                _metaRow(
+                                  l10n.transactionRefLabel,
+                                  tranId,
+                                  mono: true,
+                                ),
+                              if (apv != null && apv.isNotEmpty) ...[
+                                const SizedBox(height: 7),
+                                _metaRow(
+                                  l10n.approvalCodeLabel,
+                                  apv,
+                                  mono: true,
+                                  highlight: true,
+                                ),
+                              ],
+                              if (widget.verification?.transactionDate !=
+                                  null) ...[
+                                const SizedBox(height: 7),
+                                _metaRow(
+                                  l10n.gatewayDateLabel,
+                                  widget.verification!.transactionDate!,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      // Clean Unified Receipt Card (Items + Financials + Address + Export)
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: NovaColors.bgMain,
+                          borderRadius: BorderRadius.circular(NovaRadius.card),
+                          border: Border.all(color: NovaColors.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    l10n.orderItemsLabel,
+                                    style: NovaTypography.headingSmall(
+                                      isKhmer: isKhmer,
+                                    ).copyWith(fontSize: 15),
+                                  ),
+                                ),
+                                if (order.items.isNotEmpty)
+                                  Text(
+                                    l10n.itemsCountLabel(order.items.length),
+                                    style: NovaTypography.caption(
+                                      color: NovaColors.inkMuted,
+                                      isKhmer: isKhmer,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            if (order.items.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              for (var i = 0; i < order.items.length; i++) ...[
+                                if (i > 0)
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 10),
+                                    child: Divider(
+                                      height: 1,
+                                      color: NovaColors.border,
+                                    ),
+                                  ),
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 48,
+                                      height: 54,
+                                      decoration: BoxDecoration(
+                                        color: NovaColors.bgSoft,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: NovaColors.border,
+                                        ),
+                                      ),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: NovaNetworkImage(
+                                        url: state.resolveOrderItemImageUrl(
+                                          order.items[i],
+                                        ),
+                                        compactFallback: true,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            cleanCatalogLabel(
+                                              order.items[i].productName,
+                                            ),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w600,
+                                              height: 1.28,
+                                              color: NovaColors.inkPrimary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '${cleanCatalogLabel(order.items[i].variantName)} × ${order.items[i].quantity}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: NovaColors.inkSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      state.formatPrice(
+                                        usdAmount: order.items[i].lineTotal,
+                                      ),
+                                      style: NovaTypography.price(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 14),
+                              child:
+                                  Divider(height: 1, color: NovaColors.border),
+                            ),
+                            _metaRow(
+                              l10n.subtotal,
+                              state.formatPrice(usdAmount: order.subtotal),
+                            ),
+                            if (discountVal > 0) ...[
+                              const SizedBox(height: 6),
+                              _metaRow(
+                                l10n.discount,
+                                '-${state.formatPrice(usdAmount: order.discountTotal)}',
+                                highlight: true,
+                              ),
+                            ],
+                            const SizedBox(height: 6),
+                            _metaRow(
+                              l10n.deliveryShort,
+                              state.formatPrice(usdAmount: order.shippingFee),
+                            ),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 12),
+                              child:
+                                  Divider(height: 1, color: NovaColors.border),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Text(
-                                  l10n.verifiedAbaDetails,
-                                  style: const TextStyle(
-                                    fontSize: 12,
+                                  l10n.totalLabel,
+                                  style: NovaTypography.bodyLarge(
                                     fontWeight: FontWeight.w700,
+                                    isKhmer: isKhmer,
+                                  ),
+                                ),
+                                Text(
+                                  state.formatPrice(
+                                    usdAmount: order.grandTotal,
+                                  ),
+                                  style: NovaTypography.price(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
                                     color: NovaColors.greenPrimary,
                                   ),
                                 ),
-                                const SizedBox(height: 10),
-                                if (tranId != null && tranId.isNotEmpty)
-                                  _metaRow(l10n.transactionRefLabel, tranId,
-                                      mono: true),
-                                if (apv != null && apv.isNotEmpty) ...[
-                                  const SizedBox(height: 5),
-                                  _metaRow(
-                                    l10n.approvalCodeLabel,
-                                    apv,
-                                    mono: true,
-                                    highlight: true,
-                                  ),
-                                ],
-                                if (widget.verification?.transactionDate !=
-                                    null) ...[
-                                  const SizedBox(height: 5),
-                                  _metaRow(
-                                    l10n.gatewayDateLabel,
-                                    widget.verification!.transactionDate!,
-                                  ),
-                                ],
                               ],
                             ),
-                          ),
-                        ],
-
-                        // Purchased Items & Financial Breakdown
-                        const SizedBox(height: 20),
-                        Text(
-                          l10n.orderItemsLabel,
-                          style: NovaTypography.headingSmall(
-                            isKhmer: l10n.isKhmer,
-                          ).copyWith(fontSize: 14.5),
-                        ),
-                        if (order.items.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: NovaColors.border),
-                            ),
-                            child: Column(
-                              children: [
-                                for (var i = 0; i < order.items.length; i++) ...[
-                                  if (i > 0)
-                                    const Divider(
-                                        height: 1, color: NovaColors.border),
-                                  Padding(
-                                    padding: const EdgeInsets.all(12),
-                                    child: Row(
+                            if (destinationParts.isNotEmpty) ...[
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 14),
+                                child: Divider(
+                                  height: 1,
+                                  color: NovaColors.border,
+                                ),
+                              ),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(
+                                    Icons.location_on_outlined,
+                                    size: 16,
+                                    color: NovaColors.greenPrimary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Container(
-                                          width: 44,
-                                          height: 50,
-                                          decoration: BoxDecoration(
-                                            color: NovaColors.bgSoft,
-                                            borderRadius:
-                                                BorderRadius.circular(8),
-                                            border: Border.all(
-                                              color: NovaColors.border,
-                                            ),
-                                          ),
-                                          clipBehavior: Clip.antiAlias,
-                                          child: NovaNetworkImage(
-                                            url: state.resolveOrderItemImageUrl(
-                                              order.items[i],
-                                            ),
-                                            compactFallback: true,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 11),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                cleanCatalogLabel(
-                                                    order.items[i].productName),
-                                                style: const TextStyle(
-                                                  fontSize: 12.5,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                '${cleanCatalogLabel(order.items[i].variantName)} × ${order.items[i].quantity}',
-                                                style: const TextStyle(
-                                                  fontSize: 11.5,
-                                                  color:
-                                                      NovaColors.inkSecondary,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
                                         Text(
-                                          state.formatPrice(
-                                            usdAmount: order.items[i].lineTotal,
+                                          l10n.deliveryAddressLabel,
+                                          style: NovaTypography.caption(
+                                            color: NovaColors.inkMuted,
+                                            fontWeight: FontWeight.w600,
+                                            isKhmer: isKhmer,
                                           ),
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12.5,
-                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${order.customerName}${order.customerPhone != null && order.customerPhone!.isNotEmpty ? ' · ${order.customerPhone}' : ''}\n${destinationParts.join(', ')}',
+                                          style: NovaTypography.bodySmall(
+                                            color: NovaColors.inkSecondary,
+                                            isKhmer: isKhmer,
+                                          ).copyWith(height: 1.45),
                                         ),
                                       ],
                                     ),
                                   ),
                                 ],
-                              ],
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        _metaRow(
-                          l10n.subtotal,
-                          state.formatPrice(usdAmount: order.subtotal),
-                        ),
-                        if (discountVal > 0) ...[
-                          const SizedBox(height: 5),
-                          _metaRow(
-                            l10n.discount,
-                            '-${state.formatPrice(usdAmount: order.discountTotal)}',
-                            highlight: true,
-                          ),
-                        ],
-                        const SizedBox(height: 5),
-                        _metaRow(
-                          l10n.deliveryShort,
-                          state.formatPrice(usdAmount: order.shippingFee),
-                        ),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 10),
-                          child: Divider(height: 1, color: NovaColors.border),
-                        ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              l10n.totalLabel,
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w700,
                               ),
+                            ],
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 14),
+                              child:
+                                  Divider(height: 1, color: NovaColors.border),
                             ),
-                            Text(
-                              state.formatPrice(usdAmount: order.grandTotal),
-                              style: const TextStyle(
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.w800,
-                                color: NovaColors.greenPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        // Delivery Destination
-                        if (order.addressLine1.isNotEmpty ||
-                            order.cityProvince.isNotEmpty) ...[
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 16),
-                            child: Divider(height: 1, color: NovaColors.border),
-                          ),
-                          Text(
-                            l10n.deliveryAddressLabel,
-                            style: NovaTypography.headingSmall(
-                              isKhmer: l10n.isKhmer,
-                            ).copyWith(fontSize: 13.5),
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            '${order.customerName}${order.customerPhone != null && order.customerPhone!.isNotEmpty ? ' (${order.customerPhone})' : ''} — ${[
-                              if (order.addressLine1.trim().isNotEmpty &&
-                                  order.addressLine1.trim().toLowerCase() !=
-                                      order.cityProvince.trim().toLowerCase())
-                                order.addressLine1.trim(),
-                              if (order.cityProvince.trim().isNotEmpty)
-                                order.cityProvince.trim(),
-                            ].join(', ')}',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: NovaColors.inkSecondary,
-                            ),
-                          ),
-                        ],
-
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 18),
-                          child: Divider(height: 1, color: NovaColors.border),
-                        ),
-
-                        // Save to Downloads + Native Share Receipt
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 46),
-                                  foregroundColor: NovaColors.greenPrimary,
-                                  side: BorderSide(
-                                    color: NovaColors.greenPrimary
-                                        .withValues(alpha: 0.45),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size(0, 44),
+                                      foregroundColor: NovaColors.greenPrimary,
+                                      side: BorderSide(
+                                        color: NovaColors.greenPrimary
+                                            .withValues(alpha: 0.38),
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    onPressed: _exportingReceipt
+                                        ? null
+                                        : () => _downloadReceipt(paid),
+                                    icon: _exportingReceipt
+                                        ? const SizedBox(
+                                            width: 15,
+                                            height: 15,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: NovaColors.greenPrimary,
+                                            ),
+                                          )
+                                        : const Icon(
+                                            Icons.download_rounded,
+                                            size: 17,
+                                          ),
+                                    label: Text(
+                                      _exportingReceipt
+                                          ? l10n.savingReceipt
+                                          : l10n.downloadReceipt,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
                                 ),
-                                onPressed: _exportingReceipt
-                                    ? null
-                                    : () => _downloadReceipt(paid),
-                                icon: _exportingReceipt
-                                    ? const SizedBox(
-                                        width: 15,
-                                        height: 15,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: NovaColors.greenPrimary,
+                                const SizedBox(width: 8),
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 44),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed: _sharingReceipt
+                                      ? null
+                                      : () => _shareReceipt(paid),
+                                  icon: _sharingReceipt
+                                      ? const SizedBox(
+                                          width: 15,
+                                          height: 15,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.ios_share_rounded,
+                                          size: 16,
                                         ),
-                                      )
-                                    : const Icon(Icons.download_rounded,
-                                        size: 18),
-                                label: Text(
-                                  _exportingReceipt
-                                      ? l10n.savingReceipt
-                                      : l10n.downloadReceipt,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                  label: Text(l10n.share),
                                 ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(0, 46),
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 14),
-                              ),
-                              onPressed: _sharingReceipt
-                                  ? null
-                                  : () => _shareReceipt(paid),
-                              icon: _sharingReceipt
-                                  ? const SizedBox(
-                                      width: 15,
-                                      height: 15,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.ios_share_rounded,
-                                      size: 17),
-                              label: Text(l10n.share),
+                              ],
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 46),
-                                ),
-                                onPressed: () {
-                                  state.openOrdersWithTracking(
-                                      order.orderNumber);
-                                  Navigator.of(context)
-                                      .popUntil((r) => r.isFirst);
-                                },
-                                child: Text(
-                                  l10n.trackOrder,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: NovaColors.greenPrimary,
-                                  minimumSize: const Size(0, 46),
-                                ),
-                                onPressed: () {
-                                  state.setSelectedTab(0);
-                                  Navigator.of(context)
-                                      .popUntil((r) => r.isFirst);
-                                },
-                                child: Text(
-                                  l10n.continueShopping,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                      ),
 
-                        const SizedBox(height: 14),
-                        const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.verified_user_outlined,
-                              size: 14,
-                              color: NovaColors.greenPrimary,
-                            ),
-                            SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                'Online payments are marked paid only after server-side ABA PayWay verification.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: NovaColors.inkSecondary,
-                                ),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.verified_user_outlined,
+                            size: 13.5,
+                            color: NovaColors.greenPrimary,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'Verified server-side with ABA PayWay.',
+                              textAlign: TextAlign.center,
+                              style: NovaTypography.caption(
+                                color: NovaColors.inkMuted,
                               ),
                             ),
-                          ],
-                        ),
-                      ],
-                    ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -712,7 +927,7 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 12, color: NovaColors.inkSecondary),
+          style: const TextStyle(fontSize: 12.5, color: NovaColors.inkSecondary),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -723,8 +938,10 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
             textAlign: TextAlign.end,
             style: TextStyle(
               fontSize: 12.5,
-              fontFamily: mono ? 'monospace' : null,
+              fontFamily: mono ? 'monospace' : NovaTypography.sansFamily,
+              fontFamilyFallback: NovaTypography.khmerFallback,
               fontWeight: FontWeight.w700,
+              fontFeatures: NovaTypography.tabular,
               color: highlight ? NovaColors.greenPrimary : NovaColors.inkPrimary,
             ),
           ),
@@ -734,26 +951,19 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
   }
 }
 
-class _StatusTile extends StatelessWidget {
-  const _StatusTile({
+class _MetricCell extends StatelessWidget {
+  const _MetricCell({
     required this.label,
-    required this.value,
-    this.valueColor,
+    required this.valueWidget,
   });
 
   final String label;
-  final String value;
-  final Color? valueColor;
+  final Widget valueWidget;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: NovaColors.bgSoft,
-        borderRadius: BorderRadius.circular(NovaRadius.input),
-        border: Border.all(color: NovaColors.border),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -762,19 +972,14 @@ class _StatusTile extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, color: NovaColors.inkSecondary),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: valueColor ?? NovaColors.inkPrimary,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: NovaColors.inkMuted,
             ),
           ),
+          const SizedBox(height: 6),
+          valueWidget,
         ],
       ),
     );
@@ -790,52 +995,43 @@ class _AnimatedSuccessEmblem extends StatelessWidget {
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final accent = paid ? NovaColors.success : NovaColors.greenPrimary;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 26),
-      decoration: BoxDecoration(
-        color: NovaColors.greenSoft,
-        borderRadius: BorderRadius.circular(NovaRadius.card),
-        border: Border.all(
-          color: NovaColors.greenPrimary.withValues(alpha: 0.12),
+    return Center(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: reduceMotion ? 1.0 : 0.72, end: 1.0),
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 520),
+        curve: Curves.easeOutCubic,
+        builder: (_, val, child) => Opacity(
+          opacity: val.clamp(0.0, 1.0),
+          child: Transform.scale(scale: val, child: child),
         ),
-      ),
-      child: Center(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: reduceMotion ? 1.0 : 0.76, end: 1.0),
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 560),
-          curve: Curves.easeOutCubic,
-          builder: (_, val, child) => Opacity(
-            opacity: val.clamp(0.0, 1.0),
-            child: Transform.scale(scale: val, child: child),
+        child: Container(
+          width: 78,
+          height: 78,
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.12),
+            shape: BoxShape.circle,
           ),
-          child: Container(
-            width: 82,
-            height: 82,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: accent.withValues(alpha: 0.2),
-                width: 6,
+          child: Center(
+            child: Container(
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                color: accent,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: accent.withValues(alpha: 0.25),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
               ),
-              boxShadow: NovaShadows.subtle,
-            ),
-            child: Center(
-              child: Container(
-                width: 54,
-                height: 54,
-                decoration: BoxDecoration(
-                  color: accent,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check_rounded,
-                  color: Colors.white,
-                  size: 30,
-                ),
+              child: const Icon(
+                Icons.check_rounded,
+                size: 29,
+                color: Colors.white,
               ),
             ),
           ),

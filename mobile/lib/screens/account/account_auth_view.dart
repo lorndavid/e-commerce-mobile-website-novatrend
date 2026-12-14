@@ -252,11 +252,12 @@ class _AccountAuthViewState extends State<AccountAuthView> {
     final isKhmer = l10n.isKhmer;
 
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
       decoration: BoxDecoration(
         color: NovaColors.bgMain,
         borderRadius: BorderRadius.circular(NovaRadius.large),
         border: Border.all(color: NovaColors.border),
+        boxShadow: NovaShadows.subtle,
       ),
       child: Form(
         key: _formKey,

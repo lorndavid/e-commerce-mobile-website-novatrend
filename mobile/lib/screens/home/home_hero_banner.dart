@@ -28,24 +28,24 @@ class HomeHeroBanner extends StatelessWidget {
     final isSmallPhone = viewportWidth < 375;
 
     final heroHeight = isDesktop
-        ? 496.0
+        ? 476.0
         : isTablet
-            ? 458.0
-            : (screenH * 0.56).clamp(428.0, 486.0);
+            ? 432.0
+            : (screenH * 0.50).clamp(384.0, 442.0);
 
     final copyMaxWidth = isDesktop
         ? 460.0
         : isTablet
-            ? 320.0
-            : (viewportWidth * 0.45).clamp(162.0, 192.0);
+            ? 310.0
+            : (viewportWidth * 0.42).clamp(152.0, 178.0);
 
     final headlineSize = isDesktop
         ? 42.0
         : isTablet
-            ? 34.0
+            ? 32.0
             : isSmallPhone
-                ? 23.0
-                : 25.5;
+                ? 21.5
+                : 23.5;
 
     final hPad = NovaBreakpoints.horizontalPadding(viewportWidth);
     final imgAlignment = isDesktop
@@ -105,16 +105,18 @@ class HomeHeroBanner extends StatelessWidget {
               left: 0,
               right: 0,
               bottom: 0,
-              height: 112,
+              height: 170,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.bottomCenter,
                     end: Alignment.topCenter,
                     colors: [
-                      const Color(0xFF0A241A).withValues(alpha: 0.78),
+                      const Color(0xFF0A241A).withValues(alpha: 0.86),
+                      const Color(0xFF0D2E22).withValues(alpha: 0.34),
                       Colors.transparent,
                     ],
+                    stops: const [0.0, 0.55, 1.0],
                   ),
                 ),
               ),
@@ -132,14 +134,62 @@ class HomeHeroBanner extends StatelessWidget {
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(
                         hPad,
-                        isDesktop ? 44 : 26,
-                        hPad,
                         isDesktop ? 32 : 20,
+                        hPad,
+                        isDesktop ? 32 : 22,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 11,
+                                  vertical: 5.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0E3325)
+                                      .withValues(alpha: 0.64),
+                                  borderRadius:
+                                      BorderRadius.circular(NovaRadius.pill),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.24),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFF9BE7C4),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Text(
+                                      l10n.heroIngredient,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                        letterSpacing: 0.2,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
                           Flexible(
                             child: ConstrainedBox(
                               constraints:
@@ -159,7 +209,7 @@ class HomeHeroBanner extends StatelessWidget {
                                       letterSpacing: l10n.isKhmer ? 0 : 0.9,
                                     ),
                                   ),
-                                  SizedBox(height: isSmallPhone ? 8 : 12),
+                                  SizedBox(height: isSmallPhone ? 6 : 8),
                                   Text(
                                     l10n.heroHeadline,
                                     maxLines: 3,
@@ -170,38 +220,39 @@ class HomeHeroBanner extends StatelessWidget {
                                       isKhmer: l10n.isKhmer,
                                     ).copyWith(
                                       fontWeight: FontWeight.w600,
-                                      height: l10n.isKhmer ? 1.28 : 1.09,
+                                      height: l10n.isKhmer ? 1.28 : 1.08,
                                     ),
                                   ),
-                                  SizedBox(height: isSmallPhone ? 8 : 14),
+                                  SizedBox(height: isSmallPhone ? 6 : 10),
                                   Text(
                                     l10n.heroSubtitle,
-                                    maxLines: 3,
+                                    maxLines: 4,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: isDesktop
                                           ? 14.5
-                                          : (isSmallPhone ? 12 : 12.8),
-                                      height: l10n.isKhmer ? 1.55 : 1.48,
+                                          : (isSmallPhone ? 11.5 : 12.0),
+                                      height: l10n.isKhmer ? 1.55 : 1.44,
                                       color:
-                                          Colors.white.withValues(alpha: 0.84),
+                                          Colors.white.withValues(alpha: 0.88),
                                       fontWeight: FontWeight.w400,
                                     ),
                                   ),
-                                  SizedBox(height: isSmallPhone ? 14 : 22),
+                                  SizedBox(height: isSmallPhone ? 12 : 16),
                                   NovaTapScale(
                                     onTap: onShopNow,
                                     scale: 0.96,
                                     child: Container(
                                       padding: EdgeInsets.symmetric(
-                                        horizontal: isSmallPhone ? 15 : 20,
-                                        vertical: isSmallPhone ? 10 : 12.5,
+                                        horizontal: isSmallPhone ? 16 : 20,
+                                        vertical: isSmallPhone ? 10 : 12,
                                       ),
                                       decoration: BoxDecoration(
                                         color: Colors.white,
                                         borderRadius: BorderRadius.circular(
                                           NovaRadius.pill,
                                         ),
+                                        boxShadow: NovaShadows.subtle,
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -231,49 +282,6 @@ class HomeHeroBanner extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 11,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0E3325)
-                                  .withValues(alpha: 0.62),
-                              borderRadius:
-                                  BorderRadius.circular(NovaRadius.pill),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.22),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFF9BE7C4),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 7),
-                                Flexible(
-                                  child: Text(
-                                    l10n.heroIngredient,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      letterSpacing: 0.2,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ],
                             ),
                           ),
                         ],

@@ -141,8 +141,9 @@ class _NovaProductCardState extends State<NovaProductCard> {
           width: widget.width,
           decoration: BoxDecoration(
             color: NovaColors.bgMain,
-            borderRadius: BorderRadius.circular(NovaRadius.productCard),
+            borderRadius: BorderRadius.circular(NovaRadius.card),
             border: Border.all(color: NovaColors.border),
+            boxShadow: NovaShadows.subtle,
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -221,10 +222,12 @@ class _NovaProductCardState extends State<NovaProductCard> {
                             ? 'Remove $productName from wishlist'
                             : 'Save $productName to wishlist',
                         child: Material(
-                          color: Colors.white.withValues(alpha: 0.92),
+                          color: Colors.white.withValues(alpha: 0.94),
                           shape: const CircleBorder(
-                            side: BorderSide(color: NovaColors.border, width: 0.6),
+                            side: BorderSide(color: NovaColors.border, width: 0.7),
                           ),
+                          elevation: 1.5,
+                          shadowColor: Colors.black.withValues(alpha: 0.14),
                           child: InkWell(
                             customBorder: const CircleBorder(),
                             onTap: _toggleWishlist,
@@ -264,16 +267,36 @@ class _NovaProductCardState extends State<NovaProductCard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        brandLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.45,
-                          color: NovaColors.greenSecondary,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              brandLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: NovaTypography.sansFamily,
+                                fontFamilyFallback: NovaTypography.khmerFallback,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.4,
+                                color: NovaColors.greenSecondary,
+                              ),
+                            ),
+                          ),
+                          if (widget.product.countryOfOrigin.trim().isNotEmpty)
+                            Text(
+                              widget.product.countryOfOrigin.trim(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: NovaTypography.sansFamily,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w500,
+                                color: NovaColors.inkMuted,
+                              ),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -281,9 +304,11 @@ class _NovaProductCardState extends State<NovaProductCard> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontFamily: NovaTypography.sansFamily,
+                          fontFamilyFallback: NovaTypography.khmerFallback,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w600,
-                          height: 1.28,
+                          height: 1.26,
                           color: NovaColors.inkPrimary,
                         ),
                       ),
@@ -298,8 +323,9 @@ class _NovaProductCardState extends State<NovaProductCard> {
                               children: [
                                 NovaPriceDisplay(
                                   variant: variant,
-                                  fontSize: 14,
+                                  fontSize: 14.5,
                                   compareFontSize: 11,
+                                  compactCompare: true,
                                 ),
                                 if (variantLabel.isNotEmpty) ...[
                                   const SizedBox(height: 2),
@@ -308,6 +334,9 @@ class _NovaProductCardState extends State<NovaProductCard> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
+                                      fontFamily: NovaTypography.sansFamily,
+                                      fontFamilyFallback:
+                                          NovaTypography.khmerFallback,
                                       fontSize: 10.5,
                                       color: NovaColors.inkMuted,
                                     ),
@@ -316,7 +345,7 @@ class _NovaProductCardState extends State<NovaProductCard> {
                               ],
                             ),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                           Semantics(
                             button: true,
                             label: 'Add $productName to bag',
@@ -325,23 +354,25 @@ class _NovaProductCardState extends State<NovaProductCard> {
                                 context,
                                 NovaMotion.fast,
                               ),
-                              width: 34,
-                              height: 34,
+                              width: 36,
+                              height: 36,
                               decoration: BoxDecoration(
                                 color: !inStock
                                     ? NovaColors.bgSurfaceAlt
                                     : _justAdded
                                         ? NovaColors.success
-                                        : NovaColors.greenSoft,
+                                        : NovaColors.greenPrimary,
                                 shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: !inStock
-                                      ? NovaColors.border
-                                      : _justAdded
-                                          ? NovaColors.success
-                                          : NovaColors.greenPrimary
-                                              .withValues(alpha: 0.22),
-                                ),
+                                boxShadow: (!inStock || _justAdded)
+                                    ? null
+                                    : [
+                                        BoxShadow(
+                                          color: NovaColors.greenPrimary
+                                              .withValues(alpha: 0.2),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 3),
+                                        ),
+                                      ],
                               ),
                               child: Material(
                                 color: Colors.transparent,
@@ -356,7 +387,7 @@ class _NovaProductCardState extends State<NovaProductCard> {
                                             height: 14,
                                             child: CircularProgressIndicator(
                                               strokeWidth: 1.8,
-                                              color: NovaColors.greenPrimary,
+                                              color: Colors.white,
                                             ),
                                           )
                                         : AnimatedSwitcher(
@@ -372,9 +403,7 @@ class _NovaProductCardState extends State<NovaProductCard> {
                                               size: 18,
                                               color: !inStock
                                                   ? NovaColors.inkDisabled
-                                                  : _justAdded
-                                                      ? Colors.white
-                                                      : NovaColors.greenPrimary,
+                                                  : Colors.white,
                                             ),
                                           ),
                                   ),

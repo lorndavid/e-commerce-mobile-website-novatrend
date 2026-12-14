@@ -187,6 +187,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         guestCartToken: state.guestCartToken,
       );
 
+      unawaited(
+        state.recordRecentOrder(
+          orderNumber: created.orderNumber,
+          grandTotal: created.grandTotal,
+          paymentMethod: created.paymentMethod,
+          paymentStatus: created.paymentStatus,
+          orderStatus: created.orderStatus,
+          placedAt: created.placedAt,
+        ),
+      );
       await state.completeOrderAndSync();
       if (!mounted) return;
 
@@ -328,6 +338,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _payWayStage = CheckoutPayWayStage.approved;
           _payWayErrorMessage = null;
         });
+        unawaited(
+          state.recordRecentOrder(
+            orderNumber: order.orderNumber,
+            grandTotal: order.grandTotal,
+            paymentMethod: order.paymentMethod,
+            paymentStatus: 'paid',
+            orderStatus:
+                order.orderStatus == 'pending' ? 'confirmed' : order.orderStatus,
+            placedAt: order.placedAt,
+          ),
+        );
         await state.completeOrderAndSync();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(

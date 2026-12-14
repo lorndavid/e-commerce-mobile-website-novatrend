@@ -16,6 +16,7 @@ class NovaPriceDisplay extends StatelessWidget {
     this.priceColor = NovaColors.inkPrimary,
     this.fontWeight = FontWeight.w700,
     this.showCompareAt = true,
+    this.compactCompare = false,
   });
 
   final ProductVariant? variant;
@@ -24,6 +25,7 @@ class NovaPriceDisplay extends StatelessWidget {
   final Color priceColor;
   final FontWeight fontWeight;
   final bool showCompareAt;
+  final bool compactCompare;
 
   @override
   Widget build(BuildContext context) {
@@ -37,23 +39,20 @@ class NovaPriceDisplay extends StatelessWidget {
         ? state.formatPrice(usdAmount: variant!.sellingPrice)
         : null;
 
-    return Wrap(
-      spacing: 6,
-      runSpacing: 2,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(
-          currentText,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: NovaTypography.price(
-            fontSize: fontSize,
-            fontWeight: fontWeight,
-            color: priceColor,
-          ),
-        ),
-        if (compareText != null)
-          Text(
+    final currentTextWidget = Text(
+      currentText,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: NovaTypography.price(
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        color: priceColor,
+      ),
+    );
+
+    final compareTextWidget = compareText == null
+        ? null
+        : Text(
             compareText,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -63,7 +62,29 @@ class NovaPriceDisplay extends StatelessWidget {
               color: NovaColors.inkMuted,
               strikethrough: true,
             ),
-          ),
+          );
+
+    if (compactCompare) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          currentTextWidget,
+          if (compareTextWidget != null) ...[
+            const SizedBox(height: 1),
+            compareTextWidget,
+          ],
+        ],
+      );
+    }
+
+    return Wrap(
+      spacing: 6,
+      runSpacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        currentTextWidget,
+        if (compareTextWidget != null) compareTextWidget,
       ],
     );
   }

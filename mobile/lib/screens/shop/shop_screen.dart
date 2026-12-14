@@ -45,6 +45,7 @@ class _ShopScreenState extends State<ShopScreen> {
 
   String? _lastSyncedCategory;
   String? _lastSyncedBrand;
+  String? _lastSyncedSkinType;
   String? _lastSyncedOrigin;
 
   @override
@@ -56,8 +57,10 @@ class _ShopScreenState extends State<ShopScreen> {
       final state = context.read<AppState>();
       _selectedCategory = state.shopCategoryFilter;
       _selectedBrand = state.shopBrandFilter;
+      _selectedSkinType = state.shopSkinTypeFilter;
       _lastSyncedCategory = _selectedCategory;
       _lastSyncedBrand = _selectedBrand;
+      _lastSyncedSkinType = _selectedSkinType;
       _lastSyncedOrigin = state.apiOrigin;
       _fetchProducts(reset: true);
     });
@@ -69,12 +72,15 @@ class _ShopScreenState extends State<ShopScreen> {
     final state = context.watch<AppState>();
     if (state.shopCategoryFilter != _lastSyncedCategory ||
         state.shopBrandFilter != _lastSyncedBrand ||
+        state.shopSkinTypeFilter != _lastSyncedSkinType ||
         (_lastSyncedOrigin != null && state.apiOrigin != _lastSyncedOrigin)) {
       _lastSyncedCategory = state.shopCategoryFilter;
       _lastSyncedBrand = state.shopBrandFilter;
+      _lastSyncedSkinType = state.shopSkinTypeFilter;
       _lastSyncedOrigin = state.apiOrigin;
       _selectedCategory = state.shopCategoryFilter;
       _selectedBrand = state.shopBrandFilter;
+      _selectedSkinType = state.shopSkinTypeFilter;
       _fetchProducts(reset: true);
     }
   }
@@ -225,6 +231,7 @@ class _ShopScreenState extends State<ShopScreen> {
     });
     _lastSyncedCategory = null;
     _lastSyncedBrand = null;
+    _lastSyncedSkinType = null;
     context.read<AppState>().clearShopFilters();
     _fetchProducts(reset: true);
   }
@@ -260,6 +267,7 @@ class _ShopScreenState extends State<ShopScreen> {
         _sort = applied.sort;
         _lastSyncedCategory = applied.category;
         _lastSyncedBrand = applied.brand;
+        _lastSyncedSkinType = applied.skinType;
       });
       _fetchProducts(reset: true);
     }
@@ -350,7 +358,7 @@ class _ShopScreenState extends State<ShopScreen> {
             spacing: 12,
             textScale: textScale,
           );
-          final maxSortWidth = contentW > 0 ? contentW * 0.62 : 0.0;
+          final maxSortWidth = contentW > 0 ? contentW * 0.42 : 0.0;
 
           return Column(
             children: [
@@ -376,8 +384,13 @@ class _ShopScreenState extends State<ShopScreen> {
                         loading: _loading,
                         displayTotal: displayTotal,
                         sort: _sort,
+                        inStockOnly: _inStockOnly,
                         horizontalPadding: hPad,
                         maxSortWidth: maxSortWidth,
+                        onToggleInStock: () {
+                          NovaMotion.hapticSelection();
+                          setState(() => _inStockOnly = !_inStockOnly);
+                        },
                         onOpenSort: _openQuickSortSheet,
                       ),
                       if (filterCount > 0)
@@ -397,7 +410,10 @@ class _ShopScreenState extends State<ShopScreen> {
                             _fetchProducts(reset: true);
                           },
                           onRemoveSkinType: () {
-                            setState(() => _selectedSkinType = null);
+                            setState(() {
+                              _selectedSkinType = null;
+                              _lastSyncedSkinType = null;
+                            });
                             _fetchProducts(reset: true);
                           },
                           onRemovePrice: () {

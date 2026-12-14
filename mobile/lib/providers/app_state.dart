@@ -57,6 +57,48 @@ class PendingPayWayOrder {
   }
 }
 
+/// Persisted minimal reference for an order placed or tracked on this device
+/// so guests and customers retain one-tap tracking in Orders without retyping.
+class RecentOrderEntry {
+  const RecentOrderEntry({
+    required this.orderNumber,
+    required this.grandTotal,
+    required this.paymentMethod,
+    required this.paymentStatus,
+    required this.orderStatus,
+    this.placedAt,
+  });
+
+  final String orderNumber;
+  final String grandTotal;
+  final String paymentMethod;
+  final String paymentStatus;
+  final String orderStatus;
+  final String? placedAt;
+
+  Map<String, dynamic> toJson() => {
+        'order_number': orderNumber,
+        'grand_total': grandTotal,
+        'payment_method': paymentMethod,
+        'payment_status': paymentStatus,
+        'order_status': orderStatus,
+        if (placedAt != null) 'placed_at': placedAt,
+      };
+
+  static RecentOrderEntry? fromJson(Map<String, dynamic> json) {
+    final number = json['order_number']?.toString().trim() ?? '';
+    if (number.isEmpty) return null;
+    return RecentOrderEntry(
+      orderNumber: number,
+      grandTotal: json['grand_total']?.toString() ?? '0.00',
+      paymentMethod: json['payment_method']?.toString() ?? 'aba_payway',
+      paymentStatus: json['payment_status']?.toString() ?? 'pending',
+      orderStatus: json['order_status']?.toString() ?? 'pending',
+      placedAt: json['placed_at']?.toString(),
+    );
+  }
+}
+
 class AppState extends ChangeNotifier {
   AppState({http.Client? httpClient, TokenStorage? tokenStorage})
       : _tokenStorage = tokenStorage ?? const SecureTokenStorage() {
@@ -78,6 +120,8 @@ class AppState extends ChangeNotifier {
   static const _kLanguage = 'nt_language';
   static const _kHomeCachePrefix = 'nt_home_cache_v1_';
   static const _kPendingPayWayOrder = 'nt_pending_payway_order';
+  static const _kRecentViewedSlugsPrefix = 'nt_recent_viewed_v1_';
+  static const _kRecentOrdersPrefix = 'nt_recent_orders_v1_';
 
   final TokenStorage _tokenStorage;
   late final NovaApiClient _apiClient;
@@ -90,7 +134,7 @@ class AppState extends ChangeNotifier {
   String _apiOrigin = ApiConfig.envBaseUrl;
   String? _accessToken;
   String? _guestCartToken;
-  String _currency = 'USD';
+  final String _currency = 'USD';
   String _language = 'en';
   double _exchangeRate = 4100.0;
   AbaExchangeRateInfo? _abaExchangeRate;
@@ -107,15 +151,19 @@ class AppState extends ChangeNotifier {
   List<WishlistItem> _wishlist = const [];
   String? _shopCategoryFilter;
   String? _shopBrandFilter;
+  String? _shopSkinTypeFilter;
   PendingPayWayOrder? _pendingPayWayOrder;
   String? _queuedTrackOrderNumber;
   int _ordersRevision = 0;
+  List<String> _recentViewedSlugs = const [];
+  List<RecentOrderEntry> _recentOrders = const [];
 
   // Lazily initialized so Flutter Web (DDC) stateful hot reload on an existing
   // AppState instance never hits `undefined` field access errors.
   Map<int, String>? _productImageCacheByIdStore;
   Map<int, String>? _variantImageCacheByIdStore;
   Map<String, String>? _productImageCacheBySlugStore;
+  Map<String, Product>? _catalogProductsBySlugStore;
   Set<String>? _fetchingThumbSlugsStore;
 
   Map<int, String> get _productImageCacheById =>
@@ -124,6 +172,8 @@ class AppState extends ChangeNotifier {
       _variantImageCacheByIdStore ??= <int, String>{};
   Map<String, String> get _productImageCacheBySlug =>
       _productImageCacheBySlugStore ??= <String, String>{};
+  Map<String, Product> get _catalogProductsBySlug =>
+      _catalogProductsBySlugStore ??= <String, Product>{};
   Set<String> get _fetchingThumbSlugs =>
       _fetchingThumbSlugsStore ??= <String>{};
 
@@ -152,11 +202,83 @@ class AppState extends ChangeNotifier {
   List<WishlistItem> get wishlist => _wishlist;
   String? get shopCategoryFilter => _shopCategoryFilter;
   String? get shopBrandFilter => _shopBrandFilter;
+  String? get shopSkinTypeFilter => _shopSkinTypeFilter;
   PendingPayWayOrder? get pendingPayWayOrder =>
       _pendingPayWayOrder?.isFresh == true ? _pendingPayWayOrder : null;
   String? get queuedTrackOrderNumber => _queuedTrackOrderNumber;
+  List<RecentOrderEntry> get recentOrders => _recentOrders;
+
+  /// Resolves up to 6 recently viewed catalog products available from home/session cache.
+  List<Product> get recentlyViewedProducts {
+    final result = <Product>[];
+    for (final slug in _recentViewedSlugs) {
+      final product = _catalogProductsBySlug[slug];
+      if (product != null) {
+        result.add(product);
+      } else if (_homeData != null) {
+        for (final candidate in [
+          ..._homeData!.featuredProducts,
+          ..._homeData!.newArrivals,
+        ]) {
+          if (candidate.slug == slug) {
+            result.add(candidate);
+            break;
+          }
+        }
+      }
+      if (result.length >= 6) break;
+    }
+    return result;
+  }
+
+  /// Resolves catalog products suitable for routine recommendations in Bag/PDP.
+  List<Product> routineSuggestions({
+    Set<int> excludeProductIds = const {},
+    int limit = 6,
+  }) {
+    final seen = <int>{...excludeProductIds};
+    final items = <Product>[];
+    final pool = <Product>[
+      if (_homeData != null) ..._homeData!.featuredProducts,
+      if (_homeData != null) ..._homeData!.newArrivals,
+      ..._catalogProductsBySlug.values,
+    ];
+    for (final p in pool) {
+      if (seen.add(p.id) && p.variants.any((v) => v.inStock && v.isActive)) {
+        items.add(p);
+        if (items.length >= limit) break;
+      }
+    }
+    return items;
+  }
 
   String _homeCacheKey(String origin) => '$_kHomeCachePrefix$origin';
+  String _recentViewedKey(String origin) => '$_kRecentViewedSlugsPrefix$origin';
+  String _recentOrdersKey(String origin) => '$_kRecentOrdersPrefix$origin';
+
+  void _hydrateRecentLocalHistory() {
+    _recentViewedSlugs =
+        _prefs?.getStringList(_recentViewedKey(_apiOrigin)) ?? const [];
+
+    final rawOrders = _prefs?.getString(_recentOrdersKey(_apiOrigin));
+    if (rawOrders == null || rawOrders.isEmpty) {
+      _recentOrders = const [];
+      return;
+    }
+    try {
+      final decoded = jsonDecode(rawOrders);
+      if (decoded is List) {
+        _recentOrders = decoded
+            .whereType<Map<String, dynamic>>()
+            .map(RecentOrderEntry.fromJson)
+            .whereType<RecentOrderEntry>()
+            .take(6)
+            .toList();
+      }
+    } catch (_) {
+      _recentOrders = const [];
+    }
+  }
 
   void _hydrateCachedHome() {
     final raw = _prefs?.getString(_homeCacheKey(_apiOrigin));
@@ -217,10 +339,13 @@ class AppState extends ChangeNotifier {
     }
 
     _guestCartToken = _prefs?.getString(_kGuestCartToken);
-    _currency = _prefs?.getString(_kCurrency) ?? 'USD';
+    if (_prefs?.containsKey(_kCurrency) == true) {
+      await _prefs?.remove(_kCurrency);
+    }
     _language = _prefs?.getString(_kLanguage) ?? 'en';
     _hydrateCachedHome();
     _hydratePendingPayWayOrder();
+    _hydrateRecentLocalHistory();
     _initialized = true;
     notifyListeners();
 
@@ -307,9 +432,14 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void openShopWithFilters({String? category, String? brand}) {
+  void openShopWithFilters({
+    String? category,
+    String? brand,
+    String? skinType,
+  }) {
     _shopCategoryFilter = category;
     _shopBrandFilter = brand;
+    _shopSkinTypeFilter = skinType;
     _selectedTab = 1;
     notifyListeners();
   }
@@ -317,13 +447,51 @@ class AppState extends ChangeNotifier {
   void clearShopFilters() {
     _shopCategoryFilter = null;
     _shopBrandFilter = null;
+    _shopSkinTypeFilter = null;
     notifyListeners();
   }
 
-  Future<void> toggleCurrency() async {
-    _currency = _currency == 'USD' ? 'KHR' : 'USD';
-    await _prefs?.setString(_kCurrency, _currency);
+  Future<void> recordRecentlyViewed(Product product) async {
+    registerCatalogProducts([product]);
+    if (product.slug.isEmpty) return;
+    final updated = [
+      product.slug,
+      ..._recentViewedSlugs.where((s) => s != product.slug),
+    ].take(8).toList();
+    if (listEquals(updated, _recentViewedSlugs)) return;
+    _recentViewedSlugs = updated;
     notifyListeners();
+    await _prefs?.setStringList(_recentViewedKey(_apiOrigin), updated);
+  }
+
+  Future<void> recordRecentOrder({
+    required String orderNumber,
+    required String grandTotal,
+    required String paymentMethod,
+    required String paymentStatus,
+    required String orderStatus,
+    String? placedAt,
+  }) async {
+    final cleanNum = orderNumber.trim();
+    if (cleanNum.isEmpty) return;
+    final entry = RecentOrderEntry(
+      orderNumber: cleanNum,
+      grandTotal: grandTotal,
+      paymentMethod: paymentMethod,
+      paymentStatus: paymentStatus,
+      orderStatus: orderStatus,
+      placedAt: placedAt,
+    );
+    final updated = [
+      entry,
+      ..._recentOrders.where((o) => o.orderNumber != cleanNum),
+    ].take(6).toList();
+    _recentOrders = updated;
+    notifyListeners();
+    await _prefs?.setString(
+      _recentOrdersKey(_apiOrigin),
+      jsonEncode(updated.map((o) => o.toJson()).toList()),
+    );
   }
 
   /// Refreshes the cached official ABA Bank USD -> KHR rate without throwing into UI flows.
@@ -351,6 +519,7 @@ class AppState extends ChangeNotifier {
     await _prefs?.setString(_kApiOrigin, _apiOrigin);
     _homeData = null;
     _hydrateCachedHome();
+    _hydrateRecentLocalHistory();
     notifyListeners();
     await Future.wait([loadHome(), loadCart()]);
   }
@@ -372,6 +541,7 @@ class AppState extends ChangeNotifier {
       _productImageCacheById[p.id] = primaryUrl;
       if (p.slug.isNotEmpty) {
         _productImageCacheBySlug[p.slug] = primaryUrl;
+        _catalogProductsBySlug[p.slug] = p;
       }
       for (final v in p.variants) {
         _variantImageCacheById[v.id] = resolveProductImageUrl(
@@ -523,6 +693,15 @@ class AppState extends ChangeNotifier {
 
   Future<void> removeCartItem(int itemId) async {
     _cart = await repository.removeCartItem(itemId);
+    notifyListeners();
+  }
+
+  Future<void> clearBag() async {
+    final ids = _cart.items.map((e) => e.id).toList();
+    if (ids.isEmpty) return;
+    for (final id in ids) {
+      _cart = await repository.removeCartItem(id);
+    }
     notifyListeners();
   }
 

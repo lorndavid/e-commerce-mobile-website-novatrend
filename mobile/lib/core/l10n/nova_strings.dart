@@ -82,6 +82,16 @@ class NovaStrings {
   String get collectionsEyebrow =>
       isKhmer ? 'ជម្រើសពិសេស' : 'Curated Routines';
   String get collectionsTitle => isKhmer ? 'ប្រភេទផលិតផល' : 'Collections';
+  String get skinConcernsEyebrow =>
+      isKhmer ? 'តាមតម្រូវការស្បែក' : 'Tailored Care';
+  String get skinConcernsTitle =>
+      isKhmer ? 'ទិញតាមប្រភេទស្បែក' : 'Shop by Skin Type';
+  String get recentlyViewedEyebrow =>
+      isKhmer ? 'បានមើលថ្មីៗនេះ' : 'Pick Up Where You Left Off';
+  String get recentlyViewedTitle =>
+      isKhmer ? 'ទើបមើលថ្មីៗ' : 'Recently Viewed';
+  String get wishlistShortcutLabel =>
+      isKhmer ? 'ផលិតផលចូលចិត្ត' : 'Saved Favorites';
   String get bestSellersEyebrow =>
       isKhmer ? 'ពេញនិយមបំផុត' : 'Loved by Real Skin';
   String get bestSellersTitle => isKhmer ? 'ផលិតផលលក់ដាច់' : 'Best Sellers';
@@ -177,6 +187,14 @@ class NovaStrings {
   String get proceedToCheckout =>
       isKhmer ? 'បន្តទៅការទូទាត់' : 'Proceed to Checkout';
   String get totalLabel => isKhmer ? 'សរុប' : 'Total';
+  String get clearBag => isKhmer ? 'សម្អាតកន្ត្រក' : 'Clear';
+  String get completeYourRoutine =>
+      isKhmer ? 'បន្ថែមក្នុងទម្លាប់ថែស្បែក' : 'Complete Your Routine';
+  String get pairsWellWith =>
+      isKhmer ? 'ផ្គូផ្គងល្អជាមួយ' : 'Pairs Well With';
+  String get cambodiaDeliveryPromise => isKhmer
+      ? 'ដឹកជញ្ជូនទូទាំង ២៥ ខេត្ត-ក្រុង (១–៣ ថ្ងៃ) · ធានាផលិតផលសុទ្ធ ១០០%'
+      : 'All-Cambodia express delivery (1–3 days) · Batch-verified authentic';
   String get itemRemovedFromBag =>
       isKhmer ? 'បានដកផលិតផលចេញពីកន្ត្រក' : 'Removed from bag';
   String get couldNotRestoreItem => isKhmer
@@ -284,6 +302,10 @@ class NovaStrings {
 
   // Order Success Screen
   String get successTitle => isKhmer ? 'ជោគជ័យ' : 'Success';
+  String get paymentConfirmedLabel =>
+      isKhmer ? 'ការទូទាត់ត្រូវបានបញ្ជាក់' : 'Payment Confirmed';
+  String get orderConfirmedLabel =>
+      isKhmer ? 'បានបញ្ជាក់ការបញ្ជាទិញ' : 'Order Confirmed';
   String get orderConfirmedSubtitle => isKhmer
       ? 'អរគុណសម្រាប់ការបញ្ជាទិញជាមួយ NovaTrend Skin។'
       : 'Thank you for shopping with NovaTrend Skin.';
@@ -331,6 +353,23 @@ class NovaStrings {
   String get signInOrdersHint => isKhmer
       ? 'ចូលគណនីដើម្បីមើលប្រវត្តិការបញ្ជាទិញទាំងអស់ ឬស្វែងរកតាមលេខខាងលើ។'
       : 'Sign in to view your full order history, or look up a guest order above.';
+  String get recentDeviceOrders =>
+      isKhmer ? 'ការបញ្ជាទិញថ្មីៗលើឧបករណ៍នេះ' : 'Recent on this device';
+  String get buyAgain => isKhmer ? 'ទិញម្តងទៀត' : 'Buy Again';
+  String get addedOrderItemsToBag => isKhmer
+      ? 'បានបន្ថែមផលិតផលក្នុងការបញ្ជាទិញចូលកន្ត្រក'
+      : 'Order items added to your bag';
+  String get filterActiveOrders => isKhmer ? 'កំពុងដំណើរការ' : 'Active';
+  String get careAndDeliveryTitle =>
+      isKhmer ? 'ជំនួយ និងព័ត៌មានដឹកជញ្ជូន' : 'Care & Store Guide';
+  String get deliveryGuideTitle =>
+      isKhmer ? 'ការដឹកជញ្ជូនទូទាំងកម្ពុជា' : 'Cambodia Delivery (1–3 Days)';
+  String get abaGuideTitle =>
+      isKhmer ? 'របៀបទូទាត់ ABA KHQR' : 'ABA KHQR Instant Payment';
+  String get authenticityGuideTitle =>
+      isKhmer ? 'ការធានាផលិតផលសុទ្ធ ១០០%' : 'Batch-Verified Authenticity';
+  String get diagnosticsLabel =>
+      isKhmer ? 'ការតភ្ជាប់កម្មវិធី' : 'Connection & Diagnostics';
   String get abaDetailLabel => isKhmer ? 'ព័ត៌មាន ABA' : 'ABA Detail';
   String get copyOrderNumber =>
       isKhmer ? 'ចម្លងលេខការបញ្ជាទិញ' : 'Copy order number';

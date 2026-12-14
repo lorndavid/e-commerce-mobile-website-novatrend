@@ -42,7 +42,7 @@ class NovaBreakpoints {
     final cardWidth = (availableWidth - spacing * (columns - 1)) / columns;
     final imageHeight = cardWidth / 0.88; // refined portrait ratio
     final scaleFactor = textScale.clamp(1.0, 1.35);
-    final infoHeight = 128.0 * scaleFactor;
+    final infoHeight = 142.0 * scaleFactor;
     return imageHeight + infoHeight;
   }
 

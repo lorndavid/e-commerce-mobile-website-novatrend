@@ -73,62 +73,85 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.symmetric(vertical: 11),
             child: Semantics(
               button: true,
-              label: 'Switch currency from ${state.currency}',
-              child: Material(
-                color: NovaColors.greenSoft,
-                shape: StadiumBorder(
-                  side: BorderSide(
-                    color: NovaColors.greenPrimary.withValues(alpha: 0.18),
-                  ),
+              label: state.language == 'km'
+                  ? 'ប្តូរភាសារវាង អង់គ្លេស និង ខ្មែរ'
+                  : 'Switch app language between English and Khmer',
+              child: Container(
+                padding: const EdgeInsets.all(2.5),
+                decoration: BoxDecoration(
+                  color: NovaColors.bgSoft,
+                  borderRadius: BorderRadius.circular(NovaRadius.pill),
+                  border: Border.all(color: NovaColors.border),
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () {
-                    NovaMotion.hapticSelection();
-                    state.toggleCurrency();
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 5,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _HeaderLangOption(
+                      label: 'EN',
+                      active: state.language != 'km',
+                      isKhmerLabel: false,
+                      onTap: () {
+                        if (state.language != 'en') {
+                          NovaMotion.hapticSelection();
+                          state.setLanguage('en');
+                        }
+                      },
                     ),
-                    child: AnimatedSwitcher(
-                      duration: NovaMotion.duration(context, NovaMotion.fast),
-                      child: Row(
-                        key: ValueKey<String>(state.currency),
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            state.currency == 'KHR' ? '៛' : r'$',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: NovaColors.greenSecondary,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            state.currency,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.3,
-                              color: NovaColors.greenPrimary,
-                              fontFeatures: NovaTypography.tabular,
-                            ),
-                          ),
-                        ],
-                      ),
+                    _HeaderLangOption(
+                      label: 'ខ្មែរ',
+                      active: state.language == 'km',
+                      isKhmerLabel: true,
+                      onTap: () {
+                        if (state.language != 'km') {
+                          NovaMotion.hapticSelection();
+                          state.setLanguage('km');
+                        }
+                      },
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 2),
+          if (state.isAuthenticated)
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                IconButton(
+                  tooltip: l10n.wishlistTitle,
+                  icon: Icon(
+                    state.wishlist.isNotEmpty
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    size: 21,
+                    color: state.wishlist.isNotEmpty
+                        ? NovaColors.abaRed
+                        : NovaColors.inkPrimary,
+                  ),
+                  onPressed: () {
+                    NovaMotion.hapticSelection();
+                    state.setSelectedTab(4);
+                  },
+                ),
+                if (state.wishlist.isNotEmpty)
+                  Positioned(
+                    right: 7,
+                    top: 8,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: NovaColors.abaRed,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           IconButton(
             tooltip: l10n.searchSkincare,
             icon: const Icon(Icons.search_rounded, size: 22),
@@ -193,7 +216,8 @@ class _HomeScreenState extends State<HomeScreen> {
         );
         final carouselCardW = w >= NovaBreakpoints.tablet ? 198.0 : 172.0;
         final carouselHeight =
-            (carouselCardW / 0.88) + (128.0 * textScale.clamp(1.0, 1.35));
+            (carouselCardW / 0.88) + (142.0 * textScale.clamp(1.0, 1.35));
+        final recentlyViewed = state.recentlyViewedProducts;
         final maxNewCount = w >= NovaBreakpoints.desktop
             ? 8
             : (w >= NovaBreakpoints.tablet ? 6 : 4);
@@ -245,6 +269,26 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
+            NovaMaxWidth(
+              maxWidth: maxW,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  NovaSectionHeader(
+                    eyebrow: l10n.skinConcernsEyebrow,
+                    title: l10n.skinConcernsTitle,
+                    padding: EdgeInsets.fromLTRB(hPad, 28, hPad, 12),
+                  ),
+                  HomeSkinTypesSection(
+                    horizontalPadding: hPad,
+                    onSelectSkinType: (skinType) {
+                      NovaMotion.hapticSelection();
+                      state.openShopWithFilters(skinType: skinType);
+                    },
+                  ),
+                ],
+              ),
+            ),
             if (featured.isNotEmpty)
               NovaMaxWidth(
                 maxWidth: maxW,
@@ -325,6 +369,38 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
+            if (recentlyViewed.isNotEmpty)
+              NovaMaxWidth(
+                maxWidth: maxW,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    NovaSectionHeader(
+                      eyebrow: l10n.recentlyViewedEyebrow,
+                      title: l10n.recentlyViewedTitle,
+                      padding: EdgeInsets.fromLTRB(hPad, 34, hPad, 14),
+                    ),
+                    SizedBox(
+                      height: carouselHeight,
+                      child: ListView.separated(
+                        padding: EdgeInsets.symmetric(horizontal: hPad),
+                        scrollDirection: Axis.horizontal,
+                        itemCount: recentlyViewed.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 12),
+                        itemBuilder: (_, i) => NovaProductCard(
+                          width: carouselCardW,
+                          product: recentlyViewed[i],
+                          heroPrefix: 'home-recent',
+                          onTap: () => _openProduct(
+                            recentlyViewed[i],
+                            heroPrefix: 'home-recent',
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (brands.isNotEmpty)
               NovaMaxWidth(
                 maxWidth: maxW,
@@ -337,7 +413,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: EdgeInsets.fromLTRB(hPad, 34, hPad, 14),
                     ),
                     SizedBox(
-                      height: 66,
+                      height: 76,
                       child: ListView.separated(
                         padding: EdgeInsets.symmetric(horizontal: hPad),
                         scrollDirection: Axis.horizontal,
@@ -347,7 +423,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           final b = brands[i];
                           return HomeBrandChip(
                             name: cleanCatalogLabel(b.name),
+                            slug: b.slug,
                             country: b.country,
+                            logoUrl: b.logo,
+                            apiOrigin: state.apiOrigin,
                             onTap: () {
                               NovaMotion.hapticSelection();
                               state.openShopWithFilters(brand: b.slug);
@@ -374,6 +453,51 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         );
       },
+    );
+  }
+}
+
+class _HeaderLangOption extends StatelessWidget {
+  const _HeaderLangOption({
+    required this.label,
+    required this.active,
+    required this.isKhmerLabel,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool active;
+  final bool isKhmerLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: NovaMotion.duration(context, NovaMotion.fast),
+        padding: EdgeInsets.symmetric(
+          horizontal: isKhmerLabel ? 9.5 : 9,
+          vertical: isKhmerLabel ? 3.5 : 5,
+        ),
+        decoration: BoxDecoration(
+          color: active ? NovaColors.greenPrimary : Colors.transparent,
+          borderRadius: BorderRadius.circular(NovaRadius.pill),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: isKhmerLabel
+                ? NovaTypography.khmerFamily
+                : NovaTypography.sansFamily,
+            fontFamilyFallback: NovaTypography.khmerFallback,
+            fontSize: isKhmerLabel ? 11.5 : 11,
+            height: isKhmerLabel ? 1.32 : 1.15,
+            fontWeight: FontWeight.w700,
+            color: active ? Colors.white : NovaColors.inkSecondary,
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -28,6 +29,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   OrderTrackingResponse? _tracked;
   bool _trackingLoading = false;
   String? _trackingError;
+  String _historyFilter = 'all'; // all | active | paid | delivered
 
   bool _lastAuthState = false;
   int _lastOrdersRevision = -1;
@@ -120,8 +122,19 @@ class _OrdersScreenState extends State<OrdersScreen> {
       _trackingError = null;
     });
     try {
-      final res = await context.read<AppState>().repository.trackOrder(code);
+      final state = context.read<AppState>();
+      final res = await state.repository.trackOrder(code);
       if (!mounted) return;
+      unawaited(
+        state.recordRecentOrder(
+          orderNumber: res.orderNumber,
+          grandTotal: res.grandTotal ?? '0.00',
+          paymentMethod: res.paymentMethod ?? 'aba_payway',
+          paymentStatus: res.paymentStatus,
+          orderStatus: res.orderStatus,
+          placedAt: res.placedAt,
+        ),
+      );
       setState(() => _tracked = res);
     } catch (e) {
       if (mounted) {
@@ -287,6 +300,78 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                 ),
                               ],
                             ),
+                            if (state.recentOrders.isNotEmpty) ...[
+                              const SizedBox(height: 14),
+                              Text(
+                                l10n.recentDeviceOrders,
+                                style: NovaTypography.caption(
+                                  color: NovaColors.inkSecondary,
+                                  fontWeight: FontWeight.w600,
+                                  isKhmer: l10n.isKhmer,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  for (final recent in state.recentOrders)
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(
+                                        NovaRadius.pill,
+                                      ),
+                                      onTap: () =>
+                                          _trackByNumber(recent.orderNumber),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 11,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _tracked?.orderNumber ==
+                                                  recent.orderNumber
+                                              ? NovaColors.greenSoft
+                                              : NovaColors.bgSoft,
+                                          borderRadius: BorderRadius.circular(
+                                            NovaRadius.pill,
+                                          ),
+                                          border: Border.all(
+                                            color: _tracked?.orderNumber ==
+                                                    recent.orderNumber
+                                                ? NovaColors.greenPrimary
+                                                    .withValues(alpha: 0.35)
+                                                : NovaColors.border,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              recent.orderNumber,
+                                              style: NovaTypography.mono(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: NovaColors.greenPrimary,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              state.formatPrice(
+                                                usdAmount: recent.grandTotal,
+                                              ),
+                                              style: NovaTypography.price(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: NovaColors.inkSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
                             if (_trackingError != null) ...[
                               const SizedBox(height: 12),
                               Container(
@@ -352,19 +437,62 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       if (!state.isAuthenticated)
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.all(24),
+                          padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
                             color: NovaColors.bgMain,
                             borderRadius: BorderRadius.circular(NovaRadius.card),
                             border: Border.all(color: NovaColors.border),
                           ),
-                          child: NovaEmptyView(
-                            compact: true,
-                            icon: Icons.person_outline_rounded,
-                            title: l10n.signInTitle,
-                            subtitle: l10n.signInOrdersHint,
-                            actionLabel: l10n.navAccount,
-                            onAction: () => state.setSelectedTab(4),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: const BoxDecoration(
+                                  color: NovaColors.greenSoft,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.person_outline_rounded,
+                                  color: NovaColors.greenPrimary,
+                                  size: 22,
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      l10n.signInTitle,
+                                      style: NovaTypography.headingSmall(
+                                        isKhmer: l10n.isKhmer,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      l10n.signInOrdersHint,
+                                      style: NovaTypography.bodySmall(
+                                        color: NovaColors.inkSecondary,
+                                        isKhmer: l10n.isKhmer,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        minimumSize: const Size(0, 40),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 18,
+                                        ),
+                                      ),
+                                      onPressed: () => state.setSelectedTab(4),
+                                      child: Text(l10n.signInTab),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         )
                       else if (_loadingOrders)
@@ -398,8 +526,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             onAction: () => state.setSelectedTab(1),
                           ),
                         )
-                      else
-                        for (final ord in _orders)
+                      else ...[
+                        _OrderStatusFilterStrip(
+                          selected: _historyFilter,
+                          onSelect: (val) =>
+                              setState(() => _historyFilter = val),
+                        ),
+                        const SizedBox(height: 12),
+                        for (final ord in _filterOrders(_orders))
                           _OrderHistoryCard(
                             order: ord,
                             formattedTotal: state.formatPrice(
@@ -428,6 +562,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                   }
                                 : null,
                           ),
+                      ],
                     ],
                   ),
                 ),
@@ -611,12 +746,34 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: () {
-                          Navigator.of(sheetCtx).pop();
-                          _trackByNumber(order.orderNumber);
-                        },
-                        child: Text(l10n.trackOrder),
+                      Row(
+                        children: [
+                          if (order.items.any((i) => i.productVariantId != null)) ...[
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () {
+                                  Navigator.of(sheetCtx).pop();
+                                  _buyAgain(order);
+                                },
+                                icon: const Icon(
+                                  Icons.add_shopping_cart_rounded,
+                                  size: 16,
+                                ),
+                                label: Text(l10n.buyAgain),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: () {
+                                Navigator.of(sheetCtx).pop();
+                                _trackByNumber(order.orderNumber);
+                              },
+                              child: Text(l10n.trackOrder),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -625,6 +782,119 @@ class _OrdersScreenState extends State<OrdersScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  List<OrderRecord> _filterOrders(List<OrderRecord> orders) {
+    if (_historyFilter == 'all') return orders;
+    return orders.where((o) {
+      final st = o.orderStatus.toLowerCase();
+      final ps = o.paymentStatus.toLowerCase();
+      return switch (_historyFilter) {
+        'active' => st != 'delivered' &&
+            st != 'completed' &&
+            st != 'cancelled' &&
+            st != 'canceled',
+        'paid' => ps == 'paid' || ps == 'approved',
+        'delivered' => st == 'delivered' || st == 'completed',
+        _ => true,
+      };
+    }).toList();
+  }
+
+  Future<void> _buyAgain(OrderRecord order) async {
+    final state = context.read<AppState>();
+    final l10n = NovaStrings.of(context);
+    var added = 0;
+    for (final item in order.items) {
+      final vid = item.productVariantId;
+      if (vid == null) continue;
+      try {
+        await state.addToCart(vid, quantity: item.quantity);
+        added++;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    if (added > 0) {
+      NovaMotion.hapticMedium();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(l10n.addedOrderItemsToBag),
+            backgroundColor: NovaColors.greenPrimary,
+            action: SnackBarAction(
+              label: l10n.viewBag,
+              textColor: const Color(0xFF9BE7C4),
+              onPressed: () => state.setSelectedTab(2),
+            ),
+          ),
+        );
+    }
+  }
+}
+
+class _OrderStatusFilterStrip extends StatelessWidget {
+  const _OrderStatusFilterStrip({
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final String selected;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NovaStrings.of(context);
+    final filters = [
+      ('all', l10n.all),
+      ('active', l10n.filterActiveOrders),
+      ('paid', l10n.statusLabel('paid')),
+      ('delivered', l10n.statusLabel('delivered')),
+    ];
+    return SizedBox(
+      height: 36,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: filters.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final (key, label) = filters[i];
+          final active = selected == key;
+          return Material(
+            color: active ? NovaColors.greenPrimary : NovaColors.bgMain,
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: active ? NovaColors.greenPrimary : NovaColors.border,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                NovaMotion.hapticSelection();
+                onSelect(key);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                child: Center(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: l10n.isKhmer
+                          ? NovaTypography.khmerFamily
+                          : NovaTypography.sansFamily,
+                      fontFamilyFallback: NovaTypography.khmerFallback,
+                      fontSize: 12,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                      color: active ? Colors.white : NovaColors.inkPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

@@ -566,11 +566,15 @@ void main() {
       expect(find.text('\$18.00'), findsOneWidget);
       expect(find.text('-14%'), findsOneWidget);
 
-      // Currency switch USD -> KHR updates displayed product price
-      await tester.tap(find.text('USD'));
+      // Home header EN / ខ្មែរ toggle switches UI copy while prices stay USD-only
+      await tester.tap(find.text('ខ្មែរ'));
       await tester.pumpAndSettle();
-      expect(find.text('KHR'), findsOneWidget);
-      expect(find.text('63,550 ៛'), findsOneWidget);
+      expect(find.text('កន្ត្រក'), findsOneWidget);
+      expect(find.text('\$15.50'), findsOneWidget);
+      expect(find.text('KHR'), findsNothing);
+
+      await tester.tap(find.text('EN'));
+      await tester.pumpAndSettle();
 
       // Navigate across bottom tabs
       await tester.tap(find.text('Bag'));
@@ -580,6 +584,8 @@ void main() {
       await tester.tap(find.text('Account'));
       await tester.pumpAndSettle();
       expect(find.text('Sign In to NovaTrend'), findsOneWidget);
+      expect(find.text('USD'), findsOneWidget);
+      expect(find.text('KHR'), findsNothing);
     });
 
     testWidgets(
@@ -1129,9 +1135,11 @@ void main() {
       await tester.tap(find.text('Verify Payment Status'));
       await tester.pumpAndSettle();
 
+      expect(find.text('Payment Confirmed'), findsOneWidget);
       expect(find.text('Success'), findsOneWidget);
       expect(find.text('Order Status'), findsOneWidget);
       expect(find.text('Payment Status'), findsOneWidget);
+      expect(find.text('Verified ABA Details'), findsOneWidget);
       expect(find.text('APV-889900'), findsOneWidget);
       expect(find.text('Download Receipt'), findsOneWidget);
       expect(find.text('Continue Shopping'), findsOneWidget);
@@ -1623,6 +1631,138 @@ void main() {
       expect(find.text('NT-20261212-PAID01'), findsOneWidget);
       expect(find.text('Barrier Repair Serum'), findsOneWidget);
       expect(find.text('50ml × 1'), findsOneWidget);
+    });
+
+    testWidgets(
+        'persists recently viewed & guest recent orders, renders Bag routine shelf and Account Care & Store Guide',
+        (tester) async {
+      final homePayload = _sampleHomePayload();
+      // Add a second distinct featured product so Bag routine suggestions have an item not in bag
+      (homePayload['data']['featured_products'] as List).add({
+        'id': 6,
+        'name': 'Anthelios UVmune 400 Invisible Fluid SPF50+',
+        'slug': 'anthelios-uvmune-400-invisible-fluid-spf50-sample',
+        'country_of_origin': 'France',
+        'brand': {'id': 2, 'name': 'La Roche-Posay', 'slug': 'la-roche-posay'},
+        'variants': [
+          {
+            'id': 25,
+            'product_id': 6,
+            'sku': 'NT-LRP-SPF50',
+            'variant_name': '50ml Fluid',
+            'selling_price': '21.00',
+            'effective_price': '21.00',
+            'in_stock': true,
+            'available_quantity': 15,
+            'is_active': true,
+          },
+        ],
+        'images': [],
+      });
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/home')) return _jsonResponse(homePayload);
+        if (request.url.path.endsWith('/cart')) {
+          return _jsonResponse({
+            'success': true,
+            'message': 'OK',
+            'meta': {},
+            'data': {
+              'id': 1,
+              'items_count': 1,
+              'subtotal': '15.50',
+              'items': [
+                {
+                  'id': 9,
+                  'product_variant_id': 22,
+                  'quantity': 1,
+                  'unit_price': '15.50',
+                  'line_total': '15.50',
+                  'available_quantity': 40,
+                  'has_sufficient_stock': true,
+                  'variant': {
+                    'id': 22,
+                    'sku': 'NT-COSRX-SNAIL96-100ML',
+                    'variant_name': '100ml Standard Bottle',
+                    'product': {
+                      'id': 5,
+                      'name': 'Advanced Snail 96 Mucin Essence',
+                      'slug': 'advanced-snail-96-mucin-power-essence-sample',
+                      'brand_name': 'COSRX',
+                    },
+                  },
+                },
+              ],
+            },
+          });
+        }
+        if (request.url.path.endsWith('/orders/NT-20261214-GUEST1/tracking')) {
+          return _jsonResponse({
+            'success': true,
+            'message': 'OK',
+            'meta': {},
+            'data': {
+              'order_number': 'NT-20261214-GUEST1',
+              'payment_status': 'paid',
+              'order_status': 'confirmed',
+              'payment_method': 'aba_payway',
+              'grand_total': '17.50',
+              'timeline': [],
+              'items': [],
+            },
+          });
+        }
+        return _jsonResponse({'success': true, 'data': [], 'meta': {}});
+      });
+
+      final state = AppState(
+        httpClient: mockClient,
+        tokenStorage: _MemoryTokenStorage(),
+      );
+      await state.initialize();
+      await state.recordRecentlyViewed(state.homeData!.featuredProducts.first);
+      await state.recordRecentOrder(
+        orderNumber: 'NT-20261214-GUEST1',
+        grandTotal: '17.50',
+        paymentMethod: 'aba_payway',
+        paymentStatus: 'paid',
+        orderStatus: 'confirmed',
+      );
+
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(NovaTrendApp(appState: state));
+      await tester.pumpAndSettle();
+
+      // Scroll down Home on 390x844 phone to verify Skin Type & Recently Viewed sections
+      await tester.dragFrom(const Offset(195, 620), const Offset(0, -460));
+      await tester.pumpAndSettle();
+      expect(find.text('Shop by Skin Type'), findsOneWidget);
+
+      await tester.dragFrom(const Offset(195, 620), const Offset(0, -680));
+      await tester.pumpAndSettle();
+      expect(find.text('Recently Viewed'), findsOneWidget);
+
+      // Bag shows Cambodia delivery assurance & Complete Your Routine without noisy swipe text
+      state.setSelectedTab(2);
+      await tester.pumpAndSettle();
+      expect(find.text('Complete Your Routine'), findsOneWidget);
+      expect(find.text('Swipe an item left or tap × to remove'), findsNothing);
+
+      // Orders shows guest device recent chip & compact sign-in prompt
+      state.setSelectedTab(3);
+      await tester.pumpAndSettle();
+      expect(find.text('Recent on this device'), findsOneWidget);
+      expect(find.text('NT-20261214-GUEST1'), findsOneWidget);
+
+      // Account shows clean consumer preferences & Care & Store Guide
+      state.setSelectedTab(4);
+      await tester.pumpAndSettle();
+      await tester.dragFrom(const Offset(195, 620), const Offset(0, -520));
+      await tester.pumpAndSettle();
+      expect(find.text('Care & Store Guide'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

@@ -723,7 +723,8 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
 
   Widget _buildMainContent(PayWayMobileKhqrSession session) {
     final merchantName = cleanCatalogLabel(session.merchantName);
-    final amountText = _fmtAmount(session.amount, session.currency);
+    const khqrCurrency = 'USD';
+    final amountText = _fmtAmount(session.amount, khqrCurrency);
     final hasImage = _decodedQrBytes != null && _decodedQrBytes!.isNotEmpty;
 
     return LayoutBuilder(
@@ -754,7 +755,7 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
                       merchantName:
                           merchantName.isEmpty ? 'NovaTrend Skin' : merchantName,
                       formattedAmount: amountText,
-                      currency: session.currency,
+                      currency: khqrCurrency,
                       qrImageBytes: _decodedQrBytes,
                       qrString: session.qrString,
                       expired: _isExpired,
@@ -967,7 +968,7 @@ class _KhqrCheckoutViewState extends State<KhqrCheckoutView>
 
   Widget _buildApprovedCelebration(PayWayVerificationResult res) {
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final ccy = res.currency.toUpperCase();
+    const ccy = 'USD';
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),

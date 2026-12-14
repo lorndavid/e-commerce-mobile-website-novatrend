@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/animations/app_motion.dart';
 import '../../core/l10n/nova_strings.dart';
@@ -34,6 +33,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   int _quantity = 1;
   bool _loading = true;
   bool _adding = false;
+  bool _recordedView = false;
   String? _error;
 
   @override
@@ -41,6 +41,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     super.initState();
     _product = widget.initialProduct;
     _selectedVariant = _product?.defaultVariant;
+    if (_product != null) {
+      _recordedView = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _product != null) {
+          context.read<AppState>().recordRecentlyViewed(_product!);
+        }
+      });
+    }
     _loadLatestProduct();
   }
 
@@ -49,7 +57,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       final state = context.read<AppState>();
       final fresh = await state.repository.getProductBySlug(widget.slug);
       if (!mounted) return;
-      state.registerCatalogProducts([fresh]);
+      if (!_recordedView) {
+        _recordedView = true;
+        state.recordRecentlyViewed(fresh);
+      } else {
+        state.registerCatalogProducts([fresh]);
+      }
       setState(() {
         _product = fresh;
         _selectedVariant = fresh.variants.isEmpty
@@ -204,9 +217,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
     final unitUsd = double.tryParse(variant?.effectivePrice ?? '0') ?? 0.0;
     final lineUsd = (unitUsd * _quantity).toStringAsFixed(2);
-    final altCurrencyHint = state.currency == 'USD'
-        ? '≈ ${NumberFormat('#,##0', 'en_US').format((unitUsd * state.exchangeRate).round())} ៛'
-        : '≈ \$${unitUsd.toStringAsFixed(2)} USD';
 
     final detailsColumn = _buildDetailsColumn(
       context: context,
@@ -218,7 +228,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       inStock: inStock,
       maxQty: maxQty,
       discountPct: discountPct,
-      altCurrencyHint: altCurrencyHint,
     );
 
     return Scaffold(
@@ -448,7 +457,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     required bool inStock,
     required int maxQty,
     required int? discountPct,
-    required String altCurrencyHint,
   }) {
     final details = product.details;
     final origin = product.countryOfOrigin.trim().isNotEmpty
@@ -515,23 +523,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  NovaPriceDisplay(
-                    variant: variant,
-                    fontSize: 22,
-                    compareFontSize: 14,
-                    priceColor: NovaColors.greenPrimary,
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    altCurrencyHint,
-                    style: NovaTypography.caption(
-                      color: NovaColors.inkMuted,
-                    ).copyWith(fontFeatures: NovaTypography.tabular),
-                  ),
-                ],
+              child: NovaPriceDisplay(
+                variant: variant,
+                fontSize: 22,
+                compareFontSize: 14,
+                priceColor: NovaColors.greenPrimary,
               ),
             ),
             NovaStockBadge(
@@ -823,8 +819,61 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             title: 'Precautions',
             content: details.precautions!.trim(),
           ),
+        ..._buildPairingsSection(context, l10n, product),
       ],
     );
+  }
+
+  List<Widget> _buildPairingsSection(
+    BuildContext context,
+    NovaStrings l10n,
+    Product product,
+  ) {
+    final suggestions = context.read<AppState>().routineSuggestions(
+      excludeProductIds: {product.id},
+      limit: 4,
+    );
+    if (suggestions.isEmpty) return const [];
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14.0;
+    const cardW = 160.0;
+    final cardH = (cardW / 0.88) + (142.0 * textScale.clamp(1.0, 1.35));
+
+    return [
+      const SizedBox(height: 28),
+      Text(
+        l10n.pairsWellWith,
+        style: NovaTypography.headingMedium(
+          color: NovaColors.inkPrimary,
+          isKhmer: l10n.isKhmer,
+        ),
+      ),
+      const SizedBox(height: 12),
+      SizedBox(
+        height: cardH,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: suggestions.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 12),
+          itemBuilder: (_, i) {
+            final item = suggestions[i];
+            return NovaProductCard(
+              width: cardW,
+              product: item,
+              heroPrefix: 'pdp-pair',
+              onTap: () => Navigator.of(context).push(
+                novaFadeSlideRoute(
+                  ProductDetailScreen(
+                    slug: item.slug,
+                    initialProduct: item,
+                    heroTag: 'pdp-pair-${item.id}',
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    ];
   }
 }
 

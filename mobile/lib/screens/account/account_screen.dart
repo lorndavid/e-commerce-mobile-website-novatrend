@@ -48,14 +48,6 @@ class AccountScreen extends StatelessWidget {
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1),
         ),
-        actions: [
-          IconButton(
-            tooltip: l10n.serverConnectionLabel,
-            icon: const Icon(Icons.dns_outlined, size: 21),
-            onPressed: () => showApiServerSettingsDialog(context),
-          ),
-          const SizedBox(width: 6),
-        ],
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -102,23 +94,14 @@ class AccountScreen extends StatelessWidget {
                     ],
                     const SizedBox(height: 20),
                     AccountPreferencesSection(
-                      currency: state.currency,
                       language: state.language,
-                      exchangeRate: state.exchangeRate,
-                      apiOrigin: state.apiOrigin,
-                      onCurrencyChanged: (isKhr) {
-                        if ((state.currency == 'KHR') != isKhr) {
-                          NovaMotion.hapticSelection();
-                          state.toggleCurrency();
-                        }
-                      },
                       onLanguageChanged: (isKm) {
                         NovaMotion.hapticSelection();
                         state.setLanguage(isKm ? 'km' : 'en');
                       },
-                      onOpenServerSettings: () =>
-                          showApiServerSettingsDialog(context),
                     ),
+                    const SizedBox(height: 20),
+                    const AccountCareGuideSection(),
                     if (user != null) ...[
                       const SizedBox(height: 20),
                       OutlinedButton.icon(
@@ -147,6 +130,11 @@ class AccountScreen extends StatelessWidget {
                         ),
                       ),
                     ],
+                    const SizedBox(height: 16),
+                    AccountDiagnosticsFooter(
+                      apiOrigin: state.apiOrigin,
+                      onTap: () => showApiServerSettingsDialog(context),
+                    ),
                   ],
                 ),
               ),
