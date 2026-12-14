@@ -581,16 +581,69 @@ export interface SettingItem {
 
 export interface BannerRecord {
   id: number;
-  title: string;
+  title: string | null;
+  badge_text?: string | null;
   subtitle: string | null;
+  highlight_text?: string | null;
   image_path: string;
   image_url: string;
   link_url: string | null;
+  cta_label?: string | null;
+  secondary_cta_label?: string | null;
+  secondary_cta_url?: string | null;
+  text_alignment?: 'left' | 'center' | 'image_only';
+  show_text_overlay?: boolean;
+  overlay_opacity?: number;
   position: string;
   sort_order: number;
   is_active: boolean;
   starts_at: string | null;
   ends_at: string | null;
+}
+
+export interface HomeSectionConfig {
+  key: string;
+  label?: string;
+  visible: boolean;
+  title: string;
+  subtitle: string;
+}
+
+export interface CmsSettingsData {
+  announcement_text: string;
+  announcement_text_km: string;
+  closing_tag: string;
+  closing_headline: string;
+  home_sections?: HomeSectionConfig[];
+}
+
+export interface CmsPageRecord {
+  id: number;
+  slug: string;
+  eyebrow: string | null;
+  title: string;
+  title_km: string | null;
+  meta_description: string | null;
+  content: string;
+  content_km: string | null;
+  locale: string;
+  is_published: boolean;
+  updated_at?: string | null;
+}
+
+export interface MediaAssetRecord {
+  id: number;
+  filename: string;
+  disk: string;
+  path: string;
+  url: string;
+  mime_type: string;
+  size_bytes: number;
+  width: number | null;
+  height: number | null;
+  folder: string;
+  alt_text: string | null;
+  created_at?: string | null;
 }
 
 export interface LiveSummaryData {

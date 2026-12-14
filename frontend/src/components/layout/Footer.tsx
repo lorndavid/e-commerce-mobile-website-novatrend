@@ -1,11 +1,13 @@
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight } from 'lucide-react';
 import { Container } from '../common/Container';
 import { NovaBrandWordmark } from '../brand/NovaBrandWordmark';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useRestrainedParallax, useScrollReveal } from '../../hooks/useGsapReveal';
 import { handleImageFallback } from '../../utils/visuals';
+import { productApi } from '../../services/product-api';
 
 const FOOTER_SHOWCASE_BANNER = '/images/footer-novatrend-ritual.jpg';
 
@@ -18,9 +20,19 @@ const KHQR_BADGE_DATA_URL =
 export function Footer() {
   const { t } = useTranslation();
   const footerRef = useRef<HTMLElement>(null);
+  const { data: homeData } = useQuery({
+    queryKey: ['home'],
+    queryFn: productApi.getHome,
+    enabled: false,
+  });
 
   useScrollReveal(footerRef, []);
   useRestrainedParallax(footerRef, []);
+
+  const closingTag = homeData?.cms?.closing_tag?.trim() || 'GLOW STARTS HERE';
+  const closingHeadline =
+    homeData?.cms?.closing_headline?.trim() ||
+    'Gentle botanical care backed by verified batch freshness.';
 
   return (
     <footer ref={footerRef} className="border-t border-[#E7EBE7] bg-[#0A261B] text-white">
@@ -63,10 +75,10 @@ export function Footer() {
           >
             <div className="lg:col-span-5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8ED6B3]">
-                GLOW STARTS HERE
+                {closingTag}
               </p>
               <h2 className="mt-2 text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-white sm:text-3xl">
-                Gentle botanical care backed by verified batch freshness.
+                {closingHeadline}
               </h2>
               <p className="mt-2.5 max-w-md text-xs leading-relaxed text-[#F1F6F3]/80">
                 {t.footer.Tagline}

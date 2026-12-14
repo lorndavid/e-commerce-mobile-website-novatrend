@@ -167,6 +167,7 @@ class AppState extends ChangeNotifier {
   Map<String, String>? _productImageCacheBySlugStore;
   Map<String, Product>? _catalogProductsBySlugStore;
   Set<String>? _fetchingThumbSlugsStore;
+  Map<String, CmsPageModel>? _cmsPagesCacheStore;
 
   Map<int, String> get _productImageCacheById =>
       _productImageCacheByIdStore ??= <int, String>{};
@@ -178,6 +179,8 @@ class AppState extends ChangeNotifier {
       _catalogProductsBySlugStore ??= <String, Product>{};
   Set<String> get _fetchingThumbSlugs =>
       _fetchingThumbSlugsStore ??= <String>{};
+  Map<String, CmsPageModel> get _cmsPagesCache =>
+      _cmsPagesCacheStore ??= <String, CmsPageModel>{};
 
   bool get initialized => _initialized;
   int get selectedTab => _selectedTab;
@@ -512,6 +515,21 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Fetches a published CMS page by slug with per-session caching.
+  Future<CmsPageModel?> loadCmsPage(String slug) async {
+    final clean = slug.trim();
+    if (clean.isEmpty) return null;
+    final cached = _cmsPagesCache[clean];
+    if (cached != null) return cached;
+    try {
+      final page = await repository.getCmsPage(clean);
+      _cmsPagesCache[clean] = page;
+      return page;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Checks `/catalog/pulse` on resume/tab focus and reloads `/home` when Admin
   /// updates products, stock, prices, brands, categories, or banners.
   Future<bool> syncCatalogPulseIfChanged({bool force = false}) async {
@@ -531,6 +549,7 @@ class AppState extends ChangeNotifier {
       final rate = double.tryParse(pulse['usd_to_khr_rate']?.toString() ?? '');
       if (rate != null && rate > 0) _exchangeRate = rate;
       if (changed) {
+        _cmsPagesCache.clear();
         await loadHome();
         return true;
       }

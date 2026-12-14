@@ -6,6 +6,7 @@ import '../../core/config/api_config.dart';
 import '../../core/l10n/nova_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
+import '../../models/catalog_models.dart';
 import '../../providers/app_state.dart';
 import 'account_profile_sections.dart';
 
@@ -157,8 +158,12 @@ class AccountCareGuideSection extends StatelessWidget {
     required IconData icon,
     required String title,
     required String body,
+    String? cmsSlug,
   }) {
     final l10n = NovaStrings.of(context);
+    final pageFuture = cmsSlug != null
+        ? context.read<AppState>().loadCmsPage(cmsSlug)
+        : null;
     NovaMotion.hapticSelection();
     showModalBottomSheet<void>(
       context: context,
@@ -168,53 +173,64 @@ class AccountCareGuideSection extends StatelessWidget {
       ),
       builder: (sheetCtx) => SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: NovaColors.borderStrong,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Row(
+        child: FutureBuilder<CmsPageModel?>(
+          future: pageFuture,
+          builder: (_, snapshot) {
+            final page = snapshot.data;
+            final displayTitle =
+                page?.localizedTitle(isKhmer: l10n.isKhmer) ?? title;
+            final displayBody =
+                page?.localizedContent(isKhmer: l10n.isKhmer) ?? body;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AccountMenuIconBox(icon),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: NovaTypography.headingSmall(isKhmer: l10n.isKhmer),
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: NovaColors.borderStrong,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      AccountMenuIconBox(icon),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          displayTitle,
+                          style:
+                              NovaTypography.headingSmall(isKhmer: l10n.isKhmer),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    displayBody,
+                    style: NovaTypography.bodyMedium(
+                      color: NovaColors.inkSecondary,
+                      isKhmer: l10n.isKhmer,
+                    ).copyWith(height: 1.6),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(sheetCtx).pop(),
+                      child: Text(l10n.close),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              Text(
-                body,
-                style: NovaTypography.bodyMedium(
-                  color: NovaColors.inkSecondary,
-                  isKhmer: l10n.isKhmer,
-                ).copyWith(height: 1.6),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(sheetCtx).pop(),
-                  child: Text(l10n.close),
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
@@ -279,6 +295,7 @@ class AccountCareGuideSection extends StatelessWidget {
           context,
           icon: Icons.local_shipping_outlined,
           title: l10n.deliveryGuideTitle,
+          cmsSlug: 'shipping',
           body: isKhmer
               ? 'រាល់ការបញ្ជាទិញត្រូវបានវេចខ្ចប់ដោយប្រុងប្រយ័ត្ននៅភ្នំពេញ និងដឹកជញ្ជូនទូទាំង ២៥ ខេត្ត-ក្រុង ក្នុងរយៈពេល ១–៣ ថ្ងៃធ្វើការ ដោយគិតថ្លៃដឹកជញ្ជូនថេរ \$2.00។'
               : 'All orders are packed in Phnom Penh and delivered across all 25 Cambodian provinces within 1–3 business days at a flat \$2.00 courier rate.',
@@ -349,6 +366,7 @@ class AccountCareGuideSection extends StatelessWidget {
           context,
           icon: Icons.verified_outlined,
           title: l10n.authenticityGuideTitle,
+          cmsSlug: 'about',
           body: isKhmer
               ? 'រាល់ផលិតផល NovaTrend Skin ត្រូវបានត្រួតពិនិត្យលេខឡូត៍ និងកាលបរិច្ឆេទផលិតយ៉ាងត្រឹមត្រូវ ដើម្បីធានាគុណភាព និងសុវត្ថិភាពសម្រាប់ស្បែករបស់អ្នក។'
               : 'Every NovaTrend Skin formula is batch-verified and sourced directly from authorized Korean and French skincare distributors.',

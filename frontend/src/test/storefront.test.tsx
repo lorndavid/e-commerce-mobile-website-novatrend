@@ -12,6 +12,7 @@ import { ErrorState } from '../components/feedback/ErrorState';
 import { HomePage } from '../features/home/HomePage';
 import { Header } from '../components/layout/Header';
 import { AccountOrdersPage } from '../features/account/AccountPages';
+import { AboutPage } from '../features/account/InfoPages';
 import { cartApi } from '../services/cart-api';
 import { orderApi } from '../services/order-api';
 import { productApi } from '../services/product-api';
@@ -206,13 +207,50 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
         {
           id: 10,
           title: 'Admin Botanical Hero',
+          badge_text: 'CLINICAL CMS CAMPAIGN',
           subtitle: 'Synced live from Admin Console',
+          highlight_text: 'Panthenol B5 + Centella',
           image_url: '/images/hero-novatrend-skin.jpg',
           link_url: '/shop?category=skincare',
+          cta_label: 'Discover Serums',
+          secondary_cta_label: 'Explore Brands',
+          secondary_cta_url: '/brands',
+          text_alignment: 'left',
+          show_text_overlay: true,
+          overlay_opacity: 40,
           position: 'home_hero',
           sort_order: 1,
         },
+        {
+          id: 11,
+          title: 'Image Only Graphic Banner',
+          subtitle: null,
+          image_url: '/images/hero-banner-graphic.jpg',
+          link_url: '/shop?category=sunscreen-spf',
+          text_alignment: 'image_only',
+          show_text_overlay: false,
+          overlay_opacity: 0,
+          position: 'home_hero',
+          sort_order: 2,
+        },
       ],
+      cms: {
+        announcement_text: 'Botanical CMS Week Live',
+        announcement_text_km: '',
+        closing_tag: 'PURE FORMULATION',
+        closing_headline: 'Synced ritual care from Admin CMS.',
+        home_sections: [
+          { key: 'hero', visible: true, title: '', subtitle: '' },
+          { key: 'promise', visible: true, title: '', subtitle: '' },
+          { key: 'routine_rail', visible: true, title: '', subtitle: '' },
+          { key: 'best_sellers', visible: true, title: 'CMS Top Favorites', subtitle: '' },
+          { key: 'product_types', visible: true, title: '', subtitle: '' },
+          { key: 'skin_concerns', visible: true, title: '', subtitle: '' },
+          { key: 'ingredients', visible: true, title: '', subtitle: '' },
+          { key: 'new_arrivals', visible: true, title: '', subtitle: '' },
+          { key: 'brands', visible: true, title: '', subtitle: '' },
+        ],
+      },
       currency_info: {
         default_currency: 'USD',
         display_currencies: ['USD'],
@@ -248,8 +286,17 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
 
     renderWithProviders(<HomePage />);
 
-    // Renders Admin-synced hero first + switches cleanly to curated botanical slide
+    // Renders Admin-synced single-image hero first, switches to image-only graphic banner, then curated slide
     expect(await screen.findByText('Admin Botanical Hero')).toBeInTheDocument();
+    expect(screen.getByText('CLINICAL CMS CAMPAIGN')).toBeInTheDocument();
+    expect(screen.getByText('Discover Serums')).toBeInTheDocument();
+    expect(screen.getByText('CMS Top Favorites')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Next hero slide/i }));
+    expect(screen.queryByText('Image Only Graphic Banner')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Image Only Graphic Banner/i })).toHaveAttribute(
+      'href',
+      '/shop?category=sunscreen-spf'
+    );
     fireEvent.click(screen.getByRole('button', { name: /Next hero slide/i }));
     expect(screen.getByText('Your Skin, Naturally Refined.')).toBeInTheDocument();
 
@@ -264,6 +311,26 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Serums' }));
     expect(screen.getAllByText('Advanced Snail 96 Mucin Power Essence').length).toBeGreaterThan(0);
     expect(screen.getAllByText('14% off').length).toBeGreaterThan(0);
+  });
+
+  it('loads bilingual dynamic CMS page content in AboutPage', async () => {
+    vi.spyOn(productApi, 'getPage').mockResolvedValue({
+      id: 1,
+      slug: 'about',
+      eyebrow: 'CMS VERIFIED CHARTER',
+      title: 'Live Botanical Pharmacy Standard',
+      title_km: 'ស្តង់ដារឱសថស្ថានរុក្ខជាតិ',
+      meta_description: 'Synced from CMS',
+      content: 'Paragraph one from CMS.\n\nParagraph two from CMS.',
+      content_km: null,
+      locale: 'en',
+      is_published: true,
+    });
+
+    renderWithProviders(<AboutPage />);
+    expect(await screen.findByText('Live Botanical Pharmacy Standard')).toBeInTheDocument();
+    expect(screen.getByText('CMS VERIFIED CHARTER')).toBeInTheDocument();
+    expect(screen.getByText('Paragraph two from CMS.')).toBeInTheDocument();
   });
 
   it('portals Header navigation drawer to document.body outside sticky backdrop-blur header', () => {

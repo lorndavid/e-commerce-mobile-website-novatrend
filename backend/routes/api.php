@@ -6,6 +6,8 @@ use App\Modules\Authentication\Controllers\GoogleAuthController;
 use App\Modules\Catalog\Controllers\AdminBannerController;
 use App\Modules\Catalog\Controllers\AdminBrandController;
 use App\Modules\Catalog\Controllers\AdminCategoryController;
+use App\Modules\Catalog\Controllers\AdminMediaController;
+use App\Modules\Catalog\Controllers\AdminPageController;
 use App\Modules\Catalog\Controllers\AdminProductController;
 use App\Modules\Catalog\Controllers\PublicCatalogController;
 use App\Modules\Customers\Controllers\AddressController;
@@ -53,6 +55,8 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
     Route::get('/brands', [PublicCatalogController::class, 'brands']);
     Route::get('/brands/{slug}', [PublicCatalogController::class, 'brandShow']);
     Route::get('/banners', [PublicCatalogController::class, 'banners']);
+    Route::get('/pages', [PublicCatalogController::class, 'pages']);
+    Route::get('/pages/{slug}', [PublicCatalogController::class, 'pageShow']);
 
     // Authentication APIs
     Route::prefix('auth')->group(function () {
@@ -137,9 +141,19 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
         Route::apiResource('brands', AdminBrandController::class)
             ->middleware('permission:brands.manage');
 
-        // Banners CRUD
+        // Banners & Storefront CMS Studio (Banners, Copy & Sections, Pages, Media Library)
         Route::apiResource('banners', AdminBannerController::class)
             ->middleware('permission:banners.manage');
+        Route::get('/cms-settings', [AdminBannerController::class, 'cmsSettings'])
+            ->middleware('permission:banners.manage,settings.manage');
+        Route::patch('/cms-settings', [AdminBannerController::class, 'updateCmsSettings'])
+            ->middleware('permission:banners.manage,settings.manage');
+        Route::apiResource('pages', AdminPageController::class)
+            ->middleware('permission:banners.manage');
+        Route::apiResource('media', AdminMediaController::class)
+            ->only(['index', 'store', 'update', 'destroy'])
+            ->parameters(['media' => 'media'])
+            ->middleware('permission:banners.manage,products.manage');
 
         // Customers CRUD
         Route::get('/customers', [AdminCustomerController::class, 'index'])

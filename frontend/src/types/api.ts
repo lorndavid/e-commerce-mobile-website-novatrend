@@ -50,12 +50,53 @@ export interface Category {
 
 export interface Banner {
   id: number;
-  title: string;
+  title: string | null;
+  badge_text?: string | null;
   subtitle: string | null;
+  highlight_text?: string | null;
   image_url: string;
   link_url: string | null;
+  cta_label?: string | null;
+  secondary_cta_label?: string | null;
+  secondary_cta_url?: string | null;
+  text_alignment?: 'left' | 'center' | 'image_only';
+  show_text_overlay?: boolean;
+  overlay_opacity?: number;
   position: string;
   sort_order: number;
+  is_active?: boolean;
+  starts_at?: string | null;
+  ends_at?: string | null;
+}
+
+export interface HomeSectionConfig {
+  key: string;
+  label?: string;
+  visible: boolean;
+  title: string;
+  subtitle: string;
+}
+
+export interface StorefrontCmsCopy {
+  announcement_text: string;
+  announcement_text_km: string;
+  closing_tag: string;
+  closing_headline: string;
+  home_sections?: HomeSectionConfig[];
+}
+
+export interface CmsPageData {
+  id: number;
+  slug: string;
+  eyebrow: string | null;
+  title: string;
+  title_km: string | null;
+  meta_description: string | null;
+  content: string;
+  content_km: string | null;
+  locale: string;
+  is_published: boolean;
+  updated_at?: string | null;
 }
 
 export interface ProductDetailsInfo {
@@ -123,6 +164,7 @@ export interface HomePageData {
     display_currencies: ('USD' | 'KHR')[];
     usd_to_khr_rate: string;
   };
+  cms?: StorefrontCmsCopy;
 }
 
 export interface UserProfile {

@@ -1,33 +1,60 @@
 import { useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ShieldCheck, MapPin, Phone, Mail, Clock } from 'lucide-react';
 import { Container } from '../../components/common/Container';
 import { PageMeta } from '../../components/common/PageMeta';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { FormField, Input, Textarea } from '../../components/common/FormControls';
+import { useTranslation } from '../../hooks/useTranslation';
+import { productApi } from '../../services/product-api';
 import { useToastStore } from '../../stores/toast-store';
 
 export function AboutPage() {
+  const { language } = useTranslation();
+  const { data: cmsPage } = useQuery({
+    queryKey: ['cms-page', 'about'],
+    queryFn: () => productApi.getPage('about'),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const eyebrow = cmsPage?.eyebrow?.trim() || 'OUR STANDARD IN CAMBODIA';
+  const headline =
+    (language === 'km' && cmsPage?.title_km?.trim()) ||
+    cmsPage?.title?.trim() ||
+    'Authentic International Beauty, Managed with Clinical Integrity.';
+  const rawBody =
+    (language === 'km' && cmsPage?.content_km?.trim()) ||
+    cmsPage?.content?.trim() ||
+    "NovaTrend was founded in Phnom Penh to solve a critical challenge for skincare and cosmetics shoppers in Cambodia: certainty of authenticity, storage temperature, and shelf-life freshness.\n\nUnlike marketplaces that rely on unverified third-party sellers, NovaTrend owns and operates its own inventory. Every product variant is received through batch-logged purchase receipts with strict manufacture and expiry date verification, and allocated using FEFO (First Expired, First Out) quality control.";
+  const paragraphs = rawBody
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
   return (
     <div className="bg-white py-6 sm:py-9">
       <PageMeta
-        title="About NovaTrend Cambodia"
-        description="NovaTrend is Cambodia's dedicated B2C beauty and skincare retailer with climate-controlled, FEFO batch-managed inventory."
+        title={cmsPage?.title?.trim() || 'About NovaTrend Cambodia'}
+        description={
+          cmsPage?.meta_description?.trim() ||
+          "NovaTrend is Cambodia's dedicated B2C beauty and skincare retailer with climate-controlled, FEFO batch-managed inventory."
+        }
       />
       <Container>
         <Breadcrumbs items={[{ label: 'About NovaTrend' }]} />
         <div className="mx-auto max-w-2xl space-y-5 border border-[#E7EAE7] bg-white p-6 sm:p-8">
           <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#164A36]">
-            OUR STANDARD IN CAMBODIA
+            {eyebrow}
           </span>
           <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111] sm:text-2xl">
-            Authentic International Beauty, Managed with Clinical Integrity.
+            {headline}
           </h1>
-          <p className="text-sm leading-relaxed text-[#5F665F]">
-            NovaTrend was founded in Phnom Penh to solve a critical challenge for skincare and cosmetics shoppers in Cambodia: certainty of authenticity, storage temperature, and shelf-life freshness.
-          </p>
-          <p className="text-sm leading-relaxed text-[#5F665F]">
-            Unlike marketplaces that rely on unverified third-party sellers, NovaTrend owns and operates its own inventory. Every product variant is received through batch-logged purchase receipts with strict manufacture and expiry date verification, and allocated using FEFO (First Expired, First Out) quality control.
-          </p>
+          {paragraphs.map((p, idx) => (
+            <p key={idx} className="whitespace-pre-line text-sm leading-relaxed text-[#5F665F]">
+              {p}
+            </p>
+          ))}
           <div className="grid grid-cols-1 gap-4 border-t border-[#E7EAE7] pt-6 sm:grid-cols-3">
             <div className="bg-[#FAFBFA] p-4 border border-[#E7EAE7]">
               <ShieldCheck className="h-5 w-5 text-[#164A36]" />
@@ -157,6 +184,14 @@ interface PolicyPageProps {
 }
 
 export function PolicyPage({ type }: PolicyPageProps) {
+  const { language } = useTranslation();
+  const { data: cmsPage } = useQuery({
+    queryKey: ['cms-page', type],
+    queryFn: () => productApi.getPage(type),
+    staleTime: 60_000,
+    retry: false,
+  });
+
   const contentMap = {
     shipping: {
       title: 'Cambodia Shipping & Delivery Policy',
@@ -192,19 +227,34 @@ export function PolicyPage({ type }: PolicyPageProps) {
     },
   };
 
-  const policy = contentMap[type];
+  const fallback = contentMap[type];
+  const resolvedTitle =
+    (language === 'km' && cmsPage?.title_km?.trim()) || cmsPage?.title?.trim() || fallback.title;
+  const resolvedRaw =
+    (language === 'km' && cmsPage?.content_km?.trim()) || cmsPage?.content?.trim() || '';
+  const resolvedParagraphs = resolvedRaw
+    ? resolvedRaw
+        .split(/\n{2,}/)
+        .map((p) => p.trim())
+        .filter(Boolean)
+    : fallback.paragraphs;
 
   return (
     <div className="bg-white py-6 sm:py-9">
-      <PageMeta title={policy.title} />
+      <PageMeta title={resolvedTitle} description={cmsPage?.meta_description ?? undefined} />
       <Container>
-        <Breadcrumbs items={[{ label: policy.title }]} />
+        <Breadcrumbs items={[{ label: resolvedTitle }]} />
         <div className="mx-auto max-w-2xl space-y-4 border border-[#E7EAE7] bg-white p-6 sm:p-8">
+          {cmsPage?.eyebrow && (
+            <span className="block text-[10px] font-medium uppercase tracking-[0.14em] text-[#164A36]">
+              {cmsPage.eyebrow}
+            </span>
+          )}
           <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111] sm:text-2xl">
-            {policy.title}
+            {resolvedTitle}
           </h1>
-          {policy.paragraphs.map((p, idx) => (
-            <p key={idx} className="text-sm leading-relaxed text-[#5F665F]">
+          {resolvedParagraphs.map((p, idx) => (
+            <p key={idx} className="whitespace-pre-line text-sm leading-relaxed text-[#5F665F]">
               {p}
             </p>
           ))}

@@ -360,30 +360,175 @@ class BannerModel {
   const BannerModel({
     required this.id,
     required this.title,
+    this.badgeText,
     this.subtitle,
+    this.highlightText,
     this.imageUrl,
     this.linkUrl,
+    this.ctaLabel,
+    this.secondaryCtaLabel,
+    this.secondaryCtaUrl,
+    this.textAlignment = 'left',
+    this.showTextOverlay = true,
+    this.overlayOpacity = 45,
     this.position = 'home_hero',
     this.sortOrder = 0,
   });
 
   final int id;
   final String title;
+  final String? badgeText;
   final String? subtitle;
+  final String? highlightText;
   final String? imageUrl;
   final String? linkUrl;
+  final String? ctaLabel;
+  final String? secondaryCtaLabel;
+  final String? secondaryCtaUrl;
+  final String textAlignment;
+  final bool showTextOverlay;
+  final int overlayOpacity;
   final String position;
   final int sortOrder;
 
   factory BannerModel.fromJson(Map<String, dynamic> json) {
+    final alignment = json['text_alignment']?.toString() ?? 'left';
+    final hasExplicitOverlay = json.containsKey('show_text_overlay');
+    final rawOverlay = hasExplicitOverlay
+        ? _toBool(json['show_text_overlay'])
+        : alignment != 'image_only';
     return BannerModel(
       id: _toInt(json['id']),
       title: json['title']?.toString() ?? '',
+      badgeText: json['badge_text']?.toString(),
       subtitle: json['subtitle']?.toString(),
+      highlightText: json['highlight_text']?.toString(),
       imageUrl: json['image_url']?.toString(),
       linkUrl: json['link_url']?.toString(),
+      ctaLabel: json['cta_label']?.toString(),
+      secondaryCtaLabel: json['secondary_cta_label']?.toString(),
+      secondaryCtaUrl: json['secondary_cta_url']?.toString(),
+      textAlignment: alignment,
+      showTextOverlay: rawOverlay && alignment != 'image_only',
+      overlayOpacity: _toInt(json['overlay_opacity']) == 0 &&
+              !json.containsKey('overlay_opacity')
+          ? 45
+          : _toInt(json['overlay_opacity']),
       position: json['position']?.toString() ?? 'home_hero',
       sortOrder: _toInt(json['sort_order']),
+    );
+  }
+}
+
+class HomeSectionConfig {
+  const HomeSectionConfig({
+    required this.key,
+    this.label = '',
+    this.visible = true,
+    this.title = '',
+    this.subtitle = '',
+  });
+
+  final String key;
+  final String label;
+  final bool visible;
+  final String title;
+  final String subtitle;
+
+  factory HomeSectionConfig.fromJson(Map<String, dynamic> json) {
+    return HomeSectionConfig(
+      key: json['key']?.toString() ?? '',
+      label: json['label']?.toString() ?? '',
+      visible: json.containsKey('visible') ? _toBool(json['visible']) : true,
+      title: json['title']?.toString() ?? '',
+      subtitle: json['subtitle']?.toString() ?? '',
+    );
+  }
+}
+
+class HomePageCmsCopy {
+  const HomePageCmsCopy({
+    this.announcementText = '',
+    this.announcementTextKm = '',
+    this.closingTag = '',
+    this.closingHeadline = '',
+    this.homeSections = const [],
+  });
+
+  final String announcementText;
+  final String announcementTextKm;
+  final String closingTag;
+  final String closingHeadline;
+  final List<HomeSectionConfig> homeSections;
+
+  factory HomePageCmsCopy.fromJson(Map<String, dynamic> json) {
+    final sections = json['home_sections'] is List
+        ? (json['home_sections'] as List)
+            .whereType<Map<String, dynamic>>()
+            .map(HomeSectionConfig.fromJson)
+            .where((s) => s.key.isNotEmpty)
+            .toList()
+        : const <HomeSectionConfig>[];
+    return HomePageCmsCopy(
+      announcementText: json['announcement_text']?.toString() ?? '',
+      announcementTextKm: json['announcement_text_km']?.toString() ?? '',
+      closingTag: json['closing_tag']?.toString() ?? '',
+      closingHeadline: json['closing_headline']?.toString() ?? '',
+      homeSections: sections,
+    );
+  }
+}
+
+class CmsPageModel {
+  const CmsPageModel({
+    required this.id,
+    required this.slug,
+    this.eyebrow,
+    required this.title,
+    this.titleKm,
+    this.metaDescription,
+    required this.content,
+    this.contentKm,
+    this.isPublished = true,
+  });
+
+  final int id;
+  final String slug;
+  final String? eyebrow;
+  final String title;
+  final String? titleKm;
+  final String? metaDescription;
+  final String content;
+  final String? contentKm;
+  final bool isPublished;
+
+  String localizedTitle({required bool isKhmer}) {
+    if (isKhmer && titleKm != null && titleKm!.trim().isNotEmpty) {
+      return titleKm!.trim();
+    }
+    return title;
+  }
+
+  String localizedContent({required bool isKhmer}) {
+    if (isKhmer && contentKm != null && contentKm!.trim().isNotEmpty) {
+      return contentKm!.trim();
+    }
+    return content;
+  }
+
+  factory CmsPageModel.fromJson(Map<String, dynamic> json) {
+    return CmsPageModel(
+      id: _toInt(json['id']),
+      slug: json['slug']?.toString() ?? '',
+      eyebrow: json['eyebrow']?.toString(),
+      title: json['title']?.toString() ?? '',
+      titleKm: json['title_km']?.toString(),
+      metaDescription: json['meta_description']?.toString(),
+      content: json['content']?.toString() ?? '',
+      contentKm: json['content_km']?.toString(),
+      isPublished: json.containsKey('is_published')
+          ? _toBool(json['is_published'])
+          : true,
     );
   }
 }
@@ -396,6 +541,7 @@ class HomePageData {
     this.featuredProducts = const [],
     this.newArrivals = const [],
     this.usdToKhrRate = 4100.0,
+    this.cms,
   });
 
   final List<BannerModel> banners;
@@ -404,6 +550,7 @@ class HomePageData {
   final List<Product> featuredProducts;
   final List<Product> newArrivals;
   final double usdToKhrRate;
+  final HomePageCmsCopy? cms;
 
   /// Flattens top-level categories together with any active child subcategories.
   List<Category> get flattenedCategories => flattenCategoryList(categories);
@@ -425,6 +572,7 @@ class HomePageData {
     final rateStr = currencyInfo is Map<String, dynamic>
         ? currencyInfo['usd_to_khr_rate']?.toString()
         : null;
+    final cmsRaw = json['cms'];
 
     return HomePageData(
       banners: json['banners'] is List
@@ -458,6 +606,9 @@ class HomePageData {
               .toList()
           : const [],
       usdToKhrRate: double.tryParse(rateStr ?? '') ?? 4100.0,
+      cms: cmsRaw is Map<String, dynamic>
+          ? HomePageCmsCopy.fromJson(cmsRaw)
+          : null,
     );
   }
 }

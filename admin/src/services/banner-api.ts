@@ -1,15 +1,30 @@
 import { apiClient, buildMultipartFormData } from './api-client';
-import type { ApiEnvelope, BannerRecord, PaginationMeta } from '../types/admin';
+import type {
+  ApiEnvelope,
+  BannerRecord,
+  CmsSettingsData,
+  PaginationMeta,
+} from '../types/admin';
 
 export interface BannerPayload {
-  title: string;
-  subtitle?: string;
+  title?: string | null;
+  badge_text?: string | null;
+  subtitle?: string | null;
+  highlight_text?: string | null;
   image_path?: string;
-  image_file?: File;
-  link_url?: string;
+  image_file?: File | null;
+  link_url?: string | null;
+  cta_label?: string | null;
+  secondary_cta_label?: string | null;
+  secondary_cta_url?: string | null;
+  text_alignment?: 'left' | 'center' | 'image_only';
+  show_text_overlay?: boolean;
+  overlay_opacity?: number;
   position?: string;
   sort_order?: number;
   is_active?: boolean;
+  starts_at?: string | null;
+  ends_at?: string | null;
 }
 
 export const bannerApi = {
@@ -62,5 +77,18 @@ export const bannerApi = {
 
   async deleteBanner(id: number): Promise<void> {
     await apiClient.delete(`/admin/banners/${id}`);
+  },
+
+  async getCmsSettings(): Promise<CmsSettingsData> {
+    const { data } = await apiClient.get<ApiEnvelope<CmsSettingsData>>('/admin/cms-settings');
+    return data.data;
+  },
+
+  async updateCmsSettings(payload: Partial<CmsSettingsData>): Promise<CmsSettingsData> {
+    const { data } = await apiClient.patch<ApiEnvelope<CmsSettingsData>>(
+      '/admin/cms-settings',
+      payload
+    );
+    return data.data;
   },
 };

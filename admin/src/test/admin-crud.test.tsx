@@ -10,6 +10,7 @@ import { PaymentsManagementPage } from '../features/payments/PaymentsManagementP
 import { CustomersManagementPage } from '../features/customers/CustomersManagementPage';
 import { ProductsManagementPage } from '../features/products/ProductsManagementPage';
 import { bannerApi } from '../services/banner-api';
+import { cmsApi } from '../services/cms-api';
 import { paymentApi } from '../services/payment-api';
 import { customerApi } from '../services/customer-api';
 import { productApi } from '../services/product-api';
@@ -26,6 +27,21 @@ vi.mock('../services/banner-api', () => ({
     createBanner: vi.fn(),
     updateBanner: vi.fn(),
     deleteBanner: vi.fn(),
+    getCmsSettings: vi.fn(),
+    updateCmsSettings: vi.fn(),
+  },
+}));
+
+vi.mock('../services/cms-api', () => ({
+  cmsApi: {
+    getPages: vi.fn(),
+    createPage: vi.fn(),
+    updatePage: vi.fn(),
+    deletePage: vi.fn(),
+    getMedia: vi.fn(),
+    uploadMedia: vi.fn(),
+    updateMedia: vi.fn(),
+    deleteMedia: vi.fn(),
   },
 }));
 
@@ -185,16 +201,24 @@ describe('NovaTrend Admin CRUD & Real-Time Suite', () => {
     } as never);
   });
 
-  it('supports Banner CRUD flows in BannersManagementPage', async () => {
+  it('supports Banner CMS Studio, Home Sections, Pages, and Media Library workflows', async () => {
     vi.mocked(bannerApi.getBanners).mockResolvedValue({
       banners: [
         {
           id: 1,
           title: 'Calm Botanical Glow',
+          badge_text: 'AUTHENTIC K-BEAUTY',
           subtitle: 'Hero Editorial',
+          highlight_text: 'Panthenol B5',
           image_path: '/images/hero.jpg',
           image_url: '/images/hero.jpg',
           link_url: '/shop?category=skincare',
+          cta_label: 'Shop Collection',
+          secondary_cta_label: 'Explore Brands',
+          secondary_cta_url: '/brands',
+          text_alignment: 'left',
+          show_text_overlay: true,
+          overlay_opacity: 45,
           position: 'home_hero',
           sort_order: 1,
           is_active: true,
@@ -207,15 +231,86 @@ describe('NovaTrend Admin CRUD & Real-Time Suite', () => {
     vi.mocked(bannerApi.createBanner).mockResolvedValue({
       id: 2,
       title: 'K-Beauty Barrier Week',
+      badge_text: 'NEW LAUNCH',
       subtitle: 'Fresh Harvest',
+      highlight_text: 'Centella 100%',
       image_path: '/images/kbeauty.jpg',
       image_url: '/images/kbeauty.jpg',
       link_url: '/shop',
+      cta_label: 'Shop Serums',
+      secondary_cta_label: null,
+      secondary_cta_url: null,
+      text_alignment: 'left',
+      show_text_overlay: true,
+      overlay_opacity: 45,
       position: 'home_hero',
       sort_order: 2,
       is_active: true,
       starts_at: null,
       ends_at: null,
+    });
+    vi.mocked(bannerApi.getCmsSettings).mockResolvedValue({
+      announcement_text: 'Free Delivery in Phnom Penh over $50',
+      announcement_text_km: '',
+      closing_tag: 'DISCOVER THE FORMULATION',
+      closing_headline: 'Pure efficacy for daily ritual.',
+      home_sections: [
+        { key: 'hero', label: 'Single-Image Hero Stage', visible: true, title: '', subtitle: '' },
+        { key: 'best_sellers', label: 'Customer Favorites', visible: true, title: '', subtitle: '' },
+      ],
+    });
+    vi.mocked(bannerApi.updateCmsSettings).mockResolvedValue({
+      announcement_text: 'Botanical Weekend • Free Shipping over $35',
+      announcement_text_km: '',
+      closing_tag: 'DISCOVER THE FORMULATION',
+      closing_headline: 'Pure efficacy for daily ritual.',
+    });
+    vi.mocked(cmsApi.getPages).mockResolvedValue({
+      pages: [
+        {
+          id: 1,
+          slug: 'about',
+          eyebrow: 'OUR STANDARD',
+          title: 'About NovaTrend',
+          title_km: 'អំពី NovaTrend',
+          meta_description: null,
+          content: 'Clinical skincare in Phnom Penh.',
+          content_km: null,
+          locale: 'en',
+          is_published: true,
+        },
+      ],
+      meta: { current_page: 1, last_page: 1, total: 1 },
+    });
+    vi.mocked(cmsApi.updatePage).mockResolvedValue({
+      id: 1,
+      slug: 'about',
+      eyebrow: 'OUR STANDARD',
+      title: 'About NovaTrend Updated',
+      title_km: 'អំពី NovaTrend',
+      meta_description: null,
+      content: 'Clinical skincare in Phnom Penh.',
+      content_km: null,
+      locale: 'en',
+      is_published: true,
+    });
+    vi.mocked(cmsApi.getMedia).mockResolvedValue({
+      assets: [
+        {
+          id: 10,
+          filename: 'hero-serum.jpg',
+          disk: 'public',
+          path: 'banners/hero-serum.jpg',
+          url: '/storage/banners/hero-serum.jpg',
+          mime_type: 'image/jpeg',
+          size_bytes: 204800,
+          width: 2560,
+          height: 1000,
+          folder: 'banners',
+          alt_text: 'Hero Serum',
+        },
+      ],
+      meta: { current_page: 1, last_page: 1, total: 1 },
     });
 
     const qc = createClient();
@@ -228,10 +323,15 @@ describe('NovaTrend Admin CRUD & Real-Time Suite', () => {
     );
 
     expect(await screen.findByText('Calm Botanical Glow')).toBeInTheDocument();
+    expect(screen.getAllByText(/2560 × 1000 px/).length).toBeGreaterThan(0);
+
     fireEvent.click(screen.getByRole('button', { name: /Add Banner/i }));
 
     fireEvent.change(screen.getByLabelText(/Headline Title/i), {
       target: { value: 'K-Beauty Barrier Week' },
+    });
+    fireEvent.change(screen.getByLabelText(/Eyebrow Badge Text/i), {
+      target: { value: 'NEW LAUNCH' },
     });
     fireEvent.change(screen.getByLabelText(/Image URL or Storage Path/i), {
       target: { value: 'https://cdn.example.com/kbeauty.jpg' },
@@ -242,11 +342,48 @@ describe('NovaTrend Admin CRUD & Real-Time Suite', () => {
       expect(bannerApi.createBanner).toHaveBeenCalledWith(
         expect.objectContaining({
           title: 'K-Beauty Barrier Week',
+          badge_text: 'NEW LAUNCH',
+          show_text_overlay: true,
+          text_alignment: 'left',
           position: 'home_hero',
           is_active: true,
         })
       );
     });
+
+    // Switch to Storefront Copy CMS & Home Sections tab
+    fireEvent.click(screen.getByRole('button', { name: /Storefront Copy CMS/i }));
+    const announcementInput = await screen.findByLabelText(/Announcement Bar Text \(English\)/i);
+    fireEvent.change(announcementInput, {
+      target: { value: 'Botanical Weekend • Free Shipping over $35' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save CMS Copy/i }));
+
+    await waitFor(() => {
+      expect(bannerApi.updateCmsSettings).toHaveBeenCalledWith(
+        expect.objectContaining({
+          announcement_text: 'Botanical Weekend • Free Shipping over $35',
+        })
+      );
+    });
+
+    // Switch to Pages & Policies tab
+    fireEvent.click(screen.getByRole('button', { name: /Pages & Policies/i }));
+    expect(await screen.findByText('About NovaTrend')).toBeInTheDocument();
+    const pageTitleInput = await screen.findByLabelText(/Page Headline \(English\)/i);
+    fireEvent.change(pageTitleInput, { target: { value: 'About NovaTrend Updated' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save Page/i }));
+    await waitFor(() => {
+      expect(cmsApi.updatePage).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ title: 'About NovaTrend Updated' })
+      );
+    });
+
+    // Switch to Media Library tab
+    fireEvent.click(screen.getByRole('button', { name: /Media Library/i }));
+    expect(await screen.findByText('hero-serum.jpg')).toBeInTheDocument();
+    expect(screen.getByText('2560×1000')).toBeInTheDocument();
   });
 
   it('supports ABA Detail inspect, Close ABA Tx, and RSA Refund in PaymentsManagementPage', async () => {

@@ -101,6 +101,17 @@ class NovaTrendRepository {
     return raw.whereType<Map<String, dynamic>>().map(Brand.fromJson).toList();
   }
 
+  Future<List<CmsPageModel>> getCmsPages() async {
+    final env = await client.get('/pages');
+    final raw = env.data is List ? env.data as List : const [];
+    return raw.whereType<Map<String, dynamic>>().map(CmsPageModel.fromJson).toList();
+  }
+
+  Future<CmsPageModel> getCmsPage(String slug) async {
+    final env = await client.get('/pages/$slug');
+    return CmsPageModel.fromJson((env.data as Map<String, dynamic>?) ?? const {});
+  }
+
   // Auth
   Future<AuthPayload> login({
     required String login,

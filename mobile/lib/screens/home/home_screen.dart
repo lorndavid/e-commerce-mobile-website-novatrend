@@ -292,57 +292,89 @@ class _HomeScreenState extends State<HomeScreen> {
             ? 8
             : (w >= NovaBreakpoints.tablet ? 6 : 4);
 
-        return ListView(
-          controller: _scrollCtrl,
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 44),
-          children: [
-            if (state.homeError != null ||
-                (state.isShowingCachedHome && !state.homeLoading))
-              NovaOfflineBanner(onRetry: () => state.loadHome()),
-            if (categories.isNotEmpty || featured.isNotEmpty)
-              NovaMaxWidth(
-                maxWidth: maxW,
-                child: HomeStoryCategoryStrip(
-                  categories: categories,
-                  horizontalPadding: hPad,
-                  apiOrigin: state.apiOrigin,
-                  onSelectAll: () {
-                    NovaMotion.hapticSelection();
-                    state.clearShopFilters();
-                    state.setSelectedTab(1);
-                  },
-                  onSelectCategory: (slug) {
-                    NovaMotion.hapticSelection();
-                    state.openShopWithFilters(category: slug);
-                  },
-                  onSelectSkinType: (skinType) {
-                    NovaMotion.hapticSelection();
-                    state.openShopWithFilters(skinType: skinType);
-                  },
-                ),
-              ),
-            HomeHeroBanner(
-              viewportWidth: w,
-              scrollOffset: _scrollOffset,
-              onShopNow: () {
-                NovaMotion.hapticLight();
-                state.clearShopFilters();
-                state.setSelectedTab(1);
-              },
-            ),
-            const HomePromiseBar(),
-            if (categories.isNotEmpty)
-              NovaMaxWidth(
+        final remoteSections = home?.cms?.homeSections ?? const [];
+        final orderedSections = remoteSections.isNotEmpty
+            ? remoteSections.where((s) => s.visible).toList()
+            : const <HomeSectionConfig>[
+                HomeSectionConfig(key: 'hero'),
+                HomeSectionConfig(key: 'promise'),
+                HomeSectionConfig(key: 'routine_rail'),
+                HomeSectionConfig(key: 'best_sellers'),
+                HomeSectionConfig(key: 'new_arrivals'),
+                HomeSectionConfig(key: 'recently_viewed'),
+                HomeSectionConfig(key: 'product_types'),
+                HomeSectionConfig(key: 'ingredients'),
+                HomeSectionConfig(key: 'skin_concerns'),
+                HomeSectionConfig(key: 'brands'),
+              ];
+
+        final announcementCopy = l10n.isKhmer
+            ? ((home?.cms?.announcementTextKm.trim().isNotEmpty == true)
+                ? home!.cms!.announcementTextKm.trim()
+                : (home?.cms?.announcementText.trim() ?? ''))
+            : (home?.cms?.announcementText.trim() ?? '');
+
+        Widget? buildSection(HomeSectionConfig cfg) {
+          switch (cfg.key) {
+            case 'hero':
+              return Column(
+                key: const ValueKey('sec-hero'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (categories.isNotEmpty || featured.isNotEmpty)
+                    NovaMaxWidth(
+                      maxWidth: maxW,
+                      child: HomeStoryCategoryStrip(
+                        categories: categories,
+                        horizontalPadding: hPad,
+                        apiOrigin: state.apiOrigin,
+                        onSelectAll: () {
+                          NovaMotion.hapticSelection();
+                          state.clearShopFilters();
+                          state.setSelectedTab(1);
+                        },
+                        onSelectCategory: (slug) {
+                          NovaMotion.hapticSelection();
+                          state.openShopWithFilters(category: slug);
+                        },
+                        onSelectSkinType: (skinType) {
+                          NovaMotion.hapticSelection();
+                          state.openShopWithFilters(skinType: skinType);
+                        },
+                      ),
+                    ),
+                  HomeHeroBanner(
+                    viewportWidth: w,
+                    scrollOffset: _scrollOffset,
+                    onShopNow: () {
+                      NovaMotion.hapticLight();
+                      state.clearShopFilters();
+                      state.setSelectedTab(1);
+                    },
+                  ),
+                ],
+              );
+
+            case 'promise':
+              return const HomePromiseBar(key: ValueKey('sec-promise'));
+
+            case 'routine_rail':
+              if (categories.isEmpty) return null;
+              return NovaMaxWidth(
+                key: const ValueKey('sec-routine'),
                 maxWidth: maxW,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     NovaSectionHeader(
-                      eyebrow: l10n.collectionsEyebrow,
-                      title: categories.length >= 4
-                          ? l10n.shopByCategoryTitle
-                          : l10n.collectionsTitle,
+                      eyebrow: cfg.subtitle.trim().isNotEmpty
+                          ? cfg.subtitle.trim()
+                          : l10n.collectionsEyebrow,
+                      title: cfg.title.trim().isNotEmpty
+                          ? cfg.title.trim()
+                          : (categories.length >= 4
+                              ? l10n.shopByCategoryTitle
+                              : l10n.collectionsTitle),
                       actionLabel: l10n.viewAll,
                       padding: EdgeInsets.fromLTRB(hPad, 30, hPad, 14),
                       onAction: () {
@@ -362,16 +394,23 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-              ),
-            if (featured.isNotEmpty)
-              NovaMaxWidth(
+              );
+
+            case 'best_sellers':
+              if (featured.isEmpty) return null;
+              return NovaMaxWidth(
+                key: const ValueKey('sec-best'),
                 maxWidth: maxW,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     NovaSectionHeader(
-                      eyebrow: l10n.bestSellersEyebrow,
-                      title: l10n.bestSellersTitle,
+                      eyebrow: cfg.subtitle.trim().isNotEmpty
+                          ? cfg.subtitle.trim()
+                          : l10n.bestSellersEyebrow,
+                      title: cfg.title.trim().isNotEmpty
+                          ? cfg.title.trim()
+                          : l10n.bestSellersTitle,
                       padding: EdgeInsets.fromLTRB(hPad, 32, hPad, 14),
                     ),
                     SizedBox(
@@ -403,16 +442,23 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-              ),
-            if (newArrivals.isNotEmpty)
-              NovaMaxWidth(
+              );
+
+            case 'new_arrivals':
+              if (newArrivals.isEmpty) return null;
+              return NovaMaxWidth(
+                key: const ValueKey('sec-new'),
                 maxWidth: maxW,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     NovaSectionHeader(
-                      eyebrow: l10n.newArrivalsEyebrow,
-                      title: l10n.newArrivalsTitle,
+                      eyebrow: cfg.subtitle.trim().isNotEmpty
+                          ? cfg.subtitle.trim()
+                          : l10n.newArrivalsEyebrow,
+                      title: cfg.title.trim().isNotEmpty
+                          ? cfg.title.trim()
+                          : l10n.newArrivalsTitle,
                       padding: EdgeInsets.fromLTRB(hPad, 32, hPad, 14),
                     ),
                     Padding(
@@ -450,16 +496,23 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-              ),
-            if (recentlyViewed.isNotEmpty)
-              NovaMaxWidth(
+              );
+
+            case 'recently_viewed':
+              if (recentlyViewed.isEmpty) return null;
+              return NovaMaxWidth(
+                key: const ValueKey('sec-recent'),
                 maxWidth: maxW,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     NovaSectionHeader(
-                      eyebrow: l10n.recentlyViewedEyebrow,
-                      title: l10n.recentlyViewedTitle,
+                      eyebrow: cfg.subtitle.trim().isNotEmpty
+                          ? cfg.subtitle.trim()
+                          : l10n.recentlyViewedEyebrow,
+                      title: cfg.title.trim().isNotEmpty
+                          ? cfg.title.trim()
+                          : l10n.recentlyViewedTitle,
                       padding: EdgeInsets.fromLTRB(hPad, 32, hPad, 14),
                     ),
                     SizedBox(
@@ -482,15 +535,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-              ),
-            if (ingredientCatalogPool.length >= 2) ...[
-              NovaMaxWidth(
+              );
+
+            case 'product_types':
+              if (ingredientCatalogPool.length < 2) return null;
+              return NovaMaxWidth(
+                key: const ValueKey('sec-types'),
                 maxWidth: maxW,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     NovaSectionHeader(
-                      title: l10n.shopByProductTypeTitle,
+                      title: cfg.title.trim().isNotEmpty
+                          ? cfg.title.trim()
+                          : l10n.shopByProductTypeTitle,
                       padding: EdgeInsets.fromLTRB(hPad, 32, hPad, 6),
                     ),
                     HomeProductTypeSection(
@@ -512,14 +570,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-              ),
-              NovaMaxWidth(
+              );
+
+            case 'ingredients':
+              if (ingredientCatalogPool.length < 2) return null;
+              return NovaMaxWidth(
+                key: const ValueKey('sec-ingredients'),
                 maxWidth: maxW,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     NovaSectionHeader(
-                      title: l10n.shopByIngredientsTitle,
+                      title: cfg.title.trim().isNotEmpty
+                          ? cfg.title.trim()
+                          : l10n.shopByIngredientsTitle,
                       padding: EdgeInsets.fromLTRB(hPad, 32, hPad, 6),
                     ),
                     HomeIngredientsSection(
@@ -537,37 +601,48 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-              ),
-            ],
-            NovaMaxWidth(
-              maxWidth: maxW,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  NovaSectionHeader(
-                    title: l10n.shopByConcernTitle,
-                    padding: EdgeInsets.fromLTRB(hPad, 30, hPad, 12),
-                  ),
-                  HomeConcernsCarousel(
-                    horizontalPadding: hPad,
-                    apiOrigin: state.apiOrigin,
-                    onSelectSkinType: (skinType) {
-                      NovaMotion.hapticSelection();
-                      state.openShopWithFilters(skinType: skinType);
-                    },
-                  ),
-                ],
-              ),
-            ),
-            if (brands.isNotEmpty)
-              NovaMaxWidth(
+              );
+
+            case 'skin_concerns':
+              return NovaMaxWidth(
+                key: const ValueKey('sec-concerns'),
                 maxWidth: maxW,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     NovaSectionHeader(
-                      eyebrow: l10n.brandsEyebrow,
-                      title: l10n.brandsTitle,
+                      title: cfg.title.trim().isNotEmpty
+                          ? cfg.title.trim()
+                          : l10n.shopByConcernTitle,
+                      padding: EdgeInsets.fromLTRB(hPad, 30, hPad, 12),
+                    ),
+                    HomeConcernsCarousel(
+                      horizontalPadding: hPad,
+                      apiOrigin: state.apiOrigin,
+                      onSelectSkinType: (skinType) {
+                        NovaMotion.hapticSelection();
+                        state.openShopWithFilters(skinType: skinType);
+                      },
+                    ),
+                  ],
+                ),
+              );
+
+            case 'brands':
+              if (brands.isEmpty) return null;
+              return NovaMaxWidth(
+                key: const ValueKey('sec-brands'),
+                maxWidth: maxW,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    NovaSectionHeader(
+                      eyebrow: cfg.subtitle.trim().isNotEmpty
+                          ? cfg.subtitle.trim()
+                          : l10n.brandsEyebrow,
+                      title: cfg.title.trim().isNotEmpty
+                          ? cfg.title.trim()
+                          : l10n.brandsTitle,
                       padding: EdgeInsets.fromLTRB(hPad, 34, hPad, 14),
                     ),
                     SizedBox(
@@ -595,12 +670,45 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
+              );
+
+            default:
+              return null;
+          }
+        }
+
+        return ListView(
+          controller: _scrollCtrl,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 44),
+          children: [
+            if (state.homeError != null ||
+                (state.isShowingCachedHome && !state.homeLoading))
+              NovaOfflineBanner(onRetry: () => state.loadHome()),
+            if (announcementCopy.isNotEmpty)
+              Container(
+                width: double.infinity,
+                color: NovaColors.greenDark,
+                padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 7),
+                child: Text(
+                  announcementCopy,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: NovaTypography.bodySmall(
+                    color: Colors.white,
+                    isKhmer: l10n.isKhmer,
+                  ).copyWith(fontSize: 11, fontWeight: FontWeight.w500),
+                ),
               ),
+            for (final sec in orderedSections) ?buildSection(sec),
             NovaMaxWidth(
               maxWidth: maxW,
               padding: EdgeInsets.fromLTRB(hPad, 38, hPad, 0),
               child: HomeClosingRitualBanner(
                 isWide: w >= NovaBreakpoints.tablet,
+                cmsTag: home?.cms?.closingTag,
+                cmsHeadline: home?.cms?.closingHeadline,
                 onExplore: () {
                   NovaMotion.hapticLight();
                   state.clearShopFilters();

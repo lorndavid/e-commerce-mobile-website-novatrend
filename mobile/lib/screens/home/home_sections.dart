@@ -1592,14 +1592,24 @@ class HomeClosingRitualBanner extends StatelessWidget {
     super.key,
     required this.isWide,
     required this.onExplore,
+    this.cmsTag,
+    this.cmsHeadline,
   });
 
   final bool isWide;
   final VoidCallback onExplore;
+  final String? cmsTag;
+  final String? cmsHeadline;
 
   @override
   Widget build(BuildContext context) {
     final l10n = NovaStrings.of(context);
+    final headlineText =
+        cmsHeadline != null && cmsHeadline!.trim().isNotEmpty
+            ? cmsHeadline!.trim()
+            : l10n.closingTitle;
+    final tagText =
+        cmsTag != null && cmsTag!.trim().isNotEmpty ? cmsTag!.trim() : null;
     return ClipRRect(
       borderRadius: BorderRadius.circular(NovaRadius.card),
       child: SizedBox(
@@ -1635,8 +1645,18 @@ class HomeClosingRitualBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
+                    if (tagText != null) ...[
+                      Text(
+                        tagText.toUpperCase(),
+                        style: NovaTypography.eyebrow(
+                          fontSize: 10,
+                          color: const Color(0xFF8ED6B3),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
                     Text(
-                      l10n.closingTitle,
+                      headlineText,
                       style: (l10n.isKhmer
                               ? NovaTypography.headingLarge(
                                   color: Colors.white,
