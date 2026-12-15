@@ -1,8 +1,7 @@
-import { lazy, Suspense } from 'react';
+import { lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { MainLayout } from '../layouts/MainLayout';
 import { AccountLayout } from '../layouts/AccountLayout';
-import { Container } from '../../components/common/Container';
 
 const HomePage = lazy(() =>
   import('../../features/home/HomePage').then((m) => ({ default: m.HomePage }))
@@ -104,19 +103,10 @@ const PolicyPage = lazy(() =>
   }))
 );
 
-function RouteLoadingFallback() {
-  return (
-    <Container className="py-12">
-      <div className="h-64 animate-pulse border border-[#E7EAE7] bg-[#FAFBFA]" />
-    </Container>
-  );
-}
-
 export function AppRouter() {
   return (
-    <Suspense fallback={<RouteLoadingFallback />}>
-      <Routes>
-        <Route element={<MainLayout />}>
+    <Routes>
+      <Route element={<MainLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/shop" element={<ShopPage />} />
           <Route path="/brands" element={<BrandsDirectoryPage />} />
@@ -151,6 +141,5 @@ export function AppRouter() {
           <Route path="/policies/terms" element={<PolicyPage type="terms" />} />
         </Route>
       </Routes>
-    </Suspense>
   );
 }

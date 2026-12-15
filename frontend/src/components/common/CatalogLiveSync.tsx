@@ -2,14 +2,30 @@ import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { productApi } from '../../services/product-api';
 import { usePreferencesStore } from '../../stores/preferences-store';
+import {
+  clearDeviceCatalogCache,
+  getStoredCatalogVersion,
+  setStoredCatalogVersion,
+} from '../../utils/deviceCache';
+
+const SYNC_QUERY_KEYS = [
+  'home',
+  'products',
+  'product',
+  'categories',
+  'brands',
+  'brand',
+  'cms-page',
+] as const;
 
 /**
  * Lightweight background pulse check that keeps Storefront catalog & banners
- * synchronized with Admin updates without holding open SSE/WebSocket connections.
+ * synchronized with Admin updates and busts stale device/CDN caches only when
+ * catalog_version changes.
  */
 export function CatalogLiveSync() {
   const queryClient = useQueryClient();
-  const lastVersionRef = useRef<string | null>(null);
+  const lastVersionRef = useRef<string | null>(getStoredCatalogVersion());
   const inFlightRef = useRef(false);
 
   useEffect(() => {
@@ -26,21 +42,29 @@ export function CatalogLiveSync() {
         if (pulse.usd_to_khr_rate) {
           usePreferencesStore.getState().setExchangeRate(pulse.usd_to_khr_rate);
         }
-        if (lastVersionRef.current && lastVersionRef.current !== pulse.catalog_version) {
-          await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ['home'] }),
-            queryClient.invalidateQueries({ queryKey: ['products'] }),
-            queryClient.invalidateQueries({ queryKey: ['product'] }),
-            queryClient.invalidateQueries({ queryKey: ['brands'] }),
-          ]);
-        }
+
+        const versionChanged =
+          Boolean(lastVersionRef.current) && lastVersionRef.current !== pulse.catalog_version;
+        setStoredCatalogVersion(pulse.catalog_version);
         lastVersionRef.current = pulse.catalog_version;
+
+        if (versionChanged) {
+          clearDeviceCatalogCache();
+          await Promise.all(
+            SYNC_QUERY_KEYS.map((key) => queryClient.invalidateQueries({ queryKey: [key] }))
+          );
+        }
       } catch {
         // Ignore transient network errors during background pulse check
       } finally {
         inFlightRef.current = false;
       }
     };
+
+    // Quick startup check after first paint so stale localStorage cache catches recent admin edits
+    const initialTimer = window.setTimeout(() => {
+      void checkPulse();
+    }, 1500);
 
     const timer = window.setInterval(() => {
       void checkPulse();
@@ -54,6 +78,7 @@ export function CatalogLiveSync() {
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
+      window.clearTimeout(initialTimer);
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };

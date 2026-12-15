@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CheckPermission;
+use App\Http\Middleware\CloudflareEdgeCache;
 use App\Http\Middleware\EnsureAdminAccess;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Responses\ApiResponse;
@@ -30,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'admin' => EnsureAdminAccess::class,
             'permission' => CheckPermission::class,
+            'cdn.cache' => CloudflareEdgeCache::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

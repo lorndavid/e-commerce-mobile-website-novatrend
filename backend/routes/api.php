@@ -46,17 +46,19 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
     Route::get('/docs', [OpenApiController::class, 'spec']);
 
     // Public Customer Catalog APIs
-    Route::get('/catalog/pulse', [PublicCatalogController::class, 'pulse']);
-    Route::get('/home', [PublicCatalogController::class, 'home']);
-    Route::get('/products', [PublicCatalogController::class, 'products']);
-    Route::get('/products/{slug}', [PublicCatalogController::class, 'productShow']);
-    Route::get('/categories', [PublicCatalogController::class, 'categories']);
-    Route::get('/categories/{slug}', [PublicCatalogController::class, 'categoryShow']);
-    Route::get('/brands', [PublicCatalogController::class, 'brands']);
-    Route::get('/brands/{slug}', [PublicCatalogController::class, 'brandShow']);
-    Route::get('/banners', [PublicCatalogController::class, 'banners']);
-    Route::get('/pages', [PublicCatalogController::class, 'pages']);
-    Route::get('/pages/{slug}', [PublicCatalogController::class, 'pageShow']);
+    Route::get('/catalog/pulse', [PublicCatalogController::class, 'pulse'])->middleware('cdn.cache:0,0,0');
+    Route::middleware('cdn.cache:60,300,600')->group(function () {
+        Route::get('/home', [PublicCatalogController::class, 'home']);
+        Route::get('/products', [PublicCatalogController::class, 'products']);
+        Route::get('/products/{slug}', [PublicCatalogController::class, 'productShow']);
+        Route::get('/categories', [PublicCatalogController::class, 'categories']);
+        Route::get('/categories/{slug}', [PublicCatalogController::class, 'categoryShow']);
+        Route::get('/brands', [PublicCatalogController::class, 'brands']);
+        Route::get('/brands/{slug}', [PublicCatalogController::class, 'brandShow']);
+        Route::get('/banners', [PublicCatalogController::class, 'banners']);
+        Route::get('/pages', [PublicCatalogController::class, 'pages']);
+        Route::get('/pages/{slug}', [PublicCatalogController::class, 'pageShow']);
+    });
 
     // Authentication APIs
     Route::prefix('auth')->group(function () {

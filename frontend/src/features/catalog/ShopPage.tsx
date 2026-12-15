@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   ChevronDown,
@@ -20,7 +20,7 @@ import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { Pagination } from '../../components/common/Pagination';
 import { Drawer } from '../../components/common/Drawer';
 import { ProductGrid } from '../../components/product/ProductGrid';
-import { ProductGridSkeleton } from '../../components/feedback/LoadingSkeleton';
+import { ProductGridSkeleton, ShopPageSkeleton } from '../../components/feedback/LoadingSkeleton';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { productApi, type ProductQueryFilters } from '../../services/product-api';
@@ -29,6 +29,7 @@ import { categoryApi } from '../../services/category-api';
 import { extractApiErrorMessage } from '../../services/api-client';
 import { useTranslation } from '../../hooks/useTranslation';
 import { cleanCatalogLabel, handleImageFallback, resolveCategoryImage } from '../../utils/visuals';
+import { buildShopProductsQueryKey, prefetchShopPath } from '../../utils/prefetch';
 
 const SKIN_TYPES = [
   { value: 'oily', label: 'Oily', subtitle: 'Oil-control & light gel', icon: Wind },
@@ -53,6 +54,7 @@ type FilterGroupKey = 'category' | 'brand' | 'skinType' | 'concern' | 'price';
 
 export function ShopPage() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const itemsSectionRef = useRef<HTMLDivElement>(null);
@@ -105,34 +107,31 @@ export function ShopPage() {
   const { data: brands = [] } = useQuery({
     queryKey: ['brands'],
     queryFn: () => brandApi.getBrands(),
-    staleTime: 60_000,
+    staleTime: 120_000,
   });
 
-  const { data: categories = [] } = useQuery({
+  const { data: categories = [], isLoading: categoriesLoading } = useQuery({
     queryKey: ['categories'],
     queryFn: () => categoryApi.getCategories(),
-    staleTime: 60_000,
+    staleTime: 120_000,
   });
 
   const flatCategories = categories.flatMap((c) => [c, ...(c.children ?? [])]);
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: [
-      'products',
-      {
-        search,
-        category,
-        brand,
-        skin_type,
-        skin_concern,
-        min_price,
-        max_price,
-        is_featured,
-        in_stock,
-        sort,
-        page,
-      },
-    ],
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
+    queryKey: buildShopProductsQueryKey({
+      search,
+      category,
+      brand,
+      skin_type,
+      skin_concern,
+      min_price,
+      max_price,
+      is_featured,
+      in_stock,
+      sort,
+      page,
+    }),
     queryFn: () =>
       productApi.getProducts({
         search: search || undefined,
@@ -148,6 +147,8 @@ export function ShopPage() {
         page,
         per_page: 12,
       }),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
   });
 
   const scrollToItems = () => {
@@ -442,6 +443,10 @@ export function ShopPage() {
     </div>
   );
 
+  if (isLoading && categoriesLoading && !data) {
+    return <ShopPageSkeleton />;
+  }
+
   return (
     <div className="bg-[#FCFDFB] py-5 sm:py-7">
       <PageMeta title={t.shop.title} description={t.shop.subtitle} />
@@ -519,6 +524,8 @@ export function ShopPage() {
                     <button
                       key={cat.id}
                       type="button"
+                      onMouseEnter={() => prefetchShopPath(queryClient, `/shop?category=${cat.slug}`)}
+                      onFocus={() => prefetchShopPath(queryClient, `/shop?category=${cat.slug}`)}
                       onClick={() => updateFilter('category', cat.slug, true)}
                       className="group relative aspect-square overflow-hidden rounded-[14px] border border-[#E7EBE7] bg-[#F7F9F7]"
                     >
@@ -561,6 +568,8 @@ export function ShopPage() {
                     <button
                       key={st.value}
                       type="button"
+                      onMouseEnter={() => prefetchShopPath(queryClient, `/shop?skin_type=${st.value}`)}
+                      onFocus={() => prefetchShopPath(queryClient, `/shop?skin_type=${st.value}`)}
                       onClick={() => updateFilter('skin_type', st.value, true)}
                       className="group flex flex-col items-start rounded-xl border border-[#E7EBE7] bg-[#F7F9F7] p-3 text-left transition-all hover:border-[#164A36] hover:bg-white"
                     >
@@ -595,6 +604,8 @@ export function ShopPage() {
               <button
                 key={cat.id}
                 type="button"
+                onMouseEnter={() => prefetchShopPath(queryClient, `/shop?category=${cat.slug}`)}
+                onFocus={() => prefetchShopPath(queryClient, `/shop?category=${cat.slug}`)}
                 onClick={() => updateFilter('category', cat.slug, true)}
                 className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                   category === cat.slug
@@ -607,10 +618,15 @@ export function ShopPage() {
             ))}
           </div>
 
-          <span className="text-xs text-[#626B64]">
-            {t.shop.showingResults}:{' '}
-            <strong className="font-semibold tabular-nums text-[#171B18]">{totalCount}</strong>
-          </span>
+          <div className="flex items-center gap-2 text-xs text-[#626B64]">
+            {isFetching && !isLoading && (
+              <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#164A36]" />
+            )}
+            <span>
+              {t.shop.showingResults}:{' '}
+              <strong className="font-semibold tabular-nums text-[#171B18]">{totalCount}</strong>
+            </span>
+          </div>
         </div>
 
         {activeFilterChips.length > 0 && (
@@ -664,8 +680,8 @@ export function ShopPage() {
             ref={itemsSectionRef}
             className="scroll-mt-20 lg:col-span-9 lg:min-h-[680px]"
           >
-            {isLoading ? (
-              <ProductGridSkeleton count={8} />
+            {isLoading || (categoriesLoading && !data) ? (
+              <ProductGridSkeleton count={9} />
             ) : isError ? (
               <ErrorState message={extractApiErrorMessage(error)} onRetry={() => refetch()} />
             ) : displayedProducts.length === 0 ? (

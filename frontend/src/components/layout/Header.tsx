@@ -10,7 +10,7 @@ import {
   LayoutGrid,
   ArrowUpRight,
 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Container } from '../common/Container';
 import { Drawer } from '../common/Drawer';
 import { NovaBrandWordmark } from '../brand/NovaBrandWordmark';
@@ -18,12 +18,18 @@ import { useTranslation } from '../../hooks/useTranslation';
 import { useAuthStore } from '../../stores/auth-store';
 import { cartApi } from '../../services/cart-api';
 import { wishlistApi } from '../../services/wishlist-api';
+import { prefetchShopPath } from '../../utils/prefetch';
 
 export function Header() {
   const { t, language, setLanguage } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
+
+  const warmPath = (to: string) => {
+    prefetchShopPath(queryClient, to);
+  };
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -97,6 +103,9 @@ export function Header() {
           <nav aria-label="Main Navigation" className="hidden items-center gap-1 md:flex lg:gap-1.5">
             <Link
               to="/shop"
+              state={{ scrollToTop: true }}
+              onMouseEnter={() => warmPath('/shop')}
+              onFocus={() => warmPath('/shop')}
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                 isNavItemActive('/shop')
                   ? 'bg-[#F1F6F3] text-[#164A36]'
@@ -109,6 +118,9 @@ export function Header() {
 
             <Link
               to="/brands"
+              state={{ scrollToTop: true }}
+              onMouseEnter={() => warmPath('/brands')}
+              onFocus={() => warmPath('/brands')}
               className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                 isNavItemActive('/brands')
                   ? 'bg-[#F1F6F3] text-[#164A36]'
@@ -120,6 +132,9 @@ export function Header() {
 
             <Link
               to="/shop?category=skincare"
+              state={{ scrollToTop: true }}
+              onMouseEnter={() => warmPath('/shop?category=skincare')}
+              onFocus={() => warmPath('/shop?category=skincare')}
               className={`hidden rounded-full px-2.5 py-1 text-xs font-medium transition-colors xl:inline-block ${
                 isNavItemActive('/shop?category=skincare')
                   ? 'bg-[#F1F6F3] text-[#164A36]'
@@ -131,6 +146,7 @@ export function Header() {
 
             <Link
               to="/track-order"
+              state={{ scrollToTop: true }}
               className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                 isNavItemActive('/track-order')
                   ? 'bg-[#F1F6F3] text-[#164A36]'
@@ -144,7 +160,13 @@ export function Header() {
 
         {/* Center Brand Wordmark */}
         <div className="col-span-4 flex justify-center lg:col-span-2">
-          <Link to="/" aria-label="NovaTrend Skin Home">
+          <Link
+            to="/"
+            state={{ scrollToTop: true }}
+            onMouseEnter={() => warmPath('/')}
+            onClick={() => window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })}
+            aria-label="NovaTrend Skin Home"
+          >
             <NovaBrandWordmark compact />
           </Link>
         </div>
@@ -229,6 +251,8 @@ export function Header() {
 
           <Link
             to="/shop"
+            state={{ scrollToTop: true }}
+            onMouseEnter={() => warmPath('/shop')}
             className="hidden h-9 items-center gap-1 rounded-full bg-[#164A36] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#103D2D] md:inline-flex"
           >
             <span>Shop Now</span>
@@ -294,6 +318,9 @@ export function Header() {
                 <Link
                   key={item.to}
                   to={item.to}
+                  state={{ scrollToTop: true }}
+                  onMouseEnter={() => warmPath(item.to)}
+                  onFocus={() => warmPath(item.to)}
                   onClick={() => setMobileMenuOpen(false)}
                   className={`flex items-center justify-between py-3 text-xs font-semibold transition-colors ${
                     active ? 'text-[#164A36]' : 'text-[#171B18] hover:text-[#164A36]'

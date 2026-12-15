@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import type { Product } from '../../types/api';
 import { useTranslation } from '../../hooks/useTranslation';
 import { cleanCatalogLabel, handleImageFallback, resolveProductImage } from '../../utils/visuals';
+import { seedProductDetailCache } from '../../utils/prefetch';
 import { ProductPrice } from './ProductPrice';
 import { WishlistButton } from './WishlistButton';
 import { AddToCartButton } from './AddToCartButton';
@@ -12,6 +14,8 @@ interface ProductCardProps {
 
 export function ProductCard({ product }: ProductCardProps) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const warmProduct = () => seedProductDetailCache(queryClient, product);
   const primaryVariant =
     product.variants?.find((v) => v.in_stock && v.available_quantity > 0) ?? product.variants?.[0];
 
@@ -48,7 +52,13 @@ export function ProductCard({ product }: ProductCardProps) {
     >
       {/* Minimalist Square Neutral Studio Frame + Top-Left Concern Pill + Bottom-Right Wishlist */}
       <div className="relative aspect-square w-full overflow-hidden bg-[#F7F9F7] p-3.5">
-        <Link to={`/products/${product.slug}`} className="block h-full w-full">
+        <Link
+          to={`/products/${product.slug}`}
+          onMouseEnter={warmProduct}
+          onFocus={warmProduct}
+          onTouchStart={warmProduct}
+          className="block h-full w-full"
+        >
           <img
             src={imageUrl}
             alt={productTitle}
@@ -99,6 +109,8 @@ export function ProductCard({ product }: ProductCardProps) {
           <h3 className="font-display mt-1 line-clamp-2 min-h-[2.45rem] text-[14px] font-semibold leading-[1.25] tracking-[-0.01em] text-[#171B18]">
             <Link
               to={`/products/${product.slug}`}
+              onMouseEnter={warmProduct}
+              onFocus={warmProduct}
               className="transition-colors hover:text-[#164A36]"
             >
               {productTitle}

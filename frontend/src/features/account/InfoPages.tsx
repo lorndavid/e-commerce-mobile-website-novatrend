@@ -5,18 +5,23 @@ import { Container } from '../../components/common/Container';
 import { PageMeta } from '../../components/common/PageMeta';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { FormField, Input, Textarea } from '../../components/common/FormControls';
+import { CmsPageSkeleton } from '../../components/feedback/LoadingSkeleton';
 import { useTranslation } from '../../hooks/useTranslation';
 import { productApi } from '../../services/product-api';
 import { useToastStore } from '../../stores/toast-store';
 
 export function AboutPage() {
   const { language } = useTranslation();
-  const { data: cmsPage } = useQuery({
+  const { data: cmsPage, isLoading } = useQuery({
     queryKey: ['cms-page', 'about'],
     queryFn: () => productApi.getPage('about'),
     staleTime: 60_000,
     retry: false,
   });
+
+  if (isLoading && !cmsPage) {
+    return <CmsPageSkeleton />;
+  }
 
   const eyebrow = cmsPage?.eyebrow?.trim() || 'OUR STANDARD IN CAMBODIA';
   const headline =
@@ -185,12 +190,16 @@ interface PolicyPageProps {
 
 export function PolicyPage({ type }: PolicyPageProps) {
   const { language } = useTranslation();
-  const { data: cmsPage } = useQuery({
+  const { data: cmsPage, isLoading } = useQuery({
     queryKey: ['cms-page', type],
     queryFn: () => productApi.getPage(type),
     staleTime: 60_000,
     retry: false,
   });
+
+  if (isLoading && !cmsPage) {
+    return <CmsPageSkeleton />;
+  }
 
   const contentMap = {
     shipping: {

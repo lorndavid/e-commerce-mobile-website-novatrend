@@ -20,6 +20,7 @@ import { QuantitySelector } from '../../components/product/QuantitySelector';
 import { AddToCartButton } from '../../components/product/AddToCartButton';
 import { WishlistButton } from '../../components/product/WishlistButton';
 import { ErrorState } from '../../components/feedback/ErrorState';
+import { ProductDetailSkeleton } from '../../components/feedback/LoadingSkeleton';
 import { productApi } from '../../services/product-api';
 import { extractApiErrorMessage } from '../../services/api-client';
 import { useTranslation } from '../../hooks/useTranslation';
@@ -49,6 +50,7 @@ export function ProductDetailsPage() {
     queryKey: ['product', slug],
     queryFn: () => productApi.getProductBySlug(slug),
     enabled: Boolean(slug),
+    staleTime: 60_000,
   });
 
   const { data: relatedData } = useQuery({
@@ -94,21 +96,7 @@ export function ProductDetailsPage() {
   };
 
   if (isLoading) {
-    return (
-      <div className="bg-[#FCFDFB] py-7 sm:py-9">
-        <Container>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
-            <div className="aspect-square max-h-[420px] animate-pulse rounded-2xl border border-[#E7EBE7] bg-white lg:col-span-5" />
-            <div className="space-y-4 lg:col-span-7">
-              <div className="h-4 w-32 animate-pulse rounded bg-[#F1F6F3]" />
-              <div className="h-8 w-3/4 animate-pulse rounded bg-white" />
-              <div className="h-6 w-28 animate-pulse rounded bg-white" />
-              <div className="h-20 w-full animate-pulse rounded bg-white" />
-            </div>
-          </div>
-        </Container>
-      </div>
-    );
+    return <ProductDetailSkeleton />;
   }
 
   if (isError || !product) {

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { formatDisplayPrice } from '../utils/currency';
 import { usePreferencesStore } from '../stores/preferences-store';
@@ -10,7 +10,10 @@ import { QuantitySelector } from '../components/product/QuantitySelector';
 import { EmptyState } from '../components/feedback/EmptyState';
 import { ErrorState } from '../components/feedback/ErrorState';
 import { HomePage } from '../features/home/HomePage';
+import { ProductDetailsPage } from '../features/product-details/ProductDetailsPage';
 import { Header } from '../components/layout/Header';
+import { Footer } from '../components/layout/Footer';
+import { MainLayout } from '../app/layouts/MainLayout';
 import { AccountOrdersPage } from '../features/account/AccountPages';
 import { AboutPage } from '../features/account/InfoPages';
 import { cartApi } from '../services/cart-api';
@@ -423,9 +426,59 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
       meta: { current_page: 1, last_page: 1, per_page: 15, total: 1 },
     });
 
-    renderWithProviders(<AccountOrdersPage />);
+      renderWithProviders(<AccountOrdersPage />);
     expect(await screen.findByText('NT-20261212-WEB01')).toBeInTheDocument();
     expect(screen.getByText('Advanced Snail 96 Mucin Power Essence')).toBeInTheDocument();
     expect(screen.getByText(/100ml Bottle/)).toBeInTheDocument();
+  });
+
+  it('renders Footer navigation visibly without scroll-reveal hiding', () => {
+    renderWithProviders(<Footer />);
+    const exploreLink = screen.getByRole('link', { name: /Explore Complete Collection/i });
+    expect(exploreLink).toBeVisible();
+    const footerNav = screen.getByRole('navigation', { name: 'Footer Quick Links' });
+    expect(within(footerNav).getByRole('link', { name: 'Shop' })).toBeVisible();
+    expect(within(footerNav).getByRole('link', { name: 'Brands' })).toBeVisible();
+  });
+
+  it('scrolls back to top on route navigation in MainLayout and shows page skeletons while loading', async () => {
+    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    vi.spyOn(cartApi, 'getCart').mockResolvedValue({
+      id: 1,
+      user_id: null,
+      guest_token: null,
+      items_count: 0,
+      items: [],
+      subtotal: '0.00',
+      pricing: {
+        usd: '0.00',
+        khr: '0',
+        formatted_usd: '$0.00',
+        formatted_khr: '0 ៛',
+        exchange_rate: '4100.0000',
+      },
+    });
+    vi.spyOn(productApi, 'getProductBySlug').mockImplementation(() => new Promise(() => {}));
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/products/advanced-snail-96-mucin-power-essence-sample']}>
+          <Routes>
+            <Route element={<MainLayout />}>
+              <Route path="/products/:slug" element={<ProductDetailsPage />} />
+              <Route path="/shop" element={<div>Shop Destination</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByLabelText('Loading product')).toBeInTheDocument();
+    const mainNav = screen.getByRole('navigation', { name: 'Main Navigation' });
+    fireEvent.click(within(mainNav).getByRole('link', { name: 'Shop' }));
+    expect(await screen.findByText('Shop Destination')).toBeInTheDocument();
+    expect(scrollSpy).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'auto' });
+    scrollSpy.mockRestore();
   });
 });

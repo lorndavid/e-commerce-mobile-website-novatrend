@@ -5,7 +5,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { Container } from '../common/Container';
 import { NovaBrandWordmark } from '../brand/NovaBrandWordmark';
 import { useTranslation } from '../../hooks/useTranslation';
-import { useRestrainedParallax, useScrollReveal } from '../../hooks/useGsapReveal';
+import { useRestrainedParallax } from '../../hooks/useGsapReveal';
 import { handleImageFallback } from '../../utils/visuals';
 import { productApi } from '../../services/product-api';
 
@@ -26,7 +26,6 @@ export function Footer() {
     enabled: false,
   });
 
-  useScrollReveal(footerRef, []);
   useRestrainedParallax(footerRef, []);
 
   const closingTag = homeData?.cms?.closing_tag?.trim() || 'GLOW STARTS HERE';
@@ -62,17 +61,14 @@ export function Footer() {
         />
 
         <Container className="relative z-10 flex flex-1 flex-col justify-between pb-6">
-          <div data-reveal className="flex items-center justify-between">
+          <div className="flex items-center justify-between">
             <NovaBrandWordmark theme="dark" />
             <div className="flex items-center gap-2 text-[11px] text-white/80">
               <span>Phnom Penh, Cambodia</span>
             </div>
           </div>
 
-          <div
-            data-reveal
-            className="mt-20 grid grid-cols-1 items-end gap-8 sm:mt-24 lg:grid-cols-12"
-          >
+          <div className="mt-20 grid grid-cols-1 items-end gap-8 sm:mt-24 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8ED6B3]">
                 {closingTag}
@@ -91,6 +87,7 @@ export function Footer() {
               <div className="space-y-2.5">
                 <Link
                   to="/shop"
+                  state={{ scrollToTop: true }}
                   className="group flex items-center justify-between border-b border-white/35 pb-2 text-xs font-medium tracking-wide text-white transition-colors hover:border-white"
                 >
                   <span>Explore Complete Collection</span>
@@ -126,18 +123,18 @@ export function Footer() {
           </div>
 
           {/* Architectural Navigation & Legal Row */}
-          <div data-reveal className="mt-10 border-t border-white/15 pt-5">
+          <div className="mt-10 border-t border-white/15 pt-5">
             <nav
               aria-label="Footer Quick Links"
               className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs font-medium text-white/90"
             >
-              <Link to="/" className="transition-colors hover:text-[#8ED6B3]">
+              <Link to="/" state={{ scrollToTop: true }} className="transition-colors hover:text-[#8ED6B3]">
                 {t.nav.home}
               </Link>
-              <Link to="/shop" className="transition-colors hover:text-[#8ED6B3]">
+              <Link to="/shop" state={{ scrollToTop: true }} className="transition-colors hover:text-[#8ED6B3]">
                 {t.nav.shop}
               </Link>
-              <Link to="/brands" className="transition-colors hover:text-[#8ED6B3]">
+              <Link to="/brands" state={{ scrollToTop: true }} className="transition-colors hover:text-[#8ED6B3]">
                 {t.nav.brands}
               </Link>
               <Link to="/about" className="transition-colors hover:text-[#8ED6B3]">

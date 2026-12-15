@@ -1,23 +1,27 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Globe, Search } from 'lucide-react';
 import { Container } from '../../components/common/Container';
 import { PageMeta } from '../../components/common/PageMeta';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { ErrorState } from '../../components/feedback/ErrorState';
+import { BrandsDirectorySkeleton } from '../../components/feedback/LoadingSkeleton';
 import { brandApi } from '../../services/brand-api';
 import { extractApiErrorMessage } from '../../services/api-client';
 import { cleanCatalogLabel } from '../../utils/visuals';
+import { prefetchBrandBySlug } from '../../utils/prefetch';
 
 export function BrandsDirectoryPage() {
+  const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedLetter, setSelectedLetter] = useState<string>('ALL');
 
   const { data: brands = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ['brands'],
     queryFn: () => brandApi.getBrands(),
+    staleTime: 120_000,
   });
 
   const letters = ['ALL', ...Array.from(new Set(brands.map((b) => b.name.charAt(0).toUpperCase()))).sort()];
@@ -86,11 +90,7 @@ export function BrandsDirectoryPage() {
 
         <div className="mt-8">
           {isLoading ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <div key={idx} className="h-44 animate-pulse border border-[#E7EAE7] bg-[#FAFBFA]" />
-              ))}
-            </div>
+            <BrandsDirectorySkeleton />
           ) : isError ? (
             <ErrorState message={extractApiErrorMessage(error)} onRetry={() => refetch()} />
           ) : filteredBrands.length === 0 ? (
@@ -104,6 +104,8 @@ export function BrandsDirectoryPage() {
                 <Link
                   key={brand.id}
                   to={`/brands/${brand.slug}`}
+                  onMouseEnter={() => prefetchBrandBySlug(queryClient, brand.slug)}
+                  onFocus={() => prefetchBrandBySlug(queryClient, brand.slug)}
                   className="group flex flex-col justify-between rounded-xl border border-[#E7EAE7] bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#164A36]/50 hover:shadow-sm"
                 >
                   <div>

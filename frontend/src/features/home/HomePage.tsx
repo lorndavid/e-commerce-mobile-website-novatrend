@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   ChevronLeft,
@@ -24,8 +24,13 @@ import {
 import { Container } from '../../components/common/Container';
 import { PageMeta } from '../../components/common/PageMeta';
 import { ProductCard } from '../../components/product/ProductCard';
-import { ProductGridSkeleton } from '../../components/feedback/LoadingSkeleton';
+import { HomePageSkeleton } from '../../components/feedback/LoadingSkeleton';
 import { ErrorState } from '../../components/feedback/ErrorState';
+import {
+  prefetchCategoriesAndBrands,
+  prefetchShopPath,
+  seedProductDetailCache,
+} from '../../utils/prefetch';
 import {
   cleanCatalogLabel,
   handleImageFallback,
@@ -168,6 +173,7 @@ function matchesProductType(product: Product, tabId: string): boolean {
 
 export function HomePage() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const pageRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
 
@@ -178,7 +184,29 @@ export function HomePage() {
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['home'],
     queryFn: () => productApi.getHome(),
+    staleTime: 60_000,
   });
+
+  useEffect(() => {
+    if (!data || import.meta.env.MODE === 'test') return;
+    [...(data.featured_products ?? []), ...(data.new_arrivals ?? [])].forEach((p) =>
+      seedProductDetailCache(queryClient, p)
+    );
+    const warm = () => {
+      prefetchCategoriesAndBrands(queryClient);
+      prefetchShopPath(queryClient, '/shop');
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(warm, { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warm, 400);
+    return () => window.clearTimeout(timer);
+  }, [data, queryClient]);
 
   useHeroEntrance(heroRef, []);
   useScrollReveal(pageRef, [Boolean(data)]);
@@ -525,6 +553,8 @@ export function HomePage() {
                   <Link
                     key={cat.id}
                     to={`/shop?category=${cat.slug}`}
+                    onMouseEnter={() => prefetchShopPath(queryClient, `/shop?category=${cat.slug}`)}
+                    onFocus={() => prefetchShopPath(queryClient, `/shop?category=${cat.slug}`)}
                     className="group flex w-[92px] shrink-0 flex-col items-center gap-2 text-center lg:w-auto"
                   >
                     <span className="h-16 w-16 overflow-hidden rounded-full bg-white p-[3px] ring-1 ring-[#D7DED8] shadow-[0_6px_16px_-12px_rgba(23,27,24,0.22)] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:ring-2 group-hover:ring-[#164A36] sm:h-[72px] sm:w-[72px]">
@@ -898,18 +928,17 @@ export function HomePage() {
         description={t.home.heroSubtitle}
       />
 
-      {topSections.map((cfg) => renderSectionNode(cfg))}
-
       {isLoading ? (
-        <Container className="py-12">
-          <ProductGridSkeleton count={8} />
-        </Container>
+        <HomePageSkeleton />
       ) : isError ? (
         <Container className="py-12">
           <ErrorState message={extractApiErrorMessage(error)} onRetry={() => refetch()} />
         </Container>
       ) : (
-        <>{catalogSections.map((cfg) => renderSectionNode(cfg))}</>
+        <>
+          {topSections.map((cfg) => renderSectionNode(cfg))}
+          {catalogSections.map((cfg) => renderSectionNode(cfg))}
+        </>
       )}
     </div>
   );

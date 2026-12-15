@@ -5,6 +5,15 @@ import { usePreferencesStore } from '../stores/preferences-store';
 const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 export const API_BASE_URL = `${rawBaseUrl.replace(/\/$/, '')}/api/v1`;
 
+const PUBLIC_CACHEABLE_PATH_PREFIXES = [
+  '/home',
+  '/products',
+  '/categories',
+  '/brands',
+  '/banners',
+  '/pages',
+];
+
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
@@ -23,6 +32,31 @@ apiClient.interceptors.request.use((config) => {
   }
   if (guestCartToken) {
     config.headers['X-Cart-Token'] = guestCartToken;
+  }
+
+  // Append active catalog version to cacheable public GETs so Cloudflare Edge serves cached
+  // JSON globally yet switches immediately to fresh edge entries after Admin updates.
+  if (
+    typeof window !== 'undefined' &&
+    import.meta.env.MODE !== 'test' &&
+    (config.method ?? 'get').toLowerCase() === 'get' &&
+    typeof config.url === 'string' &&
+    PUBLIC_CACHEABLE_PATH_PREFIXES.some((prefix) => config.url?.startsWith(prefix))
+  ) {
+    try {
+      const version = window.localStorage.getItem(
+        `novatrend_device_catalog_cache_v1:version:${API_BASE_URL}`
+      );
+      if (version) {
+        const existingParams =
+          config.params && typeof config.params === 'object' ? config.params : {};
+        if (!('cv' in existingParams)) {
+          config.params = { ...existingParams, cv: version };
+        }
+      }
+    } catch {
+      // Ignore storage failures cleanly
+    }
   }
 
   return config;
