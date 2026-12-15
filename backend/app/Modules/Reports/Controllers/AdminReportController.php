@@ -193,4 +193,33 @@ class AdminReportController extends Controller
             'top_selling_variants' => $topSelling,
         ], 'Product performance report retrieved successfully');
     }
+
+    public function liveSummary(InventoryService $inventoryService): JsonResponse
+    {
+        $inventoryMetrics = $inventoryService->getOverviewMetrics();
+        $pendingOrders = Order::where('order_status', 'pending')->count();
+        $pendingAbaPayments = Payment::where('payment_method', 'aba_payway')
+            ->whereIn('status', ['unpaid', 'pending'])
+            ->whereHas('order', fn ($q) => $q->whereNotIn('order_status', ['cancelled', 'returned']))
+            ->count();
+
+        $latestOrder = Order::latest('id')->first(['id', 'order_number', 'grand_total', 'payment_method', 'placed_at']);
+        $latestPaidPayment = Payment::with('order:id,order_number')
+            ->where('status', 'paid')
+            ->latest('paid_at')
+            ->first(['id', 'order_id', 'amount', 'currency', 'paid_at']);
+
+        return ApiResponse::success([
+            'pending_orders' => $pendingOrders,
+            'pending_aba_payments' => $pendingAbaPayments,
+            'low_stock_variants_count' => $inventoryMetrics['low_stock_variants_count'],
+            'near_expiry_batches_count' => $inventoryMetrics['near_expiry_count'],
+            'latest_order_id' => $latestOrder?->id,
+            'latest_order_number' => $latestOrder?->order_number,
+            'latest_paid_payment_id' => $latestPaidPayment?->id,
+            'latest_paid_order_number' => $latestPaidPayment?->order?->order_number,
+            'latest_activity_id' => ActivityLog::max('id'),
+            'server_time' => now()->toIso8601String(),
+        ], 'Live operations summary retrieved successfully');
+    }
 }

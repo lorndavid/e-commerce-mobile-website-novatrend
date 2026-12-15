@@ -28,6 +28,11 @@ const BrandsManagementPage = lazy(() =>
     default: m.BrandsManagementPage,
   }))
 );
+const BannersManagementPage = lazy(() =>
+  import('../../features/banners/BannersManagementPage').then((m) => ({
+    default: m.BannersManagementPage,
+  }))
+);
 const OrdersManagementPage = lazy(() =>
   import('../../features/orders/OrdersManagementPage').then((m) => ({
     default: m.OrdersManagementPage,
@@ -150,6 +155,15 @@ export function AdminRouter() {
             element={
               <RequirePermission permissions={['brands.manage']}>
                 <BrandsManagementPage />
+              </RequirePermission>
+            }
+          />
+
+          <Route
+            path="banners"
+            element={
+              <RequirePermission permissions={['banners.manage']}>
+                <BannersManagementPage />
               </RequirePermission>
             }
           />

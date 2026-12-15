@@ -6,6 +6,8 @@ export interface BatchQueryFilters {
   status?: string;
   near_expiry?: boolean;
   expired?: boolean;
+  expiry_days?: number;
+  search?: string;
   page?: number;
   per_page?: number;
 }

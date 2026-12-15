@@ -3,8 +3,11 @@
 use App\Http\Responses\ApiResponse;
 use App\Modules\Authentication\Controllers\AuthController;
 use App\Modules\Authentication\Controllers\GoogleAuthController;
+use App\Modules\Catalog\Controllers\AdminBannerController;
 use App\Modules\Catalog\Controllers\AdminBrandController;
 use App\Modules\Catalog\Controllers\AdminCategoryController;
+use App\Modules\Catalog\Controllers\AdminMediaController;
+use App\Modules\Catalog\Controllers\AdminPageController;
 use App\Modules\Catalog\Controllers\AdminProductController;
 use App\Modules\Catalog\Controllers\PublicCatalogController;
 use App\Modules\Customers\Controllers\AddressController;
@@ -43,14 +46,19 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
     Route::get('/docs', [OpenApiController::class, 'spec']);
 
     // Public Customer Catalog APIs
-    Route::get('/home', [PublicCatalogController::class, 'home']);
-    Route::get('/products', [PublicCatalogController::class, 'products']);
-    Route::get('/products/{slug}', [PublicCatalogController::class, 'productShow']);
-    Route::get('/categories', [PublicCatalogController::class, 'categories']);
-    Route::get('/categories/{slug}', [PublicCatalogController::class, 'categoryShow']);
-    Route::get('/brands', [PublicCatalogController::class, 'brands']);
-    Route::get('/brands/{slug}', [PublicCatalogController::class, 'brandShow']);
-    Route::get('/banners', [PublicCatalogController::class, 'banners']);
+    Route::get('/catalog/pulse', [PublicCatalogController::class, 'pulse'])->middleware('cdn.cache:0,0,0');
+    Route::middleware('cdn.cache:60,300,600')->group(function () {
+        Route::get('/home', [PublicCatalogController::class, 'home']);
+        Route::get('/products', [PublicCatalogController::class, 'products']);
+        Route::get('/products/{slug}', [PublicCatalogController::class, 'productShow']);
+        Route::get('/categories', [PublicCatalogController::class, 'categories']);
+        Route::get('/categories/{slug}', [PublicCatalogController::class, 'categoryShow']);
+        Route::get('/brands', [PublicCatalogController::class, 'brands']);
+        Route::get('/brands/{slug}', [PublicCatalogController::class, 'brandShow']);
+        Route::get('/banners', [PublicCatalogController::class, 'banners']);
+        Route::get('/pages', [PublicCatalogController::class, 'pages']);
+        Route::get('/pages/{slug}', [PublicCatalogController::class, 'pageShow']);
+    });
 
     // Authentication APIs
     Route::prefix('auth')->group(function () {
@@ -111,6 +119,7 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
 
     // Admin APIs (Protected by Sanctum + EnsureAdminAccess + Permission Middleware)
     Route::prefix('admin')->middleware(['auth:sanctum', 'admin'])->group(function () {
+        Route::get('/live-summary', [AdminReportController::class, 'liveSummary']);
         Route::get('/dashboard', [AdminReportController::class, 'dashboard'])
             ->middleware('permission:dashboard.view');
 
@@ -133,6 +142,20 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
         // Brands CRUD
         Route::apiResource('brands', AdminBrandController::class)
             ->middleware('permission:brands.manage');
+
+        // Banners & Storefront CMS Studio (Banners, Copy & Sections, Pages, Media Library)
+        Route::apiResource('banners', AdminBannerController::class)
+            ->middleware('permission:banners.manage');
+        Route::get('/cms-settings', [AdminBannerController::class, 'cmsSettings'])
+            ->middleware('permission:banners.manage,settings.manage');
+        Route::patch('/cms-settings', [AdminBannerController::class, 'updateCmsSettings'])
+            ->middleware('permission:banners.manage,settings.manage');
+        Route::apiResource('pages', AdminPageController::class)
+            ->middleware('permission:banners.manage');
+        Route::apiResource('media', AdminMediaController::class)
+            ->only(['index', 'store', 'update', 'destroy'])
+            ->parameters(['media' => 'media'])
+            ->middleware('permission:banners.manage,products.manage');
 
         // Customers CRUD
         Route::get('/customers', [AdminCustomerController::class, 'index'])

@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Edit3, Trash2, ShieldAlert, Package } from 'lucide-react';
+import { Plus, Edit3, Trash2, ShieldAlert, Package, Star } from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
 import { Button } from '../../components/ui/Button';
 import { ActionMenu } from '../../components/ui/ActionMenu';
@@ -24,13 +24,14 @@ import { extractApiError } from '../../services/api-client';
 import { useAdminCurrency } from '../../hooks/useAdminCurrency';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useAdminToastStore } from '../../stores/admin-toast-store';
-import type { Product } from '../../types/admin';
+import type { Category, Product } from '../../types/admin';
 
 interface EditableVariantRow {
   id?: number;
   sku: string;
   barcode: string;
   variant_name: string;
+  size_or_shade: string;
   cost_price: string;
   selling_price: string;
   sale_price: string;
@@ -38,7 +39,39 @@ interface EditableVariantRow {
   is_active: boolean;
 }
 
+const SKIN_TYPE_PRESETS = ['oily', 'dry', 'sensitive', 'acne-prone', 'combination', 'normal'] as const;
+const SKIN_CONCERN_PRESETS = [
+  'dryness',
+  'acne',
+  'oiliness',
+  'pores',
+  'redness',
+  'sun_damage',
+  'dullness',
+  'dehydration',
+  'fine_lines',
+  'uneven_tone',
+] as const;
+
 type ProductTab = 'basics' | 'formulation' | 'variants';
+
+function flattenCategories(cats: Category[]): Category[] {
+  const flat: Category[] = [];
+  const seen = new Set<number>();
+  for (const c of cats) {
+    if (!seen.has(c.id)) {
+      seen.add(c.id);
+      flat.push(c);
+    }
+    for (const child of c.children ?? []) {
+      if (!seen.has(child.id)) {
+        seen.add(child.id);
+        flat.push(child);
+      }
+    }
+  }
+  return flat;
+}
 
 export function ProductsManagementPage() {
   const { formatMoney } = useAdminCurrency();
@@ -58,9 +91,10 @@ export function ProductsManagementPage() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
 
-  // Form states
+  // Basics & media states
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
+  const [productSku, setProductSku] = useState('');
   const [brandId, setBrandId] = useState<number>(0);
   const [categoryId, setCategoryId] = useState<number>(0);
   const [countryOfOrigin, setCountryOfOrigin] = useState('South Korea');
@@ -70,17 +104,21 @@ export function ProductsManagementPage() {
   const [shortDescription, setShortDescription] = useState('');
   const [description, setDescription] = useState('');
 
-  // Beauty fields
+  // Multi-image gallery states
+  const [imageUrl, setImageUrl] = useState('');
+  const [extraImageUrls, setExtraImageUrls] = useState<string[]>([]);
+  const [newGalleryUrl, setNewGalleryUrl] = useState('');
+  const [removedImageIds, setRemovedImageIds] = useState<number[]>([]);
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [initialImageUrl, setInitialImageUrl] = useState('');
+
+  // Formulation fields
   const [skinTypesText, setSkinTypesText] = useState('dry, normal, sensitive');
   const [skinConcernsText, setSkinConcernsText] = useState('dryness, dullness');
   const [benefitsText, setBenefitsText] = useState('Deep hydration, Barrier repair');
   const [ingredients, setIngredients] = useState('');
   const [howToUse, setHowToUse] = useState('');
   const [precautions, setPrecautions] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
-  const [initialImageUrl, setInitialImageUrl] = useState('');
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState('');
 
   // Variants
   const [variants, setVariants] = useState<EditableVariantRow[]>([
@@ -88,6 +126,7 @@ export function ProductsManagementPage() {
       sku: '',
       barcode: '',
       variant_name: '50ml Standard',
+      size_or_shade: '50ml',
       cost_price: '8.00',
       selling_price: '16.00',
       sale_price: '',
@@ -106,7 +145,10 @@ export function ProductsManagementPage() {
     queryKey: ['admin-categories-all'],
     queryFn: () => categoryApi.getCategories(),
   });
-  const categories = categoriesData?.categories ?? [];
+  const categories = useMemo(
+    () => flattenCategories(categoriesData?.categories ?? []),
+    [categoriesData?.categories]
+  );
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-products', { search, categoryFilter, brandFilter, statusFilter, page }],
@@ -121,11 +163,44 @@ export function ProductsManagementPage() {
       }),
   });
 
+  const activeSkinTypesSet = useMemo(
+    () =>
+      new Set(
+        skinTypesText
+          .split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean)
+      ),
+    [skinTypesText]
+  );
+
+  const activeSkinConcernsSet = useMemo(
+    () =>
+      new Set(
+        skinConcernsText
+          .split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean)
+      ),
+    [skinConcernsText]
+  );
+
+  const toggleToken = (currentText: string, setter: (v: string) => void, token: string) => {
+    const items = currentText
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    const exists = items.includes(token);
+    const next = exists ? items.filter((i) => i !== token) : [...items, token];
+    setter(next.join(', '));
+  };
+
   const openCreateModal = () => {
     setEditingProduct(null);
     setActiveTab('basics');
     setName('');
     setSlug('');
+    setProductSku('');
     setBrandId(brands[0]?.id ?? 1);
     setCategoryId(categories[0]?.id ?? 1);
     setCountryOfOrigin('South Korea');
@@ -136,19 +211,22 @@ export function ProductsManagementPage() {
     setDescription('');
     setSkinTypesText('dry, normal, sensitive');
     setSkinConcernsText('dryness');
-    setBenefitsText('Hydration');
+    setBenefitsText('Deep hydration');
     setIngredients('');
     setHowToUse('');
     setPrecautions('');
     setImageUrl('');
     setInitialImageUrl('');
-    setImageFile(null);
-    setImagePreviewUrl('');
+    setExtraImageUrls([]);
+    setNewGalleryUrl('');
+    setRemovedImageIds([]);
+    setImageFiles([]);
     setVariants([
       {
         sku: `NT-SKU-${Date.now().toString().slice(-5)}`,
         barcode: '',
         variant_name: '50ml Standard',
+        size_or_shade: '50ml',
         cost_price: '9.00',
         selling_price: '18.00',
         sale_price: '',
@@ -164,6 +242,7 @@ export function ProductsManagementPage() {
     setActiveTab('basics');
     setName(product.name);
     setSlug(product.slug);
+    setProductSku(product.sku ?? '');
     setBrandId(product.brand?.id ?? brands[0]?.id ?? 1);
     setCategoryId(product.category?.id ?? categories[0]?.id ?? 1);
     setCountryOfOrigin(product.country_of_origin);
@@ -182,14 +261,17 @@ export function ProductsManagementPage() {
       product.images?.find((img) => img.is_primary)?.url ?? product.images?.[0]?.url ?? '';
     setImageUrl(primaryUrl);
     setInitialImageUrl(primaryUrl);
-    setImageFile(null);
-    setImagePreviewUrl(primaryUrl);
+    setExtraImageUrls([]);
+    setNewGalleryUrl('');
+    setRemovedImageIds([]);
+    setImageFiles([]);
     setVariants(
       (product.variants ?? []).map((v) => ({
         id: v.id,
         sku: v.sku,
         barcode: v.barcode ?? '',
         variant_name: v.variant_name,
+        size_or_shade: String(v.attributes?.size ?? v.attributes?.shade ?? ''),
         cost_price: v.cost_price ?? '0.00',
         selling_price: v.selling_price,
         sale_price: v.sale_price ?? '',
@@ -207,6 +289,7 @@ export function ProductsManagementPage() {
         category_id: Number(categoryId),
         name: name.trim(),
         slug: slug.trim() || undefined,
+        sku: productSku.trim() || undefined,
         country_of_origin: countryOfOrigin.trim(),
         manufacturer: manufacturer.trim() || undefined,
         status,
@@ -236,25 +319,48 @@ export function ProductsManagementPage() {
           sku: v.sku.trim(),
           barcode: v.barcode.trim() || undefined,
           variant_name: v.variant_name.trim(),
+          attributes: v.size_or_shade.trim() ? { size: v.size_or_shade.trim() } : undefined,
           cost_price: v.cost_price,
           selling_price: v.selling_price,
           sale_price: v.sale_price.trim() ? v.sale_price.trim() : null,
           low_stock_threshold: Number(v.low_stock_threshold) || 5,
           is_active: v.is_active,
         })),
+        sync_variants: Boolean(editingProduct),
       };
 
-      if (imageFile) {
-        payload.image_files = [imageFile];
-        if (editingProduct) {
+      const imageObjects: { path: string; alt_text?: string; is_primary?: boolean; sort_order?: number }[] = [];
+      if (imageUrl.trim() && (!editingProduct || imageUrl.trim() !== initialImageUrl.trim())) {
+        imageObjects.push({
+          path: imageUrl.trim(),
+          alt_text: name.trim(),
+          is_primary: true,
+          sort_order: 1,
+        });
+      }
+      extraImageUrls.forEach((url, idx) => {
+        if (url.trim()) {
+          imageObjects.push({
+            path: url.trim(),
+            alt_text: name.trim(),
+            is_primary: imageObjects.length === 0 && !editingProduct && idx === 0,
+            sort_order: idx + 2,
+          });
+        }
+      });
+
+      if (removedImageIds.length > 0) {
+        payload.remove_image_ids = removedImageIds;
+      }
+
+      if (imageFiles.length > 0) {
+        payload.image_files = imageFiles;
+        if (editingProduct && imageUrl.trim() !== initialImageUrl.trim()) {
           payload.replace_images = true;
         }
-      } else if (
-        imageUrl.trim() &&
-        (!editingProduct || imageUrl.trim() !== initialImageUrl.trim())
-      ) {
-        payload.images = [{ path: imageUrl.trim(), alt_text: name.trim(), is_primary: true }];
-        if (editingProduct) {
+      } else if (imageObjects.length > 0) {
+        payload.images = imageObjects;
+        if (editingProduct && imageUrl.trim() !== initialImageUrl.trim() && extraImageUrls.length === 0) {
           payload.replace_images = true;
         }
       }
@@ -266,10 +372,14 @@ export function ProductsManagementPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-products'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-inventory-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-products-inventory'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-products-po'] });
       setModalOpen(false);
       pushToast({
         type: 'success',
-        title: editingProduct ? 'Product updated' : 'Product created',
+        title: editingProduct ? 'Product updated & synced' : 'Product created & synced',
       });
     },
     onError: (err) => {
@@ -285,6 +395,7 @@ export function ProductsManagementPage() {
     mutationFn: (id: number) => productApi.deleteProduct(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-products'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
       setDeleteTarget(null);
       pushToast({ type: 'info', title: 'Product archived' });
     },
@@ -332,11 +443,7 @@ export function ProductsManagementPage() {
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden border border-[#E5E9E5] bg-[#F7F8F7]">
               {primaryImage ? (
-                <img
-                  src={primaryImage}
-                  alt={product.name}
-                  className="h-full w-full object-cover"
-                />
+                <img src={primaryImage} alt={product.name} className="h-full w-full object-cover" />
               ) : (
                 <Package className="h-4 w-4 text-[#858B85]" />
               )}
@@ -360,18 +467,14 @@ export function ProductsManagementPage() {
     {
       key: 'category',
       header: 'Category',
-      render: (product) => (
-        <span className="text-[#606760]">{product.category?.name ?? '—'}</span>
-      ),
+      render: (product) => <span className="text-[#606760]">{product.category?.name ?? '—'}</span>,
     },
     {
       key: 'variants',
       header: 'Variants',
       render: (product) => (
         <div>
-          <span className="font-medium text-[#111111]">
-            {product.variants.length} variant(s)
-          </span>
+          <span className="font-medium text-[#111111]">{product.variants.length} variant(s)</span>
           <p className="max-w-[180px] truncate font-mono text-[11px] text-[#858B85]">
             {product.variants.map((v) => v.variant_name).join(', ')}
           </p>
@@ -438,11 +541,15 @@ export function ProductsManagementPage() {
     },
   ];
 
+  const retainedExistingImages = (editingProduct?.images ?? []).filter(
+    (img) => !removedImageIds.includes(img.id)
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Products"
-        subtitle="Manage international skincare & cosmetics catalog, formulation metadata, and variant pricing."
+        subtitle="Manage skincare catalog, multi-photo galleries, skin-type targeting, and variants synced to Web & Mobile."
         actions={
           canManage && (
             <Button onClick={openCreateModal} leftIcon={<Plus className="h-4 w-4" />}>
@@ -475,7 +582,7 @@ export function ProductsManagementPage() {
           <option value="">All Categories</option>
           {categories.map((c) => (
             <option key={c.id} value={c.slug}>
-              {c.name}
+              {c.parent_id ? `↳ ${c.name}` : c.name}
             </option>
           ))}
         </SelectInput>
@@ -578,20 +685,19 @@ export function ProductsManagementPage() {
         }}
       />
 
-      {/* Organized Multi-Tab Product Form Modal */}
+      {/* Multi-Tab Product Form Modal */}
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editingProduct ? `Edit Product: ${editingProduct.name}` : 'Create Beauty Product'}
-        subtitle="Manage catalog metadata, formulation specification, and variant pricing."
+        subtitle="Manage catalog metadata, multi-image gallery, skin targeting, and synced variants."
         maxWidthClass="max-w-4xl"
       >
         <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Inventory Governance Notice */}
           <div className="flex items-start gap-2.5 border border-[#164A36]/20 bg-[#F1F6F3] p-3.5 text-xs">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#164A36]" />
             <p className="text-[#111111]">
-              <strong>Inventory Governance:</strong> Stock quantities cannot be edited directly here—record stock through{' '}
+              <strong>Inventory Governance:</strong> Receive or adjust batch quantities through{' '}
               <Link to="/admin/purchases" className="font-medium text-[#164A36] underline">
                 Purchase Receipts
               </Link>{' '}
@@ -603,11 +709,10 @@ export function ProductsManagementPage() {
             </p>
           </div>
 
-          {/* Section Tabs */}
           <div className="flex border-b border-[#E5E9E5] text-xs font-medium">
             {[
-              { id: 'basics', label: '1. General & Media' },
-              { id: 'formulation', label: '2. Formulation Details' },
+              { id: 'basics', label: '1. General & Multi-Media' },
+              { id: 'formulation', label: '2. Skin Types & Formulation' },
               { id: 'variants', label: `3. Variants & Pricing (${variants.length})` },
             ].map((tab) => (
               <button
@@ -653,6 +758,33 @@ export function ProductsManagementPage() {
                   </SelectInput>
                 </FormField>
 
+                <FormField label="Slug (optional)" htmlFor="prod-slug">
+                  <TextInput
+                    id="prod-slug"
+                    value={slug}
+                    onChange={(e) => setSlug(e.target.value)}
+                    placeholder="auto-generated-from-name"
+                  />
+                </FormField>
+
+                <FormField label="Master SKU" htmlFor="prod-sku">
+                  <TextInput
+                    id="prod-sku"
+                    value={productSku}
+                    onChange={(e) => setProductSku(e.target.value)}
+                    placeholder="NT-COSRX-SNAIL96"
+                  />
+                </FormField>
+
+                <FormField label="Country of Origin" htmlFor="prod-origin" required>
+                  <TextInput
+                    id="prod-origin"
+                    required
+                    value={countryOfOrigin}
+                    onChange={(e) => setCountryOfOrigin(e.target.value)}
+                  />
+                </FormField>
+
                 <FormField label="Brand" htmlFor="prod-brand" required>
                   <SelectInput
                     id="prod-brand"
@@ -675,19 +807,10 @@ export function ProductsManagementPage() {
                   >
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name}
+                        {c.parent_id ? `↳ ${c.name}` : c.name}
                       </option>
                     ))}
                   </SelectInput>
-                </FormField>
-
-                <FormField label="Country of Origin" htmlFor="prod-origin" required>
-                  <TextInput
-                    id="prod-origin"
-                    required
-                    value={countryOfOrigin}
-                    onChange={(e) => setCountryOfOrigin(e.target.value)}
-                  />
                 </FormField>
 
                 <FormField label="Manufacturer" htmlFor="prod-mfg">
@@ -697,73 +820,134 @@ export function ProductsManagementPage() {
                     onChange={(e) => setManufacturer(e.target.value)}
                   />
                 </FormField>
+              </div>
 
-                <div className="sm:col-span-2 space-y-2">
-                  <div className="flex items-end gap-3">
-                    <div className="flex-1">
-                      <FormField label="Primary Image URL" htmlFor="prod-img">
-                        <TextInput
-                          id="prod-img"
-                          value={imageUrl}
-                          onChange={(e) => {
-                            setImageUrl(e.target.value);
-                            if (!imageFile) {
-                              setImagePreviewUrl(e.target.value);
-                            }
-                          }}
-                          placeholder="https://... (or upload image below)"
-                        />
-                      </FormField>
-                    </div>
-                    {(imagePreviewUrl || imageUrl) && (
-                      <div className="h-10 w-10 shrink-0 overflow-hidden border border-[#E5E9E5] bg-[#F7F8F7]">
-                        <img
-                          src={imagePreviewUrl || imageUrl}
-                          alt="Preview"
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#606760]">
-                    <label
-                      htmlFor="prod-img-file"
-                      className="cursor-pointer border border-[#D4DBD4] bg-[#F7F8F7] px-2.5 py-1 font-medium text-[#111111] transition-colors hover:border-[#164A36]"
-                    >
-                      {imageFile ? `Selected: ${imageFile.name}` : 'Upload Image File (JPG/PNG/WebP)'}
-                    </label>
-                    <input
-                      id="prod-img-file"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      className="sr-only"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0] ?? null;
-                        setImageFile(file);
-                        if (file) {
-                          setImagePreviewUrl(URL.createObjectURL(file));
-                        } else {
-                          setImagePreviewUrl(imageUrl);
-                        }
-                      }}
-                    />
-                    {imageFile && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setImageFile(null);
-                          setImagePreviewUrl(imageUrl);
-                        }}
-                        className="text-red-700 hover:underline"
+              <FormField label="Short Description (Shown on Storefront Hero / Subtitles)" htmlFor="prod-short">
+                <TextInput
+                  id="prod-short"
+                  value={shortDescription}
+                  onChange={(e) => setShortDescription(e.target.value)}
+                  placeholder="96% snail mucin essence for luminous barrier repair..."
+                />
+              </FormField>
+
+              {/* Multi-Image Gallery Section */}
+              <div className="space-y-3 border border-[#E5E9E5] bg-[#F7F8F7] p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#606760]">
+                  Product Media Gallery
+                </p>
+
+                {retainedExistingImages.length > 0 && (
+                  <div className="flex flex-wrap gap-2.5">
+                    {retainedExistingImages.map((img) => (
+                      <div
+                        key={img.id}
+                        className="relative h-16 w-16 overflow-hidden border border-[#E5E9E5] bg-white"
                       >
-                        Clear upload
-                      </button>
-                    )}
+                        <img src={img.url} alt={img.alt_text ?? name} className="h-full w-full object-cover" />
+                        {img.is_primary && (
+                          <span className="absolute left-0 top-0 bg-[#164A36] p-0.5 text-white">
+                            <Star className="h-2.5 w-2.5" />
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setRemovedImageIds((prev) => [...prev, img.id])}
+                          title="Remove photo"
+                          className="absolute bottom-0 right-0 bg-red-700 px-1 py-0.5 text-[9px] text-white"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
                   </div>
+                )}
+
+                <FormField label="Primary Image URL" htmlFor="prod-img">
+                  <TextInput
+                    id="prod-img"
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    placeholder="https://... (sets/replaces primary image)"
+                  />
+                </FormField>
+
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="min-w-[200px] flex-1">
+                    <FormField label="Add Extra Gallery Photo URL" htmlFor="prod-extra-img">
+                      <TextInput
+                        id="prod-extra-img"
+                        value={newGalleryUrl}
+                        onChange={(e) => setNewGalleryUrl(e.target.value)}
+                        placeholder="https://..."
+                      />
+                    </FormField>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      if (!newGalleryUrl.trim()) return;
+                      setExtraImageUrls((prev) => [...prev, newGalleryUrl.trim()]);
+                      setNewGalleryUrl('');
+                    }}
+                  >
+                    + Add URL
+                  </Button>
+                </div>
+
+                {extraImageUrls.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {extraImageUrls.map((url, idx) => (
+                      <span
+                        key={`${url}-${idx}`}
+                        className="inline-flex items-center gap-1.5 border border-[#E5E9E5] bg-white px-2 py-1 text-[11px]"
+                      >
+                        <span className="max-w-[160px] truncate">{url}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExtraImageUrls((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-red-700"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#606760]">
+                  <label
+                    htmlFor="prod-img-file"
+                    className="cursor-pointer border border-[#D4DBD4] bg-white px-2.5 py-1 font-medium text-[#111111] transition-colors hover:border-[#164A36]"
+                  >
+                    {imageFiles.length > 0
+                      ? `Selected ${imageFiles.length} file(s)`
+                      : 'Upload Multi-Image Files (JPG/PNG/WebP)'}
+                  </label>
+                  <input
+                    id="prod-img-file"
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    onChange={(e) => setImageFiles(Array.from(e.target.files ?? []))}
+                  />
+                  {imageFiles.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setImageFiles([])}
+                      className="text-red-700 hover:underline"
+                    >
+                      Clear uploads
+                    </button>
+                  )}
                 </div>
               </div>
 
-              <FormField label="Description" htmlFor="prod-desc">
+              <FormField label="Full Description" htmlFor="prod-desc">
                 <TextareaInput
                   id="prod-desc"
                   rows={3}
@@ -779,44 +963,80 @@ export function ProductsManagementPage() {
                   onChange={(e) => setIsFeatured(e.target.checked)}
                   className="h-4 w-4 accent-[#164A36]"
                 />
-                <span>Highlight as Featured Product on Storefront</span>
+                <span>Highlight as Featured Product on Web & Mobile</span>
               </label>
             </div>
           )}
 
           {activeTab === 'formulation' && (
             <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <FormField
-                  label="Skin Types (Comma separated)"
-                  htmlFor="prod-skintypes"
-                  hint="e.g. dry, oily, combination, sensitive, normal"
-                >
-                  <TextInput
-                    id="prod-skintypes"
-                    value={skinTypesText}
-                    onChange={(e) => setSkinTypesText(e.target.value)}
-                  />
-                </FormField>
-                <FormField
-                  label="Skin Concerns (Comma separated)"
-                  htmlFor="prod-concerns"
-                  hint="e.g. dryness, redness, sun_damage"
-                >
-                  <TextInput
-                    id="prod-concerns"
-                    value={skinConcernsText}
-                    onChange={(e) => setSkinConcernsText(e.target.value)}
-                  />
-                </FormField>
-                <FormField label="Key Benefits (Comma separated)" htmlFor="prod-benefits">
-                  <TextInput
-                    id="prod-benefits"
-                    value={benefitsText}
-                    onChange={(e) => setBenefitsText(e.target.value)}
-                  />
-                </FormField>
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-[#111111]">
+                  Quick-Select Skin Types (Synced with Web & Mobile Shop Filters)
+                </p>
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {SKIN_TYPE_PRESETS.map((st) => {
+                    const active = activeSkinTypesSet.has(st);
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => toggleToken(skinTypesText, setSkinTypesText, st)}
+                        className={`border px-2.5 py-1 text-[11px] font-medium capitalize transition-colors ${
+                          active
+                            ? 'border-[#164A36] bg-[#164A36] text-white'
+                            : 'border-[#E5E9E5] bg-white text-[#606760] hover:border-[#164A36]'
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    );
+                  })}
+                </div>
+                <TextInput
+                  id="prod-skintypes"
+                  value={skinTypesText}
+                  onChange={(e) => setSkinTypesText(e.target.value)}
+                />
               </div>
+
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-[#111111]">
+                  Quick-Select Skin Concerns
+                </p>
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {SKIN_CONCERN_PRESETS.map((sc) => {
+                    const active = activeSkinConcernsSet.has(sc);
+                    return (
+                      <button
+                        key={sc}
+                        type="button"
+                        onClick={() => toggleToken(skinConcernsText, setSkinConcernsText, sc)}
+                        className={`border px-2.5 py-1 text-[11px] font-medium capitalize transition-colors ${
+                          active
+                            ? 'border-[#164A36] bg-[#164A36] text-white'
+                            : 'border-[#E5E9E5] bg-white text-[#606760] hover:border-[#164A36]'
+                        }`}
+                      >
+                        {sc.replace('_', ' ')}
+                      </button>
+                    );
+                  })}
+                </div>
+                <TextInput
+                  id="prod-concerns"
+                  value={skinConcernsText}
+                  onChange={(e) => setSkinConcernsText(e.target.value)}
+                />
+              </div>
+
+              <FormField label="Key Benefits (Comma separated)" htmlFor="prod-benefits">
+                <TextInput
+                  id="prod-benefits"
+                  value={benefitsText}
+                  onChange={(e) => setBenefitsText(e.target.value)}
+                />
+              </FormField>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <FormField label="Full Ingredients" htmlFor="prod-ingredients">
@@ -851,7 +1071,7 @@ export function ProductsManagementPage() {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-xs text-[#606760]">
-                  Define separate SKU, size/shade label, and USD pricing per variant.
+                  Define separate SKU, barcode, size/shade, and USD pricing per variant.
                 </p>
                 <Button
                   size="sm"
@@ -864,6 +1084,7 @@ export function ProductsManagementPage() {
                         sku: `NT-VAR-${Date.now().toString().slice(-4)}`,
                         barcode: '',
                         variant_name: 'New Size / Shade',
+                        size_or_shade: '',
                         cost_price: '8.00',
                         selling_price: '16.00',
                         sale_price: '',
@@ -881,7 +1102,7 @@ export function ProductsManagementPage() {
                 {variants.map((v, idx) => (
                   <div
                     key={idx}
-                    className="grid grid-cols-2 gap-3 border border-[#E5E9E5] bg-[#F7F8F7] p-3.5 sm:grid-cols-6"
+                    className="grid grid-cols-2 gap-3 border border-[#E5E9E5] bg-[#F7F8F7] p-3.5 sm:grid-cols-4"
                   >
                     <FormField label="Variant Name" required>
                       <TextInput
@@ -903,6 +1124,27 @@ export function ProductsManagementPage() {
                           copy[idx].sku = e.target.value;
                           setVariants(copy);
                         }}
+                      />
+                    </FormField>
+                    <FormField label="Barcode">
+                      <TextInput
+                        value={v.barcode}
+                        onChange={(e) => {
+                          const copy = [...variants];
+                          copy[idx].barcode = e.target.value;
+                          setVariants(copy);
+                        }}
+                      />
+                    </FormField>
+                    <FormField label="Size / Shade">
+                      <TextInput
+                        value={v.size_or_shade}
+                        onChange={(e) => {
+                          const copy = [...variants];
+                          copy[idx].size_or_shade = e.target.value;
+                          setVariants(copy);
+                        }}
+                        placeholder="50ml or #06"
                       />
                     </FormField>
                     <FormField label="Cost (USD)" required>
@@ -944,17 +1186,19 @@ export function ProductsManagementPage() {
                       />
                     </FormField>
                     <div className="flex items-end justify-between gap-2">
-                      <FormField label="Threshold">
-                        <TextInput
-                          type="number"
-                          value={v.low_stock_threshold}
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 pb-2 text-xs text-[#111111]">
+                        <input
+                          type="checkbox"
+                          checked={v.is_active}
                           onChange={(e) => {
                             const copy = [...variants];
-                            copy[idx].low_stock_threshold = Number(e.target.value);
+                            copy[idx].is_active = e.target.checked;
                             setVariants(copy);
                           }}
+                          className="h-3.5 w-3.5 accent-[#164A36]"
                         />
-                      </FormField>
+                        <span>Active</span>
+                      </label>
                       {variants.length > 1 && (
                         <button
                           type="button"

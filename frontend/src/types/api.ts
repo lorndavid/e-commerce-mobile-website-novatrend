@@ -50,12 +50,53 @@ export interface Category {
 
 export interface Banner {
   id: number;
-  title: string;
+  title: string | null;
+  badge_text?: string | null;
   subtitle: string | null;
+  highlight_text?: string | null;
   image_url: string;
   link_url: string | null;
+  cta_label?: string | null;
+  secondary_cta_label?: string | null;
+  secondary_cta_url?: string | null;
+  text_alignment?: 'left' | 'center' | 'image_only';
+  show_text_overlay?: boolean;
+  overlay_opacity?: number;
   position: string;
   sort_order: number;
+  is_active?: boolean;
+  starts_at?: string | null;
+  ends_at?: string | null;
+}
+
+export interface HomeSectionConfig {
+  key: string;
+  label?: string;
+  visible: boolean;
+  title: string;
+  subtitle: string;
+}
+
+export interface StorefrontCmsCopy {
+  announcement_text: string;
+  announcement_text_km: string;
+  closing_tag: string;
+  closing_headline: string;
+  home_sections?: HomeSectionConfig[];
+}
+
+export interface CmsPageData {
+  id: number;
+  slug: string;
+  eyebrow: string | null;
+  title: string;
+  title_km: string | null;
+  meta_description: string | null;
+  content: string;
+  content_km: string | null;
+  locale: string;
+  is_published: boolean;
+  updated_at?: string | null;
 }
 
 export interface ProductDetailsInfo {
@@ -123,6 +164,7 @@ export interface HomePageData {
     display_currencies: ('USD' | 'KHR')[];
     usd_to_khr_rate: string;
   };
+  cms?: StorefrontCmsCopy;
 }
 
 export interface UserProfile {
@@ -382,4 +424,40 @@ export interface OrderTrackingResponse {
       timestamp: string | null;
     }[];
   }[];
+}
+
+export interface CatalogPulse {
+  catalog_version: string;
+  active_products_count: number;
+  usd_to_khr_rate: string;
+  server_time: string;
+}
+
+export interface AbaExchangeRateInfo {
+  source: string;
+  usd_to_khr_rate: string;
+  buy_rate?: string | null;
+  sell_rate?: string | null;
+  fetched_at: string;
+}
+
+export interface PayWayTransactionDetail {
+  tran_id: string;
+  payment_status_code?: number;
+  payment_status: string;
+  total_amount: string;
+  original_amount?: string;
+  refund_amount?: string;
+  discount_amount?: string;
+  payment_amount?: string;
+  payment_currency?: string;
+  apv?: string | null;
+  transaction_date?: string | null;
+  transaction_operations?: Array<{
+    transaction_type?: string;
+    status?: string;
+    amount?: string;
+    bank_ref?: string;
+    created_date?: string;
+  }>;
 }

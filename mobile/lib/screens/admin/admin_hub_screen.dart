@@ -93,7 +93,9 @@ class _AdminHubScreenState extends State<AdminHubScreen>
       ]);
       if (!mounted) return;
       final brands = results[2] as List<Brand>;
-      final cats = results[3] as List<Category>;
+      final cats = HomePageData.flattenCategoryList(
+        results[3] as List<Category>,
+      );
       setState(() {
         _fxInfo = state.abaExchangeRate;
         _dashboard = results[0] as AdminDashboardData;

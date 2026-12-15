@@ -6,17 +6,17 @@
     --nt-green-dark: #103D2D;
     --nt-green-secondary: #2F7655;
     --nt-green-soft: #F1F6F3;
-    --nt-bg: #F7F8F7;
+    --nt-bg: #FCFDFB;
     --nt-surface: #FFFFFF;
     --nt-hover: #F4F7F5;
-    --nt-text: #111111;
-    --nt-text-secondary: #606760;
-    --nt-text-muted: #858B85;
-    --nt-border: #E5E9E5;
+    --nt-text: #171B18;
+    --nt-text-secondary: #626B64;
+    --nt-text-muted: #929A93;
+    --nt-border: #E7EBE7;
   }
 
   html {
-    font-family: 'Inter', 'Battambang', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Inter', 'Noto Sans Khmer', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     background-color: var(--nt-bg);
     color: var(--nt-text);
   }
@@ -25,7 +25,7 @@
   h2,
   h3,
   h4 {
-    font-family: 'Manrope', 'Inter', 'Battambang', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Manrope', 'Inter', 'Noto Sans Khmer', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
 
   .tabular-nums {
@@ -45,5 +45,20 @@
   :focus-visible {
     outline: 2px solid var(--nt-green);
     outline-offset: 2px;
+  }
+
+  @media print {
+    aside,
+    header,
+    .no-print {
+      display: none !important;
+    }
+
+    body,
+    main {
+      background: #ffffff !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
   }
 }

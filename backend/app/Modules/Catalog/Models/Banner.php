@@ -10,9 +10,17 @@ class Banner extends Model
 {
     protected $fillable = [
         'title',
+        'badge_text',
         'subtitle',
+        'highlight_text',
         'image_path',
         'link_url',
+        'cta_label',
+        'secondary_cta_label',
+        'secondary_cta_url',
+        'text_alignment',
+        'show_text_overlay',
+        'overlay_opacity',
         'position',
         'sort_order',
         'is_active',
@@ -23,6 +31,8 @@ class Banner extends Model
     protected function casts(): array
     {
         return [
+            'show_text_overlay' => 'boolean',
+            'overlay_opacity' => 'integer',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
             'starts_at' => 'datetime',

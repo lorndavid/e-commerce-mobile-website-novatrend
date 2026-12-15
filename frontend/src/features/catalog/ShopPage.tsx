@@ -1,14 +1,26 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowRight,
+  ChevronDown,
+  Droplets,
+  Leaf,
+  Search,
+  Shield,
+  SlidersHorizontal,
+  Sparkles,
+  Sun,
+  Wind,
+  X,
+} from 'lucide-react';
 import { Container } from '../../components/common/Container';
 import { PageMeta } from '../../components/common/PageMeta';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { Pagination } from '../../components/common/Pagination';
 import { Drawer } from '../../components/common/Drawer';
 import { ProductGrid } from '../../components/product/ProductGrid';
-import { ProductGridSkeleton } from '../../components/feedback/LoadingSkeleton';
+import { ProductGridSkeleton, ShopPageSkeleton } from '../../components/feedback/LoadingSkeleton';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { productApi, type ProductQueryFilters } from '../../services/product-api';
@@ -16,10 +28,20 @@ import { brandApi } from '../../services/brand-api';
 import { categoryApi } from '../../services/category-api';
 import { extractApiErrorMessage } from '../../services/api-client';
 import { useTranslation } from '../../hooks/useTranslation';
-import { cleanCatalogLabel } from '../../utils/visuals';
+import { cleanCatalogLabel, handleImageFallback, resolveCategoryImage } from '../../utils/visuals';
+import { buildShopProductsQueryKey, prefetchShopPath } from '../../utils/prefetch';
 
-const SKIN_TYPES = ['dry', 'oily', 'combination', 'sensitive', 'normal'];
+const SKIN_TYPES = [
+  { value: 'oily', label: 'Oily', subtitle: 'Oil-control & light gel', icon: Wind },
+  { value: 'dry', label: 'Dry', subtitle: 'Deep hydration & ceramide', icon: Droplets },
+  { value: 'sensitive', label: 'Sensitive', subtitle: 'Fragrance-free & calm', icon: Leaf },
+  { value: 'acne-prone', label: 'Acne-Prone', subtitle: 'BHA pore clarifying', icon: Sparkles },
+  { value: 'combination', label: 'Combination', subtitle: 'Balanced hydration', icon: Sun },
+  { value: 'normal', label: 'Normal', subtitle: 'Daily radiance care', icon: Shield },
+] as const;
+
 const SKIN_CONCERNS = [
+  { value: 'acne', label: 'Acne & Breakouts' },
   { value: 'dryness', label: 'Dryness & Dehydration' },
   { value: 'dullness', label: 'Dullness' },
   { value: 'redness', label: 'Redness & Sensitivity' },
@@ -32,15 +54,37 @@ type FilterGroupKey = 'category' | 'brand' | 'skinType' | 'concern' | 'price';
 
 export function ShopPage() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
-  const [inStockOnly, setInStockOnly] = useState(false);
   const itemsSectionRef = useRef<HTMLDivElement>(null);
+
+  const search = searchParams.get('search') ?? '';
+  const [searchInput, setSearchInput] = useState(search);
+
+  useEffect(() => {
+    setSearchInput(search);
+  }, [search]);
+
+  useEffect(() => {
+    if (searchInput === search) return;
+    const handle = window.setTimeout(() => {
+      const next = new URLSearchParams(searchParams);
+      if (searchInput.trim()) {
+        next.set('search', searchInput.trim());
+      } else {
+        next.delete('search');
+      }
+      next.delete('page');
+      setSearchParams(next);
+    }, 280);
+    return () => window.clearTimeout(handle);
+  }, [searchInput, search, searchParams, setSearchParams]);
 
   const [openGroups, setOpenGroups] = useState<Record<FilterGroupKey, boolean>>({
     category: true,
     brand: true,
-    skinType: false,
+    skinType: true,
     concern: false,
     price: false,
   });
@@ -49,7 +93,6 @@ export function ShopPage() {
     setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const search = searchParams.get('search') ?? '';
   const category = searchParams.get('category') ?? '';
   const brand = searchParams.get('brand') ?? '';
   const skin_type = searchParams.get('skin_type') ?? '';
@@ -57,28 +100,38 @@ export function ShopPage() {
   const min_price = searchParams.get('min_price') ?? '';
   const max_price = searchParams.get('max_price') ?? '';
   const is_featured = searchParams.get('is_featured') === 'true' ? true : undefined;
+  const in_stock = searchParams.get('in_stock') === 'true';
   const sort = (searchParams.get('sort') as ProductQueryFilters['sort']) || 'newest';
   const page = Number(searchParams.get('page') || 1);
 
   const { data: brands = [] } = useQuery({
     queryKey: ['brands'],
     queryFn: () => brandApi.getBrands(),
-    staleTime: 60_000,
+    staleTime: 120_000,
   });
 
-  const { data: categories = [] } = useQuery({
+  const { data: categories = [], isLoading: categoriesLoading } = useQuery({
     queryKey: ['categories'],
     queryFn: () => categoryApi.getCategories(),
-    staleTime: 60_000,
+    staleTime: 120_000,
   });
 
   const flatCategories = categories.flatMap((c) => [c, ...(c.children ?? [])]);
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: [
-      'products',
-      { search, category, brand, skin_type, skin_concern, min_price, max_price, is_featured, sort, page },
-    ],
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
+    queryKey: buildShopProductsQueryKey({
+      search,
+      category,
+      brand,
+      skin_type,
+      skin_concern,
+      min_price,
+      max_price,
+      is_featured,
+      in_stock,
+      sort,
+      page,
+    }),
     queryFn: () =>
       productApi.getProducts({
         search: search || undefined,
@@ -89,14 +142,17 @@ export function ShopPage() {
         min_price: min_price || undefined,
         max_price: max_price || undefined,
         is_featured,
+        in_stock: in_stock ? true : undefined,
         sort,
         page,
         per_page: 12,
       }),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
   });
 
   const scrollToItems = () => {
-    if (itemsSectionRef.current) {
+    if (typeof itemsSectionRef.current?.scrollIntoView === 'function') {
       itemsSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
@@ -116,14 +172,12 @@ export function ShopPage() {
   };
 
   const clearAllFilters = () => {
-    setInStockOnly(false);
+    setSearchInput('');
     setSearchParams({});
   };
 
-  const rawProducts = data?.products ?? [];
-  const displayedProducts = inStockOnly
-    ? rawProducts.filter((p) => p.variants?.some((v) => v.in_stock && v.available_quantity > 0))
-    : rawProducts;
+  const displayedProducts = data?.products ?? [];
+  const totalCount = data?.meta?.total ?? displayedProducts.length;
 
   const activeFilterChips: { key: string; label: string }[] = [];
   if (search) activeFilterChips.push({ key: 'search', label: `"${search}"` });
@@ -135,7 +189,10 @@ export function ShopPage() {
     const brandName = cleanCatalogLabel(brands.find((b) => b.slug === brand)?.name ?? brand);
     activeFilterChips.push({ key: 'brand', label: brandName });
   }
-  if (skin_type) activeFilterChips.push({ key: 'skin_type', label: `Skin: ${skin_type}` });
+  if (skin_type) {
+    const stLabel = SKIN_TYPES.find((s) => s.value === skin_type)?.label ?? skin_type;
+    activeFilterChips.push({ key: 'skin_type', label: `Skin: ${stLabel}` });
+  }
   if (skin_concern) {
     const concernLabel =
       SKIN_CONCERNS.find((sc) => sc.value === skin_concern)?.label ?? skin_concern;
@@ -144,6 +201,11 @@ export function ShopPage() {
   if (min_price) activeFilterChips.push({ key: 'min_price', label: `Min $${min_price}` });
   if (max_price) activeFilterChips.push({ key: 'max_price', label: `Max $${max_price}` });
   if (is_featured) activeFilterChips.push({ key: 'is_featured', label: 'Best Sellers' });
+  if (in_stock) activeFilterChips.push({ key: 'in_stock', label: t.shop.inStockOnly });
+
+  const hasAnyActiveFilter = activeFilterChips.length > 0;
+
+  const mosaicTiles = flatCategories.slice(0, 6);
 
   const renderCollapsibleHeader = (key: FilterGroupKey, label: string) => (
     <button
@@ -152,11 +214,11 @@ export function ShopPage() {
       onClick={() => toggleGroup(key)}
       className="flex w-full items-center justify-between py-1 text-left"
     >
-      <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#171B18]">
         {label}
       </span>
       <ChevronDown
-        className={`h-3.5 w-3.5 text-[#858B85] transition-transform duration-200 ${
+        className={`h-3.5 w-3.5 text-[#929A93] transition-transform duration-200 ${
           openGroups[key] ? 'rotate-180 text-[#164A36]' : ''
         }`}
       />
@@ -165,29 +227,41 @@ export function ShopPage() {
 
   const renderFilterControls = (fromMobileDrawer = false) => (
     <div className="space-y-4">
-      {/* Search Keyword */}
       <div>
         <label
           htmlFor={fromMobileDrawer ? 'shop-search-mobile' : 'shop-search-input'}
-          className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]"
+          className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#171B18]"
         >
           {t.shop.search}
         </label>
         <div className="relative mt-2">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#858B85]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#929A93]" />
           <input
             id={fromMobileDrawer ? 'shop-search-mobile' : 'shop-search-input'}
             type="search"
-            value={search}
-            onChange={(e) => updateFilter('search', e.target.value)}
-            placeholder="Search products or brands..."
-            className="h-9 w-full rounded-lg border border-[#E7EAE7] bg-white pl-9 pr-3 text-xs text-[#111111] placeholder:text-[#858B85] focus:border-[#164A36] focus:outline-none"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search products or ingredients..."
+            className="h-9 w-full rounded-xl border border-[#E7EBE7] bg-white pl-9 pr-8 text-xs text-[#171B18] placeholder:text-[#929A93] focus:border-[#164A36] focus:outline-none"
           />
+          {searchInput && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchInput('');
+                updateFilter('search', '');
+              }}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#929A93] hover:text-[#171B18]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
       {/* Category Filter */}
-      <div className="border-t border-[#E7EAE7] pt-3.5">
+      <div className="border-t border-[#E7EBE7] pt-3.5">
         {renderCollapsibleHeader('category', t.shop.category)}
         {openGroups.category && (
           <div className="mt-2.5 flex flex-col gap-1">
@@ -196,8 +270,8 @@ export function ShopPage() {
               onClick={() => updateFilter('category', '', true)}
               className={`rounded-lg px-2.5 py-1 text-left text-xs transition-colors ${
                 !category
-                  ? 'bg-[#F1F6F3] font-medium text-[#164A36]'
-                  : 'text-[#5F665F] hover:bg-[#F4F7F5] hover:text-[#111111]'
+                  ? 'bg-[#F1F6F3] font-semibold text-[#164A36]'
+                  : 'text-[#626B64] hover:bg-[#F7F9F7] hover:text-[#171B18]'
               }`}
             >
               {t.shop.allCategories}
@@ -209,8 +283,8 @@ export function ShopPage() {
                 onClick={() => updateFilter('category', cat.slug, true)}
                 className={`rounded-lg px-2.5 py-1 text-left text-xs transition-colors ${
                   category === cat.slug
-                    ? 'bg-[#F1F6F3] font-medium text-[#164A36]'
-                    : 'text-[#5F665F] hover:bg-[#F4F7F5] hover:text-[#111111]'
+                    ? 'bg-[#F1F6F3] font-semibold text-[#164A36]'
+                    : 'text-[#626B64] hover:bg-[#F7F9F7] hover:text-[#171B18]'
                 }`}
               >
                 {cat.parent_id ? `— ${cat.name}` : cat.name}
@@ -221,7 +295,7 @@ export function ShopPage() {
       </div>
 
       {/* Brand Filter */}
-      <div className="border-t border-[#E7EAE7] pt-3.5">
+      <div className="border-t border-[#E7EBE7] pt-3.5">
         {renderCollapsibleHeader('brand', t.shop.brand)}
         {openGroups.brand && (
           <div className="mt-2.5 flex flex-col gap-1">
@@ -230,8 +304,8 @@ export function ShopPage() {
               onClick={() => updateFilter('brand', '', true)}
               className={`rounded-lg px-2.5 py-1 text-left text-xs transition-colors ${
                 !brand
-                  ? 'bg-[#F1F6F3] font-medium text-[#164A36]'
-                  : 'text-[#5F665F] hover:bg-[#F4F7F5] hover:text-[#111111]'
+                  ? 'bg-[#F1F6F3] font-semibold text-[#164A36]'
+                  : 'text-[#626B64] hover:bg-[#F7F9F7] hover:text-[#171B18]'
               }`}
             >
               {t.shop.allBrands}
@@ -243,8 +317,8 @@ export function ShopPage() {
                 onClick={() => updateFilter('brand', b.slug, true)}
                 className={`rounded-lg px-2.5 py-1 text-left text-xs transition-colors ${
                   brand === b.slug
-                    ? 'bg-[#F1F6F3] font-medium text-[#164A36]'
-                    : 'text-[#5F665F] hover:bg-[#F4F7F5] hover:text-[#111111]'
+                    ? 'bg-[#F1F6F3] font-semibold text-[#164A36]'
+                    : 'text-[#626B64] hover:bg-[#F7F9F7] hover:text-[#171B18]'
                 }`}
               >
                 {cleanCatalogLabel(b.name)}
@@ -255,22 +329,24 @@ export function ShopPage() {
       </div>
 
       {/* Skin Type Filter */}
-      <div className="border-t border-[#E7EAE7] pt-3.5">
+      <div className="border-t border-[#E7EBE7] pt-3.5">
         {renderCollapsibleHeader('skinType', t.shop.skinType)}
         {openGroups.skinType && (
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {SKIN_TYPES.map((st) => (
               <button
-                key={st}
+                key={st.value}
                 type="button"
-                onClick={() => updateFilter('skin_type', skin_type === st ? '' : st, true)}
-                className={`rounded-full border px-2.5 py-1 text-xs capitalize transition-colors ${
-                  skin_type === st
+                onClick={() =>
+                  updateFilter('skin_type', skin_type === st.value ? '' : st.value, true)
+                }
+                className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                  skin_type === st.value
                     ? 'border-[#164A36] bg-[#164A36] text-white'
-                    : 'border-[#E7EAE7] bg-white text-[#5F665F] hover:border-[#164A36] hover:text-[#111111]'
+                    : 'border-[#E7EBE7] bg-white text-[#626B64] hover:border-[#164A36] hover:text-[#171B18]'
                 }`}
               >
-                {st}
+                {st.label}
               </button>
             ))}
           </div>
@@ -278,7 +354,7 @@ export function ShopPage() {
       </div>
 
       {/* Skin Concern Filter */}
-      <div className="border-t border-[#E7EAE7] pt-3.5">
+      <div className="border-t border-[#E7EBE7] pt-3.5">
         {renderCollapsibleHeader('concern', t.shop.skinConcern)}
         {openGroups.concern && (
           <div className="mt-2.5 flex flex-col gap-1">
@@ -291,8 +367,8 @@ export function ShopPage() {
                 }
                 className={`rounded-lg px-2.5 py-1 text-left text-xs transition-colors ${
                   skin_concern === sc.value
-                    ? 'bg-[#F1F6F3] font-medium text-[#164A36]'
-                    : 'text-[#5F665F] hover:bg-[#F4F7F5] hover:text-[#111111]'
+                    ? 'bg-[#F1F6F3] font-semibold text-[#164A36]'
+                    : 'text-[#626B64] hover:bg-[#F7F9F7] hover:text-[#171B18]'
                 }`}
               >
                 {sc.label}
@@ -303,7 +379,7 @@ export function ShopPage() {
       </div>
 
       {/* Price Range */}
-      <div className="border-t border-[#E7EAE7] pt-3.5">
+      <div className="border-t border-[#E7EBE7] pt-3.5">
         {renderCollapsibleHeader('price', t.shop.priceRange)}
         {openGroups.price && (
           <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -314,7 +390,7 @@ export function ShopPage() {
               aria-label="Minimum price USD"
               value={min_price}
               onChange={(e) => updateFilter('min_price', e.target.value)}
-              className="h-9 rounded-lg border border-[#E7EAE7] bg-white px-2.5 text-xs text-[#111111] focus:border-[#164A36] focus:outline-none"
+              className="h-9 rounded-xl border border-[#E7EBE7] bg-white px-2.5 text-xs text-[#171B18] focus:border-[#164A36] focus:outline-none"
             />
             <input
               type="number"
@@ -323,29 +399,29 @@ export function ShopPage() {
               aria-label="Maximum price USD"
               value={max_price}
               onChange={(e) => updateFilter('max_price', e.target.value)}
-              className="h-9 rounded-lg border border-[#E7EAE7] bg-white px-2.5 text-xs text-[#111111] focus:border-[#164A36] focus:outline-none"
+              className="h-9 rounded-xl border border-[#E7EBE7] bg-white px-2.5 text-xs text-[#171B18] focus:border-[#164A36] focus:outline-none"
             />
           </div>
         )}
       </div>
 
       {/* Availability & Actions */}
-      <div className="border-t border-[#E7EAE7] pt-3.5 space-y-3">
-        <label className="flex cursor-pointer items-center gap-2 text-xs text-[#111111]">
+      <div className="space-y-3 border-t border-[#E7EBE7] pt-3.5">
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-[#171B18]">
           <input
             type="checkbox"
-            checked={inStockOnly}
-            onChange={(e) => setInStockOnly(e.target.checked)}
+            checked={in_stock}
+            onChange={(e) => updateFilter('in_stock', e.target.checked ? 'true' : '')}
             className="h-4 w-4 rounded accent-[#164A36]"
           />
           <span>{t.shop.inStockOnly}</span>
         </label>
 
-        {activeFilterChips.length > 0 && (
+        {hasAnyActiveFilter && (
           <button
             type="button"
             onClick={clearAllFilters}
-            className="w-full rounded-lg border border-[#E7EAE7] bg-[#FAFBFA] py-2 text-xs font-medium uppercase tracking-[0.12em] text-[#111111] transition-colors hover:border-[#164A36] hover:bg-[#F4F7F5]"
+            className="w-full rounded-xl border border-[#E7EBE7] bg-[#F7F9F7] py-2 text-xs font-semibold text-[#171B18] transition-colors hover:border-[#164A36]"
           >
             {t.shop.clearAll}
           </button>
@@ -358,71 +434,168 @@ export function ShopPage() {
               setMobileFilterOpen(false);
               requestAnimationFrame(scrollToItems);
             }}
-            className="w-full rounded-full bg-[#164A36] py-2.5 text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D]"
+            className="w-full rounded-full bg-[#164A36] py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#103D2D]"
           >
-            View {displayedProducts.length} Item{displayedProducts.length === 1 ? '' : 's'}
+            View {totalCount} Item{totalCount === 1 ? '' : 's'}
           </button>
         )}
       </div>
     </div>
   );
 
+  if (isLoading && categoriesLoading && !data) {
+    return <ShopPageSkeleton />;
+  }
+
   return (
-    <div className="bg-white py-5 sm:py-7">
+    <div className="bg-[#FCFDFB] py-5 sm:py-7">
       <PageMeta title={t.shop.title} description={t.shop.subtitle} />
 
       <Container>
         <Breadcrumbs items={[{ label: t.shop.title }]} />
 
         {/* Clean Shop Page Header */}
-        <div className="flex flex-col justify-between gap-3 border-b border-[#E7EAE7] pb-4 md:flex-row md:items-end">
+        <div className="flex flex-col justify-between gap-3 border-b border-[#E7EBE7] pb-4 md:flex-row md:items-end">
           <div>
-            <h1 className="font-display text-3xl font-bold uppercase tracking-[-0.01em] text-[#111111] sm:text-4xl">
+            <h1 className="font-display text-3xl font-bold tracking-[-0.02em] text-[#171B18] sm:text-4xl">
               {t.shop.title}
             </h1>
-            <p className="mt-1 text-xs text-[#5F665F] sm:text-sm">{t.shop.subtitle}</p>
+            <p className="mt-1 text-xs text-[#626B64] sm:text-sm">{t.shop.subtitle}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileFilterOpen(true)}
-              className="inline-flex h-9 items-center gap-2 rounded-full border border-[#E7EAE7] bg-white px-4 text-xs font-medium uppercase tracking-[0.12em] text-[#111111] transition-colors hover:border-[#164A36] lg:hidden"
+              className="inline-flex h-9 items-center gap-2 rounded-full border border-[#E7EBE7] bg-white px-4 text-xs font-semibold text-[#171B18] transition-colors hover:border-[#164A36] lg:hidden"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#164A36]" />
               <span>{t.shop.filters}</span>
             </button>
 
             <div className="flex items-center gap-2">
-              <label htmlFor="shop-sort-select" className="text-xs font-medium text-[#5F665F]">
+              <label htmlFor="shop-sort-select" className="text-xs font-medium text-[#626B64]">
                 {t.shop.sortBy}:
               </label>
               <select
                 id="shop-sort-select"
                 value={sort}
                 onChange={(e) => updateFilter('sort', e.target.value, true)}
-                className="h-9 rounded-lg border border-[#E7EAE7] bg-white px-3 text-xs font-medium text-[#111111] focus:border-[#164A36] focus:outline-none"
+                className="h-9 rounded-xl border border-[#E7EBE7] bg-white px-3 text-xs font-medium text-[#171B18] focus:border-[#164A36] focus:outline-none"
               >
                 <option value="newest">{t.shop.sortNewest}</option>
                 <option value="featured">{t.shop.sortFeatured}</option>
                 <option value="price_asc">{t.shop.sortPriceAsc}</option>
                 <option value="price_desc">{t.shop.sortPriceDesc}</option>
                 <option value="name_asc">{t.shop.sortNameAsc}</option>
+                <option value="name_desc">{t.shop.sortNameDesc}</option>
               </select>
             </div>
           </div>
         </div>
 
-        {/* Quick Category Jump Bar & Active Filter Pills */}
+        {/* Minimalist Mobile-Matching Discovery Mosaic + Shop by Skin Type (shown when unfiltered) */}
+        {!hasAnyActiveFilter && (
+          <div className="my-6 space-y-6">
+            {/* Full-Width All Products Banner + 3x2 Mosaic */}
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={scrollToItems}
+                className="group relative flex h-28 w-full items-center justify-between overflow-hidden rounded-[16px] border border-[#E7EBE7] bg-[#164A36] px-6 text-left text-white sm:h-32"
+              >
+                <div>
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8ED6B3]">
+                    Complete Curated Archive
+                  </span>
+                  <h2 className="font-display mt-1 text-2xl font-bold sm:text-3xl">
+                    All Products ({totalCount})
+                  </h2>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-white group-hover:text-[#164A36]">
+                  <span>Browse</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </span>
+              </button>
+
+              {mosaicTiles.length > 0 && (
+                <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+                  {mosaicTiles.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onMouseEnter={() => prefetchShopPath(queryClient, `/shop?category=${cat.slug}`)}
+                      onFocus={() => prefetchShopPath(queryClient, `/shop?category=${cat.slug}`)}
+                      onClick={() => updateFilter('category', cat.slug, true)}
+                      className="group relative aspect-square overflow-hidden rounded-[14px] border border-[#E7EBE7] bg-[#F7F9F7]"
+                    >
+                      <img
+                        src={resolveCategoryImage(cat.slug, cat.image)}
+                        alt={cat.name}
+                        onError={handleImageFallback}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
+                      <span className="absolute inset-x-2 bottom-2.5 text-center text-xs font-semibold text-white">
+                        {cat.name}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Shop by Skin Type Section (Moved cleanly from Home into Shop matching Mobile UI) */}
+            <div className="rounded-[16px] border border-[#E7EBE7] bg-white p-5">
+              <div className="mb-4 flex flex-col justify-between gap-1 sm:flex-row sm:items-end">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#2F7655]">
+                    Personalized Matching
+                  </p>
+                  <h2 className="font-display text-xl font-bold text-[#171B18]">
+                    Shop by Skin Type
+                  </h2>
+                </div>
+                <span className="text-xs text-[#626B64]">
+                  Select your skin profile to filter tailored formulas
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                {SKIN_TYPES.map((st) => {
+                  const Icon = st.icon;
+                  return (
+                    <button
+                      key={st.value}
+                      type="button"
+                      onMouseEnter={() => prefetchShopPath(queryClient, `/shop?skin_type=${st.value}`)}
+                      onFocus={() => prefetchShopPath(queryClient, `/shop?skin_type=${st.value}`)}
+                      onClick={() => updateFilter('skin_type', st.value, true)}
+                      className="group flex flex-col items-start rounded-xl border border-[#E7EBE7] bg-[#F7F9F7] p-3 text-left transition-all hover:border-[#164A36] hover:bg-white"
+                    >
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F1F6F3] text-[#164A36] transition-colors group-hover:bg-[#164A36] group-hover:text-white">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <p className="mt-2.5 text-xs font-semibold text-[#171B18]">{st.label}</p>
+                      <p className="mt-0.5 text-[10px] text-[#626B64]">{st.subtitle}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Quick Category Jump Bar & Server Total */}
         <div className="my-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="scrollbar-hide flex items-center gap-2 overflow-x-auto pb-1">
             <button
               type="button"
               onClick={() => updateFilter('category', '', true)}
-              className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                 !category
                   ? 'border-[#164A36] bg-[#164A36] text-white'
-                  : 'border-[#E7EAE7] bg-white text-[#5F665F] hover:border-[#164A36] hover:text-[#111111]'
+                  : 'border-[#E7EBE7] bg-white text-[#626B64] hover:border-[#164A36] hover:text-[#171B18]'
               }`}
             >
               {t.shop.allCategories}
@@ -431,11 +604,13 @@ export function ShopPage() {
               <button
                 key={cat.id}
                 type="button"
+                onMouseEnter={() => prefetchShopPath(queryClient, `/shop?category=${cat.slug}`)}
+                onFocus={() => prefetchShopPath(queryClient, `/shop?category=${cat.slug}`)}
                 onClick={() => updateFilter('category', cat.slug, true)}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                   category === cat.slug
                     ? 'border-[#164A36] bg-[#164A36] text-white'
-                    : 'border-[#E7EAE7] bg-white text-[#5F665F] hover:border-[#164A36] hover:text-[#111111]'
+                    : 'border-[#E7EBE7] bg-white text-[#626B64] hover:border-[#164A36] hover:text-[#171B18]'
                 }`}
               >
                 {cat.name}
@@ -443,10 +618,15 @@ export function ShopPage() {
             ))}
           </div>
 
-          <span className="text-xs text-[#5F665F]">
-            {t.shop.showingResults}:{' '}
-            <strong className="font-medium text-[#111111]">{displayedProducts.length}</strong>
-          </span>
+          <div className="flex items-center gap-2 text-xs text-[#626B64]">
+            {isFetching && !isLoading && (
+              <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#164A36]" />
+            )}
+            <span>
+              {t.shop.showingResults}:{' '}
+              <strong className="font-semibold tabular-nums text-[#171B18]">{totalCount}</strong>
+            </span>
+          </div>
         </div>
 
         {activeFilterChips.length > 0 && (
@@ -455,7 +635,10 @@ export function ShopPage() {
               <button
                 key={chip.key}
                 type="button"
-                onClick={() => updateFilter(chip.key, '')}
+                onClick={() => {
+                  if (chip.key === 'search') setSearchInput('');
+                  updateFilter(chip.key, '');
+                }}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#164A36]/25 bg-[#F1F6F3] px-3 py-1 text-xs font-medium text-[#164A36] transition-colors hover:border-[#164A36]"
               >
                 <span>{chip.label}</span>
@@ -465,20 +648,19 @@ export function ShopPage() {
             <button
               type="button"
               onClick={clearAllFilters}
-              className="text-xs font-medium text-[#164A36] underline"
+              className="text-xs font-semibold text-[#164A36] underline"
             >
               {t.shop.clearAll}
             </button>
           </div>
         )}
 
-        {/* Main Two-Column Catalog Layout with Sticky Fixed Sidebar */}
+        {/* Two-Column Catalog Layout */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Desktop Sticky Sidebar Filters (stretched aside track + sticky inner rail) */}
           <aside aria-label="Catalog Filters" className="hidden lg:col-span-3 lg:block">
-            <div className="overscroll-contain rounded-xl border border-[#E7EAE7] bg-white p-4 shadow-[0_6px_20px_-14px_rgba(17,17,17,0.12)] lg:sticky lg:top-[76px] lg:max-h-[calc(100vh-92px)] lg:overflow-y-auto">
-              <div className="mb-3 flex items-center justify-between border-b border-[#E7EAE7] pb-2.5">
-                <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#111111]">
+            <div className="overscroll-contain rounded-2xl border border-[#E7EBE7] bg-white p-4 lg:sticky lg:top-[76px] lg:max-h-[calc(100vh-92px)] lg:overflow-y-auto">
+              <div className="mb-3 flex items-center justify-between border-b border-[#E7EBE7] pb-2.5">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#171B18]">
                   {t.shop.filters}
                 </span>
                 <button
@@ -493,14 +675,13 @@ export function ShopPage() {
             </div>
           </aside>
 
-          {/* Product Grid Area */}
           <div
             id="shop-items"
             ref={itemsSectionRef}
             className="scroll-mt-20 lg:col-span-9 lg:min-h-[680px]"
           >
-            {isLoading ? (
-              <ProductGridSkeleton count={8} />
+            {isLoading || (categoriesLoading && !data) ? (
+              <ProductGridSkeleton count={9} />
             ) : isError ? (
               <ErrorState message={extractApiErrorMessage(error)} onRetry={() => refetch()} />
             ) : displayedProducts.length === 0 ? (
@@ -511,7 +692,7 @@ export function ShopPage() {
                   <button
                     type="button"
                     onClick={clearAllFilters}
-                    className="rounded-full bg-[#164A36] px-6 py-2.5 text-xs font-medium uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#103D2D]"
+                    className="rounded-full bg-[#164A36] px-6 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#103D2D]"
                   >
                     {t.shop.clearAll}
                   </button>
@@ -536,7 +717,6 @@ export function ShopPage() {
         </div>
       </Container>
 
-      {/* Mobile Filter Drawer */}
       <Drawer
         isOpen={mobileFilterOpen}
         onClose={() => setMobileFilterOpen(false)}

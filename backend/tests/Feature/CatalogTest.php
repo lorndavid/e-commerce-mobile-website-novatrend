@@ -92,4 +92,33 @@ class CatalogTest extends TestCase
         $listResp->assertStatus(200);
         $this->assertCount(0, $listResp->json('data'));
     }
+
+    public function test_public_catalog_routes_emit_cloudflare_cdn_cache_headers_and_pulse_disables_caching(): void
+    {
+        foreach ([
+            '/api/v1/home',
+            '/api/v1/products',
+            '/api/v1/categories',
+            '/api/v1/brands',
+            '/api/v1/banners',
+            '/api/v1/pages',
+        ] as $endpoint) {
+            $response = $this->getJson($endpoint);
+            $response->assertStatus(200);
+
+            $cacheControl = (string) $response->headers->get('Cache-Control');
+            $this->assertStringContainsString('public', $cacheControl);
+            $this->assertStringContainsString('max-age=60', $cacheControl);
+            $this->assertStringContainsString('s-maxage=300', $cacheControl);
+            $this->assertStringContainsString('stale-while-revalidate=600', $cacheControl);
+
+            $this->assertStringContainsString('max-age=300', (string) $response->headers->get('CDN-Cache-Control'));
+            $this->assertStringContainsString('max-age=300', (string) $response->headers->get('Cloudflare-CDN-Cache-Control'));
+        }
+
+        $pulseResp = $this->getJson('/api/v1/catalog/pulse');
+        $pulseResp->assertStatus(200);
+        $this->assertStringContainsString('no-store', (string) $pulseResp->headers->get('Cache-Control'));
+        $this->assertSame('no-store', $pulseResp->headers->get('CDN-Cache-Control'));
+    }
 }

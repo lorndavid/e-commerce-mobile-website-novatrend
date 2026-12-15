@@ -17,6 +17,7 @@ import 'package:novatrend_mobile/models/user_admin_models.dart';
 import 'package:novatrend_mobile/providers/app_state.dart';
 import 'package:novatrend_mobile/screens/checkout/checkout_screen.dart';
 import 'package:novatrend_mobile/screens/checkout/khqr_checkout_sheet.dart';
+import 'package:novatrend_mobile/screens/home/home_screen.dart';
 import 'package:novatrend_mobile/screens/orders/orders_screen.dart';
 import 'package:novatrend_mobile/services/payway_sdk_adapter.dart';
 import 'package:novatrend_mobile/widgets/common/nova_network_image.dart';
@@ -2092,6 +2093,119 @@ void main() {
       await tester.tap(find.text('Show all orders'));
       await tester.pumpAndSettle();
       expect(find.text('NT-20261214-C7EJPS'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'parses full CMS payload (banners, home_sections, bilingual pages) and renders dynamic HomeScreen',
+        (tester) async {
+      final homeJson = {
+        'banners': [
+          {
+            'id': 88,
+            'title': 'Synced Clinical Glow',
+            'badge_text': 'DERM CMS LIVE',
+            'subtitle': 'Edited from Admin Studio',
+            'highlight_text': 'Centella B5 Complex',
+            'image_url': 'https://cdn.example.com/hero.jpg',
+            'link_url': '/shop?category=serums-essences',
+            'cta_label': 'Discover Now',
+            'text_alignment': 'left',
+            'show_text_overlay': true,
+            'overlay_opacity': 55,
+            'position': 'home_hero',
+            'sort_order': 1,
+          },
+          {
+            'id': 89,
+            'title': '',
+            'image_url': 'https://cdn.example.com/graphic-only.jpg',
+            'link_url': '/shop',
+            'text_alignment': 'image_only',
+            'show_text_overlay': false,
+            'overlay_opacity': 0,
+            'position': 'home_hero',
+            'sort_order': 2,
+          },
+        ],
+        'cms': {
+          'announcement_text': 'Botanical Flash Offer Live',
+          'announcement_text_km': '',
+          'closing_tag': 'PURE CARE',
+          'closing_headline': 'Daily calm from Admin CMS.',
+          'home_sections': [
+            {'key': 'hero', 'visible': true, 'title': '', 'subtitle': ''},
+            {'key': 'promise', 'visible': true, 'title': '', 'subtitle': ''},
+            {'key': 'brands', 'visible': true, 'title': 'Partner Labs CMS', 'subtitle': ''},
+          ],
+        },
+        'featured_brands': [
+          {
+            'id': 1,
+            'name': 'COSRX',
+            'slug': 'cosrx',
+            'country': 'South Korea',
+          },
+        ],
+        'categories': const [],
+        'featured_products': const [],
+        'new_arrivals': const [],
+        'currency_info': {'usd_to_khr_rate': '4100.0000'},
+      };
+
+      final state = AppState(
+        httpClient: MockClient((req) async {
+          if (req.url.path.endsWith('/home')) {
+            return _jsonResponse({'success': true, 'data': homeJson});
+          }
+          if (req.url.path.endsWith('/pages/shipping')) {
+            return _jsonResponse({
+              'success': true,
+              'data': {
+                'id': 2,
+                'slug': 'shipping',
+                'eyebrow': 'COURIER',
+                'title': 'Live Delivery Guide',
+                'title_km': 'គោលការណ៍ដឹកជញ្ជូន',
+                'content': 'Same-day Phnom Penh shipping.',
+                'content_km': 'ដឹកជញ្ជូនថ្ងៃដដែល។',
+                'is_published': true,
+              },
+            });
+          }
+          return _jsonResponse({'success': true, 'data': {}});
+        }),
+        tokenStorage: _MemoryTokenStorage(),
+      );
+      await state.loadHome();
+      final page = await state.loadCmsPage('shipping');
+      expect(page?.localizedTitle(isKhmer: true), 'គោលការណ៍ដឹកជញ្ជូន');
+      expect(state.homeData?.banners.last.showTextOverlay, isFalse);
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppState>.value(
+          value: state,
+          child: MaterialApp(
+            theme: NovaTheme.light(),
+            home: const Scaffold(body: HomeScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Botanical Flash Offer Live'), findsOneWidget);
+      expect(find.text('Synced Clinical Glow'), findsOneWidget);
+      expect(find.text('DERM CMS LIVE'), findsOneWidget);
+      expect(find.text('Discover Now'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('PURE CARE'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Partner Labs CMS'), findsOneWidget);
+      expect(find.text('PURE CARE'), findsOneWidget);
+      expect(find.text('Daily calm from Admin CMS.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

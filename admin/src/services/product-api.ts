@@ -44,12 +44,14 @@ export interface CreateOrUpdateProductPayload {
     low_stock_threshold: number;
     is_active: boolean;
   }[];
+  sync_variants?: boolean;
   images?: {
     path: string;
     alt_text?: string;
     is_primary?: boolean;
     sort_order?: number;
   }[];
+  remove_image_ids?: number[];
   image_files?: File[];
   replace_images?: boolean;
 }

@@ -177,8 +177,11 @@ class AdminProductController extends Controller
             'variants.*.sale_price' => ['nullable', 'numeric', 'min:0'],
             'variants.*.low_stock_threshold' => ['nullable', 'integer', 'min:0'],
             'variants.*.is_active' => ['nullable', 'boolean'],
+            'sync_variants' => ['nullable', 'boolean'],
 
             'replace_images' => ['nullable', 'boolean'],
+            'remove_image_ids' => ['nullable', 'array'],
+            'remove_image_ids.*' => ['integer', 'exists:product_images,id'],
             'images' => ['nullable', 'array'],
             'images.*.path' => ['required_without:image_files', 'string', 'max:255'],
             'images.*.alt_text' => ['nullable', 'string', 'max:200'],
@@ -192,7 +195,7 @@ class AdminProductController extends Controller
             $oldProduct = $product->toArray();
 
             $productFields = collect($validated)
-                ->except(['details', 'variants', 'images', 'image_files', 'replace_images'])
+                ->except(['details', 'variants', 'sync_variants', 'images', 'image_files', 'replace_images', 'remove_image_ids'])
                 ->toArray();
             if (! empty($productFields)) {
                 $product->update($productFields);
@@ -206,6 +209,7 @@ class AdminProductController extends Controller
             }
 
             if (isset($validated['variants'])) {
+                $keptVariantIds = [];
                 foreach ($validated['variants'] as $variantData) {
                     if (! empty($variantData['id'])) {
                         $variant = ProductVariant::where('product_id', $product->id)
@@ -219,6 +223,7 @@ class AdminProductController extends Controller
                         ];
 
                         $variant->update($variantData);
+                        $keptVariantIds[] = $variant->id;
 
                         if (
                             $oldPrice['selling_price'] != $variant->selling_price ||
@@ -237,15 +242,36 @@ class AdminProductController extends Controller
                             );
                         }
                     } else {
-                        $product->variants()->create($variantData);
+                        $created = $product->variants()->create($variantData);
+                        $keptVariantIds[] = $created->id;
                     }
                 }
+
+                if (! empty($validated['sync_variants']) && count($keptVariantIds) > 0) {
+                    $omittedVariants = $product->variants()->whereNotIn('id', $keptVariantIds)->get();
+                    foreach ($omittedVariants as $omitted) {
+                        $hasOrders = DB::table('order_items')->where('product_variant_id', $omitted->id)->exists();
+                        if ($hasOrders) {
+                            $omitted->update(['is_active' => false]);
+                        } else {
+                            $omitted->delete();
+                        }
+                    }
+                }
+            }
+
+            if (! empty($validated['remove_image_ids'])) {
+                $product->images()->whereIn('id', $validated['remove_image_ids'])->delete();
+            }
+
+            if (! empty($validated['replace_images']) && empty($validated['images']) && ! $request->hasFile('image_files')) {
+                $product->images()->delete();
             }
 
             if (! empty($validated['images']) || $request->hasFile('image_files')) {
                 if (! empty($validated['replace_images'])) {
                     $product->images()->delete();
-                } else {
+                } elseif (! empty($validated['images'][0]['is_primary']) || $request->hasFile('image_files')) {
                     $product->images()->update(['is_primary' => false]);
                 }
                 $this->persistProductImages($request, $product, $validated);

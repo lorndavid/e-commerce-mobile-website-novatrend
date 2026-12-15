@@ -39,6 +39,8 @@ interface PayWayHostedPanelProps {
   onVerifyStatus: () => void;
   onRetryPrepare: () => void;
   onReloadPlugin: () => void;
+  onCloseTransaction?: () => void;
+  isClosingTransaction?: boolean;
 }
 
 export function PayWayHostedPanel({
@@ -55,6 +57,8 @@ export function PayWayHostedPanel({
   onVerifyStatus,
   onRetryPrepare,
   onReloadPlugin,
+  onCloseTransaction,
+  isClosingTransaction = false,
 }: PayWayHostedPanelProps) {
   const isTerminalPaid = stage === 'approved';
   const isProblem = stage === 'cancelled' || stage === 'declined' || stage === 'error';
@@ -276,6 +280,17 @@ export function PayWayHostedPanel({
               </button>
             )}
           </div>
+
+          {onCloseTransaction && (stage === 'pending' || isProblem) && (
+            <button
+              type="button"
+              disabled={isClosingTransaction}
+              onClick={onCloseTransaction}
+              className="inline-flex h-8 w-full items-center justify-center rounded-full border border-[#E7EBE7] bg-white px-4 text-[11px] font-medium text-[#626B64] transition-colors hover:border-[#B42318]/40 hover:text-[#B42318] disabled:opacity-50"
+            >
+              {isClosingTransaction ? 'Closing ABA Session...' : 'Cancel & Close ABA Session'}
+            </button>
+          )}
         </div>
       )}
     </section>

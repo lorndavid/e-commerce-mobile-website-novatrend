@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Globe, ExternalLink } from 'lucide-react';
 import { Container } from '../../components/common/Container';
 import { PageMeta } from '../../components/common/PageMeta';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { Pagination } from '../../components/common/Pagination';
 import { ProductGrid } from '../../components/product/ProductGrid';
-import { ProductGridSkeleton } from '../../components/feedback/LoadingSkeleton';
+import { PageRouteSkeleton } from '../../components/feedback/LoadingSkeleton';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { brandApi } from '../../services/brand-api';
@@ -21,14 +21,12 @@ export function BrandDetailPage() {
     queryKey: ['brand', slug, page],
     queryFn: () => brandApi.getBrandBySlug(slug, page),
     enabled: Boolean(slug),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
   });
 
   if (isLoading) {
-    return (
-      <Container className="py-8">
-        <ProductGridSkeleton count={4} />
-      </Container>
-    );
+    return <PageRouteSkeleton />;
   }
 
   if (isError || !data) {

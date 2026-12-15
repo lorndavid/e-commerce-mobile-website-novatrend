@@ -1,15 +1,15 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye } from 'lucide-react';
+import { Eye, Plus, Edit3, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
 import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { Drawer } from '../../components/ui/Overlays';
+import { ConfirmDialog, Drawer, Modal } from '../../components/ui/Overlays';
 import { DataTable, type DataColumn } from '../../components/tables/DataTable';
-import { SelectInput, TextInput } from '../../components/forms/FormControls';
+import { FormField, SelectInput, TextInput } from '../../components/forms/FormControls';
 import { TableSkeleton } from '../../components/feedback/FeedbackComponents';
-import { customerApi } from '../../services/customer-api';
+import { customerApi, type CustomerMutationPayload } from '../../services/customer-api';
 import { orderApi } from '../../services/order-api';
 import { extractApiError } from '../../services/api-client';
 import { useAdminCurrency } from '../../hooks/useAdminCurrency';
@@ -30,6 +30,17 @@ export function CustomersManagementPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
+
+  // Create / Edit / Delete modal states
+  const [formModalOpen, setFormModalOpen] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState<StaffUser | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<StaffUser | null>(null);
+  const [custName, setCustName] = useState('');
+  const [custEmail, setCustEmail] = useState('');
+  const [custPhone, setCustPhone] = useState('');
+  const [custPassword, setCustPassword] = useState('');
+  const [custStatus, setCustStatus] = useState<'active' | 'inactive' | 'suspended'>('active');
+  const [custLang, setCustLang] = useState<'en' | 'km'>('en');
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-customers', { search, statusFilter, page }],
@@ -56,6 +67,84 @@ export function CustomersManagementPage() {
     enabled: Boolean(canViewOrders && detailData?.customer && customerSearchTerm),
   });
 
+  const openCreateModal = () => {
+    setEditingCustomer(null);
+    setCustName('');
+    setCustEmail('');
+    setCustPhone('');
+    setCustPassword('');
+    setCustStatus('active');
+    setCustLang('en');
+    setFormModalOpen(true);
+  };
+
+  const openEditModal = (c: StaffUser) => {
+    setEditingCustomer(c);
+    setCustName(c.name);
+    setCustEmail(c.email ?? '');
+    setCustPhone(c.phone ?? '');
+    setCustPassword('');
+    setCustStatus(c.status);
+    setCustLang(c.preferred_language ?? 'en');
+    setFormModalOpen(true);
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const payload: CustomerMutationPayload = {
+        name: custName.trim(),
+        email: custEmail.trim() || undefined,
+        phone: custPhone.trim() || undefined,
+        status: custStatus,
+        preferred_language: custLang,
+      };
+      if (custPassword.trim()) {
+        payload.password = custPassword;
+      }
+      if (editingCustomer) {
+        return customerApi.updateCustomer(editingCustomer.id, payload);
+      }
+      return customerApi.createCustomer(payload);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-customers'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-customer-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+      setFormModalOpen(false);
+      pushToast({
+        type: 'success',
+        title: editingCustomer ? 'Customer updated' : 'Customer created',
+      });
+    },
+    onError: (err) => {
+      pushToast({
+        type: 'error',
+        title: 'Unable to save customer',
+        description: extractApiError(err),
+      });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => customerApi.deleteCustomer(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-customers'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+      if (selectedCustomerId === deleteTarget?.id) {
+        setSelectedCustomerId(null);
+      }
+      setDeleteTarget(null);
+      pushToast({ type: 'info', title: 'Customer account removed' });
+    },
+    onError: (err) => {
+      pushToast({
+        type: 'error',
+        title: 'Delete failed',
+        description: extractApiError(err),
+      });
+    },
+  });
+
   const statusMutation = useMutation({
     mutationFn: ({
       id,
@@ -79,6 +168,11 @@ export function CustomersManagementPage() {
       });
     },
   });
+
+  const handleFormSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    saveMutation.mutate();
+  };
 
   const customers = data?.customers ?? [];
   const matchingOrders = (customerOrdersData?.orders ?? []).filter(
@@ -131,14 +225,37 @@ export function CustomersManagementPage() {
       header: 'Action',
       align: 'right',
       render: (c) => (
-        <Button
-          size="sm"
-          variant="secondary"
-          leftIcon={<Eye className="h-3.5 w-3.5 text-[#164A36]" />}
-          onClick={() => setSelectedCustomerId(c.id)}
-        >
-          Inspect
-        </Button>
+        <div className="flex items-center justify-end gap-1.5">
+          <Button
+            size="sm"
+            variant="secondary"
+            leftIcon={<Eye className="h-3.5 w-3.5 text-[#164A36]" />}
+            onClick={() => setSelectedCustomerId(c.id)}
+          >
+            Inspect
+          </Button>
+          {canManage && (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<Edit3 className="h-3.5 w-3.5 text-[#164A36]" />}
+                onClick={() => openEditModal(c)}
+              >
+                Edit
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-label={`Delete ${c.name}`}
+                leftIcon={<Trash2 className="h-3.5 w-3.5 text-red-700" />}
+                onClick={() => setDeleteTarget(c)}
+              >
+                Delete
+              </Button>
+            </>
+          )}
+        </div>
       ),
     },
   ];
@@ -147,7 +264,14 @@ export function CustomersManagementPage() {
     <div className="space-y-6">
       <PageHeader
         title="Customers"
-        subtitle="View registered retail customers, saved Cambodia delivery addresses, and order history."
+        subtitle="Manage registered customers across Web & Mobile, saved Cambodia delivery addresses, and order history."
+        actions={
+          canManage && (
+            <Button onClick={openCreateModal} leftIcon={<Plus className="h-4 w-4" />}>
+              Add Customer
+            </Button>
+          )
+        }
       />
 
       <div className="grid grid-cols-1 gap-3 border border-[#E5E9E5] bg-white p-4 sm:grid-cols-2">
@@ -199,9 +323,16 @@ export function CustomersManagementPage() {
                 <p className="font-medium text-[#111111]">{c.name}</p>
                 <p className="text-[11px] text-[#606760]">{c.email ?? c.phone ?? '—'}</p>
               </div>
-              <Button size="sm" variant="secondary" onClick={() => setSelectedCustomerId(c.id)}>
-                Inspect
-              </Button>
+              <div className="flex gap-1.5">
+                <Button size="sm" variant="secondary" onClick={() => setSelectedCustomerId(c.id)}>
+                  Inspect
+                </Button>
+                {canManage && (
+                  <Button size="sm" variant="secondary" onClick={() => openEditModal(c)}>
+                    Edit
+                  </Button>
+                )}
+              </div>
             </div>
             <div className="flex items-center justify-between border-t border-[#E5E9E5] pt-2">
               <span className="uppercase text-[11px] text-[#858B85]">
@@ -267,9 +398,7 @@ export function CustomersManagementPage() {
                     <button
                       key={st}
                       type="button"
-                      disabled={
-                        detailData.customer.status === st || statusMutation.isPending
-                      }
+                      disabled={detailData.customer.status === st || statusMutation.isPending}
                       onClick={() =>
                         statusMutation.mutate({
                           id: detailData.customer.id,
@@ -351,6 +480,100 @@ export function CustomersManagementPage() {
           </div>
         )}
       </Drawer>
+
+      {/* Create / Edit Customer Modal */}
+      <Modal
+        isOpen={formModalOpen}
+        onClose={() => setFormModalOpen(false)}
+        title={editingCustomer ? `Edit Customer: ${editingCustomer.name}` : 'Create Customer Account'}
+        subtitle="Customer accounts sync immediately across Web Storefront and Mobile App."
+      >
+        <form onSubmit={handleFormSubmit} className="space-y-4">
+          <FormField label="Full Name" htmlFor="cust-name" required>
+            <TextInput
+              id="cust-name"
+              required
+              value={custName}
+              onChange={(e) => setCustName(e.target.value)}
+            />
+          </FormField>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField label="Email" htmlFor="cust-email">
+              <TextInput
+                id="cust-email"
+                type="email"
+                value={custEmail}
+                onChange={(e) => setCustEmail(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Phone" htmlFor="cust-phone">
+              <TextInput
+                id="cust-phone"
+                value={custPhone}
+                onChange={(e) => setCustPhone(e.target.value)}
+                placeholder="+855..."
+              />
+            </FormField>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <FormField
+              label={editingCustomer ? 'Reset Password (optional)' : 'Password'}
+              htmlFor="cust-pass"
+              required={!editingCustomer}
+            >
+              <TextInput
+                id="cust-pass"
+                type="password"
+                required={!editingCustomer}
+                value={custPassword}
+                onChange={(e) => setCustPassword(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Status" htmlFor="cust-status">
+              <SelectInput
+                id="cust-status"
+                value={custStatus}
+                onChange={(e) =>
+                  setCustStatus(e.target.value as 'active' | 'inactive' | 'suspended')
+                }
+              >
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="suspended">Suspended</option>
+              </SelectInput>
+            </FormField>
+            <FormField label="Language" htmlFor="cust-lang">
+              <SelectInput
+                id="cust-lang"
+                value={custLang}
+                onChange={(e) => setCustLang(e.target.value as 'en' | 'km')}
+              >
+                <option value="en">English (EN)</option>
+                <option value="km">Khmer (ខ្មែរ)</option>
+              </SelectInput>
+            </FormField>
+          </div>
+          <div className="flex justify-end gap-2 border-t border-[#E5E9E5] pt-4">
+            <Button variant="secondary" onClick={() => setFormModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={saveMutation.isPending}>
+              {saveMutation.isPending ? 'Saving...' : 'Save Customer'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+        title="Delete Customer Account"
+        description={`Remove customer account "${deleteTarget?.name ?? ''}"? Past orders remain preserved for accounting.`}
+        confirmLabel="Delete Customer"
+        tone="danger"
+        isPending={deleteMutation.isPending}
+      />
     </div>
   );
 }

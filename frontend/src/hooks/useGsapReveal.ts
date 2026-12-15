@@ -72,82 +72,131 @@ export function useHeroEntrance(ref: RefObject<HTMLElement | null>, deps: unknow
 }
 
 /**
- * Reveals `[data-reveal]` blocks and `[data-reveal-grid]` / `[data-reveal-item]`
- * groups as they enter the viewport using ScrollTrigger, plus `[data-reveal-image]`
- * clip/scale transitions. Falls back cleanly in headless/test environments.
+ * Reveals `[data-reveal]` blocks, `[data-reveal-grid]` / `[data-reveal-item]` groups,
+ * and `[data-reveal-image]` wrappers reliably without leaving elements hidden when
+ * route heights change or scroll jumps occur.
  */
 export function useScrollReveal(ref: RefObject<HTMLElement | null>, deps: unknown[] = []) {
   useEffect(() => {
     const el = ref.current;
-    if (!el || prefersReducedMotion()) return;
+    if (!el) return;
 
-    const ctx = gsap.context(() => {
-      const blocks = gsap.utils.toArray<HTMLElement>('[data-reveal]', el);
-      blocks.forEach((block) => {
-        gsap.fromTo(
-          block,
-          { y: 24, opacity: 0, filter: 'blur(6px)' },
-          {
-            y: 0,
-            opacity: 1,
-            filter: 'blur(0px)',
-            duration: 0.72,
-            ease: 'power3.out',
-            clearProps: 'transform,opacity,filter',
-            scrollTrigger: {
-              trigger: block,
-              start: 'top 88%',
-              once: true,
-            },
-          }
-        );
+    const blocks = gsap.utils.toArray<HTMLElement>('[data-reveal]', el);
+    const grids = gsap.utils.toArray<HTMLElement>('[data-reveal-grid]', el);
+    const images = gsap.utils.toArray<HTMLElement>('[data-reveal-image]', el);
+
+    const allGridItems = grids.flatMap((grid) =>
+      gsap.utils.toArray<HTMLElement>('[data-reveal-item]', grid)
+    );
+    const allTargets = [...blocks, ...allGridItems, ...images];
+
+    const clearHiddenStyles = (targets: HTMLElement[]) => {
+      if (targets.length === 0) return;
+      gsap.killTweensOf(targets);
+      gsap.set(targets, {
+        opacity: 1,
+        y: 0,
+        scale: 1,
+        filter: 'none',
+        clearProps: 'transform,opacity,filter',
       });
+    };
 
-      const grids = gsap.utils.toArray<HTMLElement>('[data-reveal-grid]', el);
-      grids.forEach((grid) => {
-        const items = gsap.utils.toArray<HTMLElement>('[data-reveal-item]', grid);
-        if (items.length === 0) return;
-        gsap.fromTo(
-          items,
-          { y: 18, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.55,
-            stagger: 0.06,
-            ease: 'power2.out',
-            clearProps: 'transform,opacity',
-            scrollTrigger: {
-              trigger: grid,
-              start: 'top 86%',
-              once: true,
-            },
+    if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
+      clearHiddenStyles(allTargets);
+      return;
+    }
+
+    const revealed = new WeakSet<HTMLElement>();
+    const viewportCutoff = () => (typeof window !== 'undefined' ? window.innerHeight * 1.05 : 900);
+
+    const animateVisible = (target: HTMLElement, delay = 0) => {
+      if (revealed.has(target)) return;
+      revealed.add(target);
+      gsap.fromTo(
+        target,
+        { y: 14, opacity: 0.01 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.45,
+          delay,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity,filter',
+        }
+      );
+    };
+
+    const revealImmediately = (target: HTMLElement) => {
+      if (revealed.has(target)) return;
+      revealed.add(target);
+      clearHiddenStyles([target]);
+    };
+
+    const isAlreadyInOrPastView = (target: HTMLElement) => {
+      const rect = target.getBoundingClientRect();
+      return rect.height > 0 && rect.top <= viewportCutoff();
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const target = entry.target as HTMLElement;
+          if (!entry.isIntersecting && entry.boundingClientRect.top > viewportCutoff()) return;
+          observer.unobserve(target);
+
+          if (target.hasAttribute('data-reveal-grid')) {
+            const items = gsap.utils.toArray<HTMLElement>('[data-reveal-item]', target);
+            items.forEach((item, idx) => animateVisible(item, Math.min(idx * 0.04, 0.2)));
+            revealed.add(target);
+            return;
           }
-        );
-      });
 
-      const images = gsap.utils.toArray<HTMLElement>('[data-reveal-image]', el);
-      images.forEach((imgWrapper) => {
-        gsap.fromTo(
-          imgWrapper,
-          { scale: 1.03, opacity: 0 },
-          {
-            scale: 1,
-            opacity: 1,
-            duration: 0.75,
-            ease: 'power2.out',
-            clearProps: 'transform,opacity',
-            scrollTrigger: {
-              trigger: imgWrapper,
-              start: 'top 88%',
-              once: true,
-            },
-          }
-        );
-      });
-    }, el);
+          animateVisible(target);
+        });
+      },
+      { rootMargin: '120px 0px', threshold: 0.01 }
+    );
 
-    return () => ctx.revert();
+    blocks.forEach((block) => {
+      if (isAlreadyInOrPastView(block)) {
+        revealImmediately(block);
+      } else {
+        gsap.set(block, { opacity: 0, y: 14 });
+        observer.observe(block);
+      }
+    });
+
+    grids.forEach((grid) => {
+      const items = gsap.utils.toArray<HTMLElement>('[data-reveal-item]', grid);
+      if (items.length === 0) return;
+      if (isAlreadyInOrPastView(grid)) {
+        items.forEach(revealImmediately);
+      } else {
+        gsap.set(items, { opacity: 0, y: 14 });
+        observer.observe(grid);
+      }
+    });
+
+    images.forEach((imgWrapper) => {
+      if (isAlreadyInOrPastView(imgWrapper)) {
+        revealImmediately(imgWrapper);
+      } else {
+        gsap.set(imgWrapper, { opacity: 0, scale: 1.02 });
+        observer.observe(imgWrapper);
+      }
+    });
+
+    // Guarantee nothing ever stays hidden if navigation/dynamic sizing jumps past observers
+    const safetyTimer = window.setTimeout(() => {
+      clearHiddenStyles(allTargets.filter((t) => !revealed.has(t)));
+    }, 900);
+
+    return () => {
+      window.clearTimeout(safetyTimer);
+      observer.disconnect();
+      clearHiddenStyles(allTargets);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 }

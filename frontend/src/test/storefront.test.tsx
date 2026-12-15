@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { formatDisplayPrice } from '../utils/currency';
 import { usePreferencesStore } from '../stores/preferences-store';
@@ -10,8 +10,12 @@ import { QuantitySelector } from '../components/product/QuantitySelector';
 import { EmptyState } from '../components/feedback/EmptyState';
 import { ErrorState } from '../components/feedback/ErrorState';
 import { HomePage } from '../features/home/HomePage';
+import { ProductDetailsPage } from '../features/product-details/ProductDetailsPage';
 import { Header } from '../components/layout/Header';
+import { Footer } from '../components/layout/Footer';
+import { MainLayout } from '../app/layouts/MainLayout';
 import { AccountOrdersPage } from '../features/account/AccountPages';
+import { AboutPage } from '../features/account/InfoPages';
 import { cartApi } from '../services/cart-api';
 import { orderApi } from '../services/order-api';
 import { productApi } from '../services/product-api';
@@ -131,7 +135,7 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
     usePreferencesStore.getState().setLanguage('km');
     renderWithProviders(<ProductCard product={sampleProduct} />);
 
-    expect(screen.getByText('មានក្នុងស្តុក')).toBeInTheDocument();
+    expect(screen.getByText('14% off')).toBeInTheDocument();
     expect(screen.getByText('ដាក់ចូលកន្ត្រក')).toBeInTheDocument();
   });
 
@@ -200,9 +204,56 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
     expect(retried).toBe(true);
   });
 
-  it('renders video-inspired HomePage editorial sections, interactive carousels, and USD pricing', async () => {
+  it('renders Mobile-matching HomePage sections, dynamic Admin banners, product-type tabs, and USD pricing', async () => {
     vi.spyOn(productApi, 'getHome').mockResolvedValue({
-      banners: [],
+      banners: [
+        {
+          id: 10,
+          title: 'Admin Botanical Hero',
+          badge_text: 'CLINICAL CMS CAMPAIGN',
+          subtitle: 'Synced live from Admin Console',
+          highlight_text: 'Panthenol B5 + Centella',
+          image_url: '/images/hero-novatrend-skin.jpg',
+          link_url: '/shop?category=skincare',
+          cta_label: 'Discover Serums',
+          secondary_cta_label: 'Explore Brands',
+          secondary_cta_url: '/brands',
+          text_alignment: 'left',
+          show_text_overlay: true,
+          overlay_opacity: 40,
+          position: 'home_hero',
+          sort_order: 1,
+        },
+        {
+          id: 11,
+          title: 'Image Only Graphic Banner',
+          subtitle: null,
+          image_url: '/images/hero-banner-graphic.jpg',
+          link_url: '/shop?category=sunscreen-spf',
+          text_alignment: 'image_only',
+          show_text_overlay: false,
+          overlay_opacity: 0,
+          position: 'home_hero',
+          sort_order: 2,
+        },
+      ],
+      cms: {
+        announcement_text: 'Botanical CMS Week Live',
+        announcement_text_km: '',
+        closing_tag: 'PURE FORMULATION',
+        closing_headline: 'Synced ritual care from Admin CMS.',
+        home_sections: [
+          { key: 'hero', visible: true, title: '', subtitle: '' },
+          { key: 'promise', visible: true, title: '', subtitle: '' },
+          { key: 'routine_rail', visible: true, title: '', subtitle: '' },
+          { key: 'best_sellers', visible: true, title: 'CMS Top Favorites', subtitle: '' },
+          { key: 'product_types', visible: true, title: '', subtitle: '' },
+          { key: 'skin_concerns', visible: true, title: '', subtitle: '' },
+          { key: 'ingredients', visible: true, title: '', subtitle: '' },
+          { key: 'new_arrivals', visible: true, title: '', subtitle: '' },
+          { key: 'brands', visible: true, title: '', subtitle: '' },
+        ],
+      },
       currency_info: {
         default_currency: 'USD',
         display_currencies: ['USD'],
@@ -238,19 +289,51 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
 
     renderWithProviders(<HomePage />);
 
-    expect(await screen.findByText(/SCIENCE-DRIVEN/i)).toBeInTheDocument();
-    expect(screen.getByText('NOVATREND SKIN')).toBeInTheDocument();
-    expect(screen.getByText(/TRANSFORMING SKIN HEALTH/i)).toBeInTheDocument();
-    expect(screen.getByText('LOVED BY REAL SKIN')).toBeInTheDocument();
-    expect(screen.getByText('WHAT OUR CUSTOMERS SAY')).toBeInTheDocument();
-    expect(screen.getByText(/GLOW STARTS HERE/i)).toBeInTheDocument();
-    expect(screen.getByText('OUR COLLECTIONS')).toBeInTheDocument();
-    expect(screen.queryByText(/Private List/i)).not.toBeInTheDocument();
+    // Renders Admin-synced single-image hero first, switches to image-only graphic banner, then curated slide
+    expect(await screen.findByText('Admin Botanical Hero')).toBeInTheDocument();
+    expect(screen.getByText('CLINICAL CMS CAMPAIGN')).toBeInTheDocument();
+    expect(screen.getByText('Discover Serums')).toBeInTheDocument();
+    expect(screen.getByText('CMS Top Favorites')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Next hero slide/i }));
+    expect(screen.queryByText('Image Only Graphic Banner')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Image Only Graphic Banner/i })).toHaveAttribute(
+      'href',
+      '/shop?category=sunscreen-spf'
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Next hero slide/i }));
+    expect(screen.getByText('Your Skin, Naturally Refined.')).toBeInTheDocument();
 
-    // Formula carousel navigation switches active formula card
-    expect(screen.getByText('Panthenol B5 + Centella Complex')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Next formula slide/i }));
-    expect(screen.getByText('Bio-Peptide Sculpting Formula')).toBeInTheDocument();
+    // Renders Mobile-parity sections without fake reviews or 4.8-star spam
+    expect(screen.getByText('Shop All')).toBeInTheDocument();
+    expect(screen.getByText('Shop by Product Type')).toBeInTheDocument();
+    expect(screen.getByText('Shop by Active Ingredient')).toBeInTheDocument();
+    expect(screen.getByText('Shop by Skin Concern')).toBeInTheDocument();
+    expect(screen.queryByText(/EMMA CRISTINE/i)).not.toBeInTheDocument();
+
+    // Product Type underline tabs respond interactively
+    fireEvent.click(screen.getByRole('tab', { name: 'Serums' }));
+    expect(screen.getAllByText('Advanced Snail 96 Mucin Power Essence').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('14% off').length).toBeGreaterThan(0);
+  });
+
+  it('loads bilingual dynamic CMS page content in AboutPage', async () => {
+    vi.spyOn(productApi, 'getPage').mockResolvedValue({
+      id: 1,
+      slug: 'about',
+      eyebrow: 'CMS VERIFIED CHARTER',
+      title: 'Live Botanical Pharmacy Standard',
+      title_km: 'ស្តង់ដារឱសថស្ថានរុក្ខជាតិ',
+      meta_description: 'Synced from CMS',
+      content: 'Paragraph one from CMS.\n\nParagraph two from CMS.',
+      content_km: null,
+      locale: 'en',
+      is_published: true,
+    });
+
+    renderWithProviders(<AboutPage />);
+    expect(await screen.findByText('Live Botanical Pharmacy Standard')).toBeInTheDocument();
+    expect(screen.getByText('CMS VERIFIED CHARTER')).toBeInTheDocument();
+    expect(screen.getByText('Paragraph two from CMS.')).toBeInTheDocument();
   });
 
   it('portals Header navigation drawer to document.body outside sticky backdrop-blur header', () => {
@@ -343,9 +426,59 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
       meta: { current_page: 1, last_page: 1, per_page: 15, total: 1 },
     });
 
-    renderWithProviders(<AccountOrdersPage />);
+      renderWithProviders(<AccountOrdersPage />);
     expect(await screen.findByText('NT-20261212-WEB01')).toBeInTheDocument();
     expect(screen.getByText('Advanced Snail 96 Mucin Power Essence')).toBeInTheDocument();
     expect(screen.getByText(/100ml Bottle/)).toBeInTheDocument();
+  });
+
+  it('renders Footer navigation visibly without scroll-reveal hiding', () => {
+    renderWithProviders(<Footer />);
+    const exploreLink = screen.getByRole('link', { name: /Explore Complete Collection/i });
+    expect(exploreLink).toBeVisible();
+    const footerNav = screen.getByRole('navigation', { name: 'Footer Quick Links' });
+    expect(within(footerNav).getByRole('link', { name: 'Shop' })).toBeVisible();
+    expect(within(footerNav).getByRole('link', { name: 'Brands' })).toBeVisible();
+  });
+
+  it('scrolls back to top on route navigation in MainLayout and shows page skeletons while loading', async () => {
+    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    vi.spyOn(cartApi, 'getCart').mockResolvedValue({
+      id: 1,
+      user_id: null,
+      guest_token: null,
+      items_count: 0,
+      items: [],
+      subtotal: '0.00',
+      pricing: {
+        usd: '0.00',
+        khr: '0',
+        formatted_usd: '$0.00',
+        formatted_khr: '0 ៛',
+        exchange_rate: '4100.0000',
+      },
+    });
+    vi.spyOn(productApi, 'getProductBySlug').mockImplementation(() => new Promise(() => {}));
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/products/advanced-snail-96-mucin-power-essence-sample']}>
+          <Routes>
+            <Route element={<MainLayout />}>
+              <Route path="/products/:slug" element={<ProductDetailsPage />} />
+              <Route path="/shop" element={<div>Shop Destination</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByLabelText('Loading product')).toBeInTheDocument();
+    const mainNav = screen.getByRole('navigation', { name: 'Main Navigation' });
+    fireEvent.click(within(mainNav).getByRole('link', { name: 'Shop' }));
+    expect(await screen.findByText('Shop Destination')).toBeInTheDocument();
+    expect(scrollSpy).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'auto' });
+    scrollSpy.mockRestore();
   });
 });

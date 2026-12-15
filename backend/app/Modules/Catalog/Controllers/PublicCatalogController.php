@@ -7,18 +7,44 @@ use App\Http\Responses\ApiResponse;
 use App\Modules\Catalog\Models\Banner;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
+use App\Modules\Catalog\Models\Page;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Resources\BannerResource;
 use App\Modules\Catalog\Resources\BrandResource;
 use App\Modules\Catalog\Resources\CategoryResource;
+use App\Modules\Catalog\Resources\PageResource;
 use App\Modules\Catalog\Resources\ProductResource;
 use App\Modules\Catalog\Services\CatalogQueryService;
 use App\Modules\Settings\Models\Setting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PublicCatalogController extends Controller
 {
+    public function pulse(): JsonResponse
+    {
+        $timestamps = [
+            Product::withTrashed()->max('updated_at'),
+            DB::table('product_variants')->max('updated_at'),
+            DB::table('inventory_batches')->max('updated_at'),
+            Category::max('updated_at'),
+            Brand::max('updated_at'),
+            Banner::max('updated_at'),
+            Page::max('updated_at'),
+            Setting::max('updated_at'),
+        ];
+        $activeProducts = Product::where('status', 'active')->count();
+        $version = md5(implode('|', array_map(fn ($v) => (string) ($v ?? '0'), $timestamps)).'|'.$activeProducts);
+
+        return ApiResponse::success([
+            'catalog_version' => $version,
+            'active_products_count' => $activeProducts,
+            'usd_to_khr_rate' => Setting::exchangeRate(),
+            'server_time' => now()->toIso8601String(),
+        ], 'Catalog pulse retrieved');
+    }
+
     public function home(): JsonResponse
     {
         $banners = Banner::active()->get();
@@ -26,7 +52,7 @@ class PublicCatalogController extends Controller
         $brands = Brand::where('status', 'active')
             ->withCount(['products' => fn ($q) => $q->where('status', 'active')])
             ->orderBy('name')
-            ->take(12)
+            ->take(24)
             ->get();
 
         $categories = Category::where('status', 'active')
@@ -59,6 +85,13 @@ class PublicCatalogController extends Controller
                 'default_currency' => 'USD',
                 'display_currencies' => ['USD', 'KHR'],
                 'usd_to_khr_rate' => Setting::exchangeRate(),
+            ],
+            'cms' => [
+                'announcement_text' => (string) Setting::getValue('announcement_text', ''),
+                'announcement_text_km' => (string) Setting::getValue('announcement_text_km', ''),
+                'closing_tag' => (string) Setting::getValue('closing_tag', ''),
+                'closing_headline' => (string) Setting::getValue('closing_headline', ''),
+                'home_sections' => AdminBannerController::resolveHomeSections(),
             ],
         ], 'Home page data retrieved successfully');
     }
@@ -165,6 +198,36 @@ class PublicCatalogController extends Controller
         return ApiResponse::success(
             BannerResource::collection($banners),
             'Banners retrieved successfully'
+        );
+    }
+
+    public function pages(): JsonResponse
+    {
+        Page::ensureDefaultsSeeded();
+
+        $pages = Page::query()
+            ->where('is_published', true)
+            ->orderBy('id')
+            ->get();
+
+        return ApiResponse::success(
+            PageResource::collection($pages),
+            'CMS pages retrieved successfully'
+        );
+    }
+
+    public function pageShow(string $slug): JsonResponse
+    {
+        Page::ensureDefaultsSeeded();
+
+        $page = Page::query()
+            ->where('slug', $slug)
+            ->where('is_published', true)
+            ->firstOrFail();
+
+        return ApiResponse::success(
+            new PageResource($page),
+            'CMS page retrieved successfully'
         );
     }
 }

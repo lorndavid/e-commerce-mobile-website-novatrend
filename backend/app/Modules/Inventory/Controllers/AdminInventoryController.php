@@ -46,6 +46,22 @@ class AdminInventoryController extends Controller
             $query->whereDate('expiry_date', '<=', $today);
         }
 
+        if ($request->filled('expiry_days')) {
+            $days = max(1, min(365, $request->integer('expiry_days')));
+            $query->whereDate('expiry_date', '>', $today)
+                ->whereDate('expiry_date', '<=', now()->addDays($days)->toDateString())
+                ->where('remaining_quantity', '>', 0);
+        }
+
+        if ($request->filled('search')) {
+            $term = '%'.$request->string('search')->toString().'%';
+            $query->where(function ($q) use ($term) {
+                $q->where('batch_number', 'like', $term)
+                    ->orWhereHas('variant', fn ($v) => $v->where('sku', 'like', $term)->orWhere('variant_name', 'like', $term))
+                    ->orWhereHas('variant.product', fn ($p) => $p->where('name', 'like', $term));
+            });
+        }
+
         $batches = $query->orderBy('expiry_date', 'asc')->paginate($request->integer('per_page', 20));
 
         return ApiResponse::success($batches, 'Inventory batches retrieved successfully');

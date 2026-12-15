@@ -20,6 +20,7 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'Manage Products', 'slug' => 'products.manage', 'group' => 'catalog'],
             ['name' => 'Manage Categories', 'slug' => 'categories.manage', 'group' => 'catalog'],
             ['name' => 'Manage Brands', 'slug' => 'brands.manage', 'group' => 'catalog'],
+            ['name' => 'Manage Banners', 'slug' => 'banners.manage', 'group' => 'catalog'],
 
             // Inventory & Suppliers
             ['name' => 'View Inventory', 'slug' => 'inventory.view', 'group' => 'inventory'],
@@ -75,6 +76,7 @@ class RolePermissionSeeder extends Seeder
                     'products.manage',
                     'categories.manage',
                     'brands.manage',
+                    'banners.manage',
                     'inventory.view',
                     'inventory.adjust',
                     'purchase_receipts.manage',

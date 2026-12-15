@@ -155,6 +155,8 @@ class AppState extends ChangeNotifier {
   PendingPayWayOrder? _pendingPayWayOrder;
   String? _queuedTrackOrderNumber;
   int _ordersRevision = 0;
+  String? _lastCatalogVersion;
+  DateTime? _lastPulseCheckAt;
   List<String> _recentViewedSlugs = const [];
   List<RecentOrderEntry> _recentOrders = const [];
 
@@ -165,6 +167,7 @@ class AppState extends ChangeNotifier {
   Map<String, String>? _productImageCacheBySlugStore;
   Map<String, Product>? _catalogProductsBySlugStore;
   Set<String>? _fetchingThumbSlugsStore;
+  Map<String, CmsPageModel>? _cmsPagesCacheStore;
 
   Map<int, String> get _productImageCacheById =>
       _productImageCacheByIdStore ??= <int, String>{};
@@ -176,6 +179,8 @@ class AppState extends ChangeNotifier {
       _catalogProductsBySlugStore ??= <String, Product>{};
   Set<String> get _fetchingThumbSlugs =>
       _fetchingThumbSlugsStore ??= <String>{};
+  Map<String, CmsPageModel> get _cmsPagesCache =>
+      _cmsPagesCacheStore ??= <String, CmsPageModel>{};
 
   bool get initialized => _initialized;
   int get selectedTab => _selectedTab;
@@ -508,6 +513,50 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       // Keep last known store exchange rate
     }
+  }
+
+  /// Fetches a published CMS page by slug with per-session caching.
+  Future<CmsPageModel?> loadCmsPage(String slug) async {
+    final clean = slug.trim();
+    if (clean.isEmpty) return null;
+    final cached = _cmsPagesCache[clean];
+    if (cached != null) return cached;
+    try {
+      final page = await repository.getCmsPage(clean);
+      _cmsPagesCache[clean] = page;
+      return page;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Checks `/catalog/pulse` on resume/tab focus and reloads `/home` when Admin
+  /// updates products, stock, prices, brands, categories, or banners.
+  Future<bool> syncCatalogPulseIfChanged({bool force = false}) async {
+    final now = DateTime.now();
+    if (!force &&
+        _lastPulseCheckAt != null &&
+        now.difference(_lastPulseCheckAt!).inSeconds < 8) {
+      return false;
+    }
+    _lastPulseCheckAt = now;
+    try {
+      final pulse = await repository.getCatalogPulse();
+      final nextVersion = pulse['catalog_version']?.toString() ?? '';
+      if (nextVersion.isEmpty) return false;
+      final changed = _lastCatalogVersion != null && _lastCatalogVersion != nextVersion;
+      _lastCatalogVersion = nextVersion;
+      final rate = double.tryParse(pulse['usd_to_khr_rate']?.toString() ?? '');
+      if (rate != null && rate > 0) _exchangeRate = rate;
+      if (changed) {
+        _cmsPagesCache.clear();
+        await loadHome();
+        return true;
+      }
+    } catch (_) {
+      // Offline / transient network errors should never interrupt browsing
+    }
+    return false;
   }
 
   Future<void> setLanguage(String lang) async {
