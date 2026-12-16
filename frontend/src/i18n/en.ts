@@ -150,6 +150,8 @@ export const en = {
     addressLine1: 'Street & House Address',
     addressLine2: 'Apartment / Landmark (Optional)',
     deliveryNotes: 'Delivery Note (Optional)',
+    deliveryCourierTitle: 'Delivery Partner',
+    deliveryCourierHint: 'Choose your preferred Cambodia courier ($1.50 flat rate)',
     standardDeliveryTitle: 'Standard Delivery',
     standardDeliveryDesc: '1–3 business days across Cambodia',
     placeOrder: 'Complete Order',

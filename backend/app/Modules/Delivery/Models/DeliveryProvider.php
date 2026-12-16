@@ -14,6 +14,9 @@ class DeliveryProvider extends Model
         'contact_email',
         'tracking_url_template',
         'integration_status',
+        'shipping_fee',
+        'estimated_days',
+        'description',
         'is_active',
         'configuration_metadata',
     ];
@@ -21,6 +24,7 @@ class DeliveryProvider extends Model
     protected function casts(): array
     {
         return [
+            'shipping_fee' => 'decimal:2',
             'is_active' => 'boolean',
             'configuration_metadata' => 'array',
         ];

@@ -15,6 +15,7 @@ use App\Modules\Customers\Controllers\AdminCustomerController;
 use App\Modules\Delivery\Controllers\AdminDeliveryProviderController;
 use App\Modules\Delivery\Controllers\AdminShipmentController;
 use App\Modules\Inventory\Controllers\AdminInventoryController;
+use App\Modules\Notifications\Controllers\TelegramWebhookController;
 use App\Modules\Orders\Controllers\AdminOrderController;
 use App\Modules\Orders\Controllers\OrderController;
 use App\Modules\Payments\Controllers\AdminPaymentController;
@@ -23,6 +24,7 @@ use App\Modules\Payments\Controllers\WebhookController;
 use App\Modules\Promotions\Controllers\AdminCouponController;
 use App\Modules\Reports\Controllers\AdminReportController;
 use App\Modules\Settings\Controllers\AdminSettingController;
+use App\Modules\Settings\Controllers\AdminTelegramController;
 use App\Modules\Settings\Controllers\OpenApiController;
 use App\Modules\Settings\Models\ActivityLog;
 use App\Modules\Shopping\Controllers\CartController;
@@ -58,6 +60,7 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
         Route::get('/banners', [PublicCatalogController::class, 'banners']);
         Route::get('/pages', [PublicCatalogController::class, 'pages']);
         Route::get('/pages/{slug}', [PublicCatalogController::class, 'pageShow']);
+        Route::get('/delivery-providers', [PublicCatalogController::class, 'deliveryProviders']);
     });
 
     // Authentication APIs
@@ -92,8 +95,8 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
     Route::post('/payments/aba-payway/transaction-detail', [PayWayController::class, 'transactionDetail'])->middleware('throttle:payway-detail');
     Route::post('/payments/aba-payway/close', [PayWayController::class, 'close'])->middleware('throttle:payway-close');
     Route::get('/payments/aba-payway/exchange-rate', [PayWayController::class, 'exchangeRate'])->middleware('throttle:payway-fx');
-    Route::get('/orders/{orderNumber}', [OrderController::class, 'show']);
-    Route::get('/orders/{orderNumber}/tracking', [OrderController::class, 'tracking']);
+    Route::get('/orders/{orderNumber}', [OrderController::class, 'show'])->middleware('cdn.cache:0,0,0');
+    Route::get('/orders/{orderNumber}/tracking', [OrderController::class, 'tracking'])->middleware('cdn.cache:0,0,0');
     Route::post('/orders/{orderNumber}/payment-proof', [AdminPaymentController::class, 'uploadProof']);
 
     // Authenticated Customer APIs (Wishlist, Addresses, Order History)
@@ -114,6 +117,7 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
     Route::prefix('webhooks')->group(function () {
         Route::post('/aba-payway', [WebhookController::class, 'abaPayWay']);
         Route::post('/bakong', [WebhookController::class, 'bakong']);
+        Route::post('/telegram', [TelegramWebhookController::class, 'handle']);
         Route::post('/couriers/{provider}', [WebhookController::class, 'courier']);
     });
 
@@ -249,5 +253,14 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function () {
             ->middleware('permission:settings.manage');
         Route::patch('/settings', [AdminSettingController::class, 'update'])
             ->middleware('permission:settings.manage');
+
+        Route::prefix('telegram')->middleware('permission:settings.manage')->group(function () {
+            Route::get('/settings', [AdminTelegramController::class, 'show']);
+            Route::put('/settings', [AdminTelegramController::class, 'update']);
+            Route::post('/test', [AdminTelegramController::class, 'test']);
+            Route::post('/webhook/register', [AdminTelegramController::class, 'registerWebhook']);
+            Route::delete('/webhook', [AdminTelegramController::class, 'deleteWebhook']);
+            Route::post('/poll', [AdminTelegramController::class, 'pollUpdates']);
+        });
     });
 });

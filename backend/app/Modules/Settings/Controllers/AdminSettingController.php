@@ -13,9 +13,24 @@ use Illuminate\Support\Facades\DB;
 
 class AdminSettingController extends Controller
 {
+    private const SENSITIVE_KEYS = [
+        'telegram_bot_token',
+        'telegram_webhook_secret',
+    ];
+
     public function index(): JsonResponse
     {
-        $settings = Setting::orderBy('group')->orderBy('key')->get();
+        $settings = Setting::orderBy('group')->orderBy('key')->get()->map(function (Setting $setting) {
+            if (in_array($setting->key, self::SENSITIVE_KEYS, true) && ! empty($setting->value)) {
+                $copy = $setting->replicate();
+                $copy->id = $setting->id;
+                $copy->value = '[CONFIGURED]';
+
+                return $copy;
+            }
+
+            return $setting;
+        });
 
         return ApiResponse::success($settings, 'Settings retrieved successfully');
     }

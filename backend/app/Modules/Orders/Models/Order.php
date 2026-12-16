@@ -3,6 +3,7 @@
 namespace App\Modules\Orders\Models;
 
 use App\Models\User;
+use App\Modules\Delivery\Models\DeliveryProvider;
 use App\Modules\Delivery\Models\Shipment;
 use App\Modules\Inventory\Models\StockReservation;
 use App\Modules\Payments\Models\Payment;
@@ -44,6 +45,10 @@ class Order extends Model
         'grand_total_khr',
         'coupon_id',
         'coupon_code_snapshot',
+        'delivery_provider_id',
+        'delivery_provider_code',
+        'delivery_provider_name',
+        'tracking_number',
         'payment_method',
         'order_status',
         'payment_status',
@@ -55,6 +60,7 @@ class Order extends Model
         'shipped_at',
         'delivered_at',
         'cancelled_at',
+        'telegram_messages',
     ];
 
     protected function casts(): array
@@ -73,6 +79,7 @@ class Order extends Model
             'shipped_at' => 'datetime',
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'telegram_messages' => 'array',
         ];
     }
 
@@ -109,6 +116,11 @@ class Order extends Model
     public function latestPayment(): HasOne
     {
         return $this->hasOne(Payment::class)->latestOfMany();
+    }
+
+    public function deliveryProvider(): BelongsTo
+    {
+        return $this->belongsTo(DeliveryProvider::class, 'delivery_provider_id');
     }
 
     public function shipments(): HasMany

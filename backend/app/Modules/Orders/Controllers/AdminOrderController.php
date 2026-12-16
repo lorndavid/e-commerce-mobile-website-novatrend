@@ -14,7 +14,7 @@ class AdminOrderController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Order::query()->with(['items', 'payments', 'shipments.provider']);
+        $query = Order::query()->with(['items', 'payments', 'deliveryProvider', 'shipments.provider']);
 
         if ($request->filled('order_status')) {
             $query->where('order_status', $request->string('order_status'));
@@ -48,7 +48,7 @@ class AdminOrderController extends Controller
 
     public function show(Order $order): JsonResponse
     {
-        $order->load(['items', 'payments.transactions', 'shipments.provider', 'shipments.histories', 'statusHistories', 'reservations.batch']);
+        $order->load(['items', 'payments.transactions', 'deliveryProvider', 'shipments.provider', 'shipments.histories', 'statusHistories', 'reservations.batch']);
 
         return ApiResponse::success(new OrderResource($order), 'Admin order details retrieved successfully');
     }

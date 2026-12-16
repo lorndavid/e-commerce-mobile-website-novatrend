@@ -152,6 +152,8 @@ export const km: TranslationDictionary = {
     addressLine1: 'លេខផ្ទះ និងផ្លូវ',
     addressLine2: 'អគារ ឬទីតាំងសម្គាល់ (មិនចាំបាច់)',
     deliveryNotes: 'កំណត់សម្គាល់ដឹកជញ្ជូន',
+    deliveryCourierTitle: 'ក្រុមហ៊ុនដឹកជញ្ជូន',
+    deliveryCourierHint: 'ជ្រើសរើសសេវាដឹកជញ្ជូនក្នុងប្រទេសកម្ពុជា ($1.50 ថេរ)',
     standardDeliveryTitle: 'ដឹកជញ្ជូនស្តង់ដារ',
     standardDeliveryDesc: '១-៣ ថ្ងៃទូទាំងប្រទេស',
     placeOrder: 'បញ្ជាក់ការកម្មង់',

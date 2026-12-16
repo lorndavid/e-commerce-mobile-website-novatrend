@@ -58,7 +58,7 @@ class AbaPayWayCheckoutTest extends TestCase
         Http::fake(); // Must not make live Purchase requests server-to-server
 
         $variant = ProductVariant::where('sku', 'NT-COSRX-SNAIL96-100ML')->firstOrFail();
-        // Effective price = 15.50 * 2 = 31.00 + 2.00 shipping = 33.00
+        // Effective price = 15.50 * 2 = 31.00 + 1.50 shipping = 32.50
 
         $resp = $this->postJson('/api/v1/checkout', [
             'customer_name' => 'Sokha Chan',
@@ -86,7 +86,7 @@ class AbaPayWayCheckoutTest extends TestCase
 
         $this->assertSame('https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase', $instructions['purchase_url']);
         $this->assertSame('31.00', $fields['amount']);
-        $this->assertSame('2.00', $fields['shipping']);
+        $this->assertSame('1.50', $fields['shipping']);
         $this->assertSame('USD', $fields['currency']);
         $this->assertSame('', $fields['payment_option']);
         $this->assertSame('Sokha', $fields['firstname']);
@@ -205,7 +205,7 @@ class AbaPayWayCheckoutTest extends TestCase
                     'data' => [
                         'payment_status_code' => 2,
                         'payment_status' => 'PENDING',
-                        'total_amount' => 23.00,
+                        'total_amount' => 22.50,
                         'payment_currency' => 'USD',
                     ],
                 ], 200)
@@ -215,8 +215,8 @@ class AbaPayWayCheckoutTest extends TestCase
                         'payment_status_code' => 0,
                         'payment_status' => 'APPROVED',
                         'apv' => '556677',
-                        'total_amount' => 23.00,
-                        'payment_amount' => 23.00,
+                        'total_amount' => 22.50,
+                        'payment_amount' => 22.50,
                         'payment_currency' => 'USD',
                     ],
                 ], 200),
@@ -417,7 +417,7 @@ class AbaPayWayCheckoutTest extends TestCase
             ->assertJsonPath('data.order_number', $orderNumber)
             ->assertJsonPath('data.purchase_url', 'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase')
             ->assertJsonPath('data.form_fields.amount', '31.00')
-            ->assertJsonPath('data.form_fields.shipping', '2.00')
+            ->assertJsonPath('data.form_fields.shipping', '1.50')
             ->assertJsonPath('data.form_fields.currency', 'USD')
             ->assertJsonPath('data.form_fields.payment_option', '')
             ->assertJsonPath('data.form_fields.payment_gate', '0');
@@ -474,7 +474,7 @@ class AbaPayWayCheckoutTest extends TestCase
                     'data' => [
                         'payment_status_code' => 2,
                         'payment_status' => 'PENDING',
-                        'total_amount' => 33.00,
+                        'total_amount' => 32.50,
                         'payment_amount' => 0,
                         'payment_currency' => '',
                         'apv' => '',
@@ -486,8 +486,8 @@ class AbaPayWayCheckoutTest extends TestCase
                         'payment_status_code' => 0,
                         'payment_status' => 'APPROVED',
                         'apv' => 'APV-778899',
-                        'total_amount' => 33.00,
-                        'payment_amount' => 33.00,
+                        'total_amount' => 32.50,
+                        'payment_amount' => 32.50,
                         'payment_currency' => 'USD',
                     ],
                 ], 200),
@@ -793,22 +793,22 @@ class AbaPayWayCheckoutTest extends TestCase
                     'payment_status_code' => 0,
                     'payment_status' => 'APPROVED',
                     'apv' => '753786',
-                    'total_amount' => 33.00,
-                    'payment_amount' => 33.00,
+                    'total_amount' => 32.50,
+                    'payment_amount' => 32.50,
                     'payment_currency' => 'USD',
                 ],
             ], 200),
             'checkout-sandbox.payway.com.kh/api/merchant-portal/merchant-access/online-transaction/refund' => Http::sequence()
                 ->push([
-                    'grand_total' => 33.00,
+                    'grand_total' => 32.50,
                     'total_refunded' => 10.00,
                     'currency' => 'USD',
                     'transaction_status' => 'REFUNDED',
                     'status' => ['code' => '00', 'message' => 'Success!'],
                 ], 200)
                 ->push([
-                    'grand_total' => 33.00,
-                    'total_refunded' => 33.00,
+                    'grand_total' => 32.50,
+                    'total_refunded' => 32.50,
                     'currency' => 'USD',
                     'transaction_status' => 'REFUNDED',
                     'status' => ['code' => '00', 'message' => 'Success!'],
@@ -822,9 +822,9 @@ class AbaPayWayCheckoutTest extends TestCase
                         'transaction_id' => $tranId,
                         'transaction_date' => '2026-12-07 00:20:00',
                         'original_currency' => 'USD',
-                        'original_amount' => 33.00,
-                        'total_amount' => 33.00,
-                        'payment_amount' => 33.00,
+                        'original_amount' => 32.50,
+                        'total_amount' => 32.50,
+                        'payment_amount' => 32.50,
                         'payment_currency' => 'USD',
                         'payment_status' => 'APPROVED',
                         'payment_status_code' => 0,
@@ -853,7 +853,7 @@ class AbaPayWayCheckoutTest extends TestCase
             ->postJson("/api/v1/admin/payments/{$paymentId}/close-payway")
             ->assertStatus(422);
 
-        // Partial refund ($10 of $33) -> partially_refunded + verifiable RSA merchant_auth
+        // Partial refund ($10 of $32.50) -> partially_refunded + verifiable RSA merchant_auth
         $partialRefund = $this->actingAs($superAdmin, 'sanctum')
             ->postJson("/api/v1/admin/payments/{$paymentId}/refund-payway", [
                 'refund_amount' => 10.00,
@@ -863,21 +863,21 @@ class AbaPayWayCheckoutTest extends TestCase
             ->assertJsonPath('data.payment_status', 'partially_refunded')
             ->assertJsonPath('data.total_refunded', '10.00');
 
-        // Exceeding remaining $23 balance rejected before hitting ABA
+        // Exceeding remaining $22.50 balance rejected before hitting ABA
         $this->actingAs($superAdmin, 'sanctum')
             ->postJson("/api/v1/admin/payments/{$paymentId}/refund-payway", [
                 'refund_amount' => 25.00,
             ])
             ->assertStatus(422);
 
-        // Full remaining refund ($23) -> refunded
+        // Full remaining refund ($22.50) -> refunded
         $fullRefund = $this->actingAs($superAdmin, 'sanctum')
             ->postJson("/api/v1/admin/payments/{$paymentId}/refund-payway", [
-                'refund_amount' => 23.00,
+                'refund_amount' => 22.50,
             ]);
         $fullRefund->assertStatus(200)
             ->assertJsonPath('data.payment_status', 'refunded')
-            ->assertJsonPath('data.total_refunded', '33.00');
+            ->assertJsonPath('data.total_refunded', '32.50');
 
         Http::assertSent(function ($request) use ($privateKeyPem, $tranId) {
             if (! str_contains($request->url(), 'online-transaction/refund')) {
@@ -955,15 +955,15 @@ class AbaPayWayCheckoutTest extends TestCase
         $orderNumber = $checkoutResp->json('data.order_number');
         $tranId = $checkoutResp->json('data.payments.0.payment_instructions.tran_id');
 
-        // Payer scans a $17.50 USD KHQR and pays using their KHR account in ABA Mobile UAT
+        // Payer scans a $17.00 USD KHQR and pays using their KHR account in ABA Mobile UAT
         Http::fake([
             'checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/check-transaction-2' => Http::response([
                 'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
                 'data' => [
                     'payment_status_code' => 0,
                     'payment_status' => 'APPROVED',
-                    'total_amount' => 17.50,
-                    'original_amount' => 17.50,
+                    'total_amount' => 17.00,
+                    'original_amount' => 17.00,
                     'payment_amount' => 70210,
                     'payment_currency' => 'KHR',
                     'apv' => 'UAT991122',
@@ -982,14 +982,14 @@ class AbaPayWayCheckoutTest extends TestCase
             ->assertJsonPath('data.state', 'approved')
             ->assertJsonPath('data.payment_status', 'paid')
             ->assertJsonPath('data.apv', 'UAT991122')
-            ->assertJsonPath('data.amount', '17.50')
+            ->assertJsonPath('data.amount', '17.00')
             ->assertJsonPath('data.currency', 'USD');
     }
 
     public function test_payway_verify_accepts_split_shipping_total_when_payment_amount_matches_grand_total_and_rejects_underpayment(): void
     {
         $variant = ProductVariant::where('sku', 'NT-COSRX-SNAIL96-100ML')->firstOrFail();
-        // Subtotal: 15.50 * 2 = 31.00, Shipping: 2.00, Grand total: 33.00
+        // Subtotal: 15.50 * 2 = 31.00, Shipping: 1.50, Grand total: 32.50
 
         $checkoutResp = $this->postJson('/api/v1/checkout', [
             'customer_name' => 'Kosal Meas',
@@ -1011,7 +1011,7 @@ class AbaPayWayCheckoutTest extends TestCase
 
         Http::fake([
             'checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/check-transaction-2' => Http::sequence()
-                // 1. Genuine underpayment (both total_amount & payment_amount missing $2 shipping) -> MUST reject
+                // 1. Genuine underpayment (both total_amount & payment_amount missing $1.50 shipping) -> MUST reject
                 ->push([
                     'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
                     'data' => [
@@ -1024,7 +1024,7 @@ class AbaPayWayCheckoutTest extends TestCase
                         'apv' => 'BAD111',
                     ],
                 ], 200)
-                // 2. Real ABA PayWay response with separate shipping: total_amount=31.00 (net), payment_amount=33.00 (incl. $2 shipping) -> MUST approve
+                // 2. Real ABA PayWay response with separate shipping: total_amount=31.00 (net), payment_amount=32.50 (incl. $1.50 shipping) -> MUST approve
                 ->push([
                     'status' => ['code' => '00', 'message' => 'Success!', 'tran_id' => $tranId],
                     'data' => [
@@ -1032,7 +1032,7 @@ class AbaPayWayCheckoutTest extends TestCase
                         'payment_status' => 'APPROVED',
                         'total_amount' => 31.00,
                         'original_amount' => 31.00,
-                        'payment_amount' => 33.00,
+                        'payment_amount' => 32.50,
                         'payment_currency' => 'USD',
                         'apv' => '121605',
                         'transaction_date' => '2026-12-07 13:35:52',
@@ -1048,7 +1048,7 @@ class AbaPayWayCheckoutTest extends TestCase
         ])->assertStatus(422)
             ->assertJsonPath('success', false);
 
-        // Full payment_amount (33.00 = 31.00 net + 2.00 shipping) approves cleanly
+        // Full payment_amount (32.50 = 31.00 net + 1.50 shipping) approves cleanly
         $this->postJson('/api/v1/payments/aba-payway/verify', [
             'order_number' => $orderNumber,
             'tran_id' => $tranId,
@@ -1057,7 +1057,7 @@ class AbaPayWayCheckoutTest extends TestCase
             ->assertJsonPath('data.state', 'approved')
             ->assertJsonPath('data.payment_status', 'paid')
             ->assertJsonPath('data.apv', '121605')
-            ->assertJsonPath('data.amount', '33.00')
-            ->assertJsonPath('data.payment_amount', '33.00');
+            ->assertJsonPath('data.amount', '32.50')
+            ->assertJsonPath('data.payment_amount', '32.50');
     }
 }

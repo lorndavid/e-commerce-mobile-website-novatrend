@@ -384,7 +384,7 @@ export function CartPage() {
                   <div className="flex items-center justify-between">
                     <dt className="text-[#626B64]">{t.cart.estimatedShipping}</dt>
                     <dd className="text-xs font-medium text-[#171B18]">
-                      Calculated at checkout ({formatPrice('2.00')})
+                      Flat rate ({formatPrice('1.50')})
                     </dd>
                   </div>
                 </dl>

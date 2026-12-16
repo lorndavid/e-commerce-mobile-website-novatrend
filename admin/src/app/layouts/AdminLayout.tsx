@@ -20,6 +20,7 @@ import {
   TrendingUp,
   UserCog,
   Settings,
+  Bot,
   ScrollText,
   PanelLeftClose,
   PanelLeftOpen,
@@ -425,6 +426,12 @@ export function AdminLayout() {
           label: t.nav.settings,
           to: '/admin/settings',
           icon: Settings,
+          permissions: ['settings.manage'],
+        },
+        {
+          label: t.nav.telegramBot,
+          to: '/admin/telegram',
+          icon: Bot,
           permissions: ['settings.manage'],
         },
         {

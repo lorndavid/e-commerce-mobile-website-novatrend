@@ -6,6 +6,7 @@ import '../../core/l10n/nova_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/cart_order_models.dart';
+import '../../models/catalog_models.dart';
 import '../../providers/app_state.dart';
 import '../../widgets/nova_widgets.dart';
 import 'checkout_payment_section.dart';
@@ -41,6 +42,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   late final String _idempotencyKey;
 
   List<CustomerAddress> _savedAddresses = const [];
+  List<DeliveryProviderOption> _deliveryProviders =
+      DeliveryProviderOption.defaults;
+  String _selectedCourierCode = 'jnt_cambodia';
   int? _selectedAddressId; // null => new address
   String _selectedProvince = 'Phnom Penh';
   String _paymentMethod = 'aba_payway'; // 'aba_payway' | 'cod'
@@ -85,6 +89,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (!mounted) return;
       final state = context.read<AppState>();
       state.refreshAbaExchangeRate();
+      final homeProviders = state.homeData?.deliveryProviders ?? const [];
+      if (homeProviders.isNotEmpty) {
+        setState(() {
+          _deliveryProviders = homeProviders;
+          if (!_deliveryProviders.any((p) => p.code == _selectedCourierCode)) {
+            _selectedCourierCode = _deliveryProviders.first.code;
+          }
+        });
+      }
+      _loadDeliveryProviders();
       final user = state.user;
       if (user != null) {
         _nameCtrl.text = user.name;
@@ -93,6 +107,28 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _loadSavedAddresses();
       }
     });
+  }
+
+  Future<void> _loadDeliveryProviders() async {
+    try {
+      final list = await context.read<AppState>().repository.getDeliveryProviders();
+      if (!mounted || list.isEmpty) return;
+      setState(() {
+        _deliveryProviders = list;
+        if (!_deliveryProviders.any((p) => p.code == _selectedCourierCode)) {
+          _selectedCourierCode = _deliveryProviders.first.code;
+        }
+      });
+    } catch (_) {}
+  }
+
+  DeliveryProviderOption get _selectedCourier {
+    for (final p in _deliveryProviders) {
+      if (p.code == _selectedCourierCode) return p;
+    }
+    return _deliveryProviders.isNotEmpty
+        ? _deliveryProviders.first
+        : DeliveryProviderOption.defaults.first;
   }
 
   void _onShippingFieldChanged() {
@@ -173,6 +209,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         };
       }
 
+      final selectedCourier = _selectedCourier;
       final created = await state.repository.submitCheckout(
         idempotencyKey: _idempotencyKey,
         items: itemsPayload,
@@ -182,6 +219,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         addressId: _selectedAddressId,
         shippingAddress: shippingAddress,
         paymentMethod: _paymentMethod,
+        deliveryProviderId:
+            selectedCourier.id > 0 ? selectedCourier.id : null,
+        deliveryProviderCode: selectedCourier.code,
         couponCode: _couponCtrl.text.trim(),
         displayCurrency: state.currency,
         guestCartToken: state.guestCartToken,
@@ -519,9 +559,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final discountNum = activeOrder != null
         ? (double.tryParse(activeOrder.discountTotal) ?? 0)
         : 0.0;
+    final activeCourier = _selectedCourier;
     final shippingNum = activeOrder != null
-        ? (double.tryParse(activeOrder.shippingFee) ?? 2.0)
-        : 2.0;
+        ? (double.tryParse(activeOrder.shippingFee) ?? 1.5)
+        : (double.tryParse(activeCourier.shippingFee) ?? 1.5);
     final totalNum = activeOrder != null
         ? (double.tryParse(activeOrder.grandTotal) ??
             (subtotalNum + shippingNum - discountNum))
@@ -549,6 +590,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 phoneController: _phoneCtrl,
                 emailController: _emailCtrl,
                 notesController: _notesCtrl,
+                deliveryProviders: _deliveryProviders,
+                selectedCourierCode: activeCourier.code,
+                formatFee: (usd) => state.formatPrice(usdAmount: usd),
+                onSelectCourier: (code) =>
+                    setState(() => _selectedCourierCode = code),
                 onSelectAddress: (id) =>
                     setState(() => _selectedAddressId = id),
                 onSelectProvince: (prov) =>
@@ -575,6 +621,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           shippingNum: shippingNum,
           totalNum: totalNum,
           paymentMethod: _paymentMethod,
+          deliveryCourierName:
+              activeOrder?.deliveryProviderName ?? activeCourier.name,
           submitting: _submitting,
           showCoupon: _showCoupon,
           couponController: _couponCtrl,

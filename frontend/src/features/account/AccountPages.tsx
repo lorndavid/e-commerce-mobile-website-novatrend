@@ -374,6 +374,13 @@ export function AccountOrdersPage() {
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['my-orders', page],
     queryFn: () => orderApi.getMyOrders(page),
+    refetchInterval: (query) => {
+      const orders = query.state.data?.orders ?? [];
+      const hasActive = orders.some(
+        (o) => !['delivered', 'cancelled', 'returned'].includes(o.order_status.toLowerCase())
+      );
+      return hasActive ? 5_000 : false;
+    },
   });
 
   const buyAgainMutation = useMutation({
@@ -536,6 +543,9 @@ export function AccountOrdersPage() {
                       <p className="mt-0.5 text-[11px] text-[#626B64]">
                         {new Date(order.placed_at).toLocaleString()} ·{' '}
                         {order.payment_method === 'aba_payway' ? 'ABA KHQR' : 'Cash on Delivery'}
+                        {(order.delivery_provider?.name || order.shipments?.[0]?.provider?.name)
+                          ? ` · ${order.delivery_provider?.name ?? order.shipments?.[0]?.provider?.name}`
+                          : ''}
                         {order.shipping_address?.city_province
                           ? ` · ${order.shipping_address.city_province}`
                           : ''}

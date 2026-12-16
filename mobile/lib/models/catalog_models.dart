@@ -533,6 +533,52 @@ class CmsPageModel {
   }
 }
 
+class DeliveryProviderOption {
+  const DeliveryProviderOption({
+    this.id = 0,
+    required this.name,
+    required this.code,
+    this.shippingFee = '1.50',
+    this.estimatedDays = '1–3 business days',
+    this.description,
+  });
+
+  final int id;
+  final String name;
+  final String code;
+  final String shippingFee;
+  final String estimatedDays;
+  final String? description;
+
+  static const List<DeliveryProviderOption> defaults = [
+    DeliveryProviderOption(
+      code: 'jnt_cambodia',
+      name: 'J&T Express Cambodia',
+      shippingFee: '1.50',
+      estimatedDays: '1–2 business days',
+      description: 'Doorstep parcel delivery across Phnom Penh & 25 provinces.',
+    ),
+    DeliveryProviderOption(
+      code: 'vireak_buntham',
+      name: 'Vireak Buntham Express',
+      shippingFee: '1.50',
+      estimatedDays: '1–3 business days',
+      description: 'VET express branch pickup & nationwide courier delivery.',
+    ),
+  ];
+
+  factory DeliveryProviderOption.fromJson(Map<String, dynamic> json) {
+    return DeliveryProviderOption(
+      id: _toInt(json['id']),
+      name: json['name']?.toString() ?? '',
+      code: json['code']?.toString() ?? '',
+      shippingFee: json['shipping_fee']?.toString() ?? '1.50',
+      estimatedDays: json['estimated_days']?.toString() ?? '1–3 business days',
+      description: json['description']?.toString(),
+    );
+  }
+}
+
 class HomePageData {
   const HomePageData({
     this.banners = const [],
@@ -540,6 +586,7 @@ class HomePageData {
     this.categories = const [],
     this.featuredProducts = const [],
     this.newArrivals = const [],
+    this.deliveryProviders = const [],
     this.usdToKhrRate = 4100.0,
     this.cms,
   });
@@ -549,6 +596,7 @@ class HomePageData {
   final List<Category> categories;
   final List<Product> featuredProducts;
   final List<Product> newArrivals;
+  final List<DeliveryProviderOption> deliveryProviders;
   final double usdToKhrRate;
   final HomePageCmsCopy? cms;
 
@@ -603,6 +651,12 @@ class HomePageData {
           ? (json['new_arrivals'] as List)
               .whereType<Map<String, dynamic>>()
               .map(Product.fromJson)
+              .toList()
+          : const [],
+      deliveryProviders: json['delivery_providers'] is List
+          ? (json['delivery_providers'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(DeliveryProviderOption.fromJson)
               .toList()
           : const [],
       usdToKhrRate: double.tryParse(rateStr ?? '') ?? 4100.0,

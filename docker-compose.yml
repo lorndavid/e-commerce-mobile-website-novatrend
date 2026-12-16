@@ -105,6 +105,24 @@ services:
     networks:
       - novatrend_internal
 
+  telegram:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    container_name: novatrend_telegram
+    restart: unless-stopped
+    working_dir: /var/www/backend
+    command: php artisan telegram:listen
+    volumes:
+      - ./backend:/var/www/backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - novatrend_internal
+
   frontend:
     image: node:22-alpine
     container_name: novatrend_frontend

@@ -153,12 +153,24 @@ export interface Product {
   created_at?: string;
 }
 
+export interface DeliveryProviderOption {
+  id: number;
+  name: string;
+  code: string;
+  contact_phone?: string | null;
+  shipping_fee: string;
+  estimated_days: string;
+  description?: string | null;
+  tracking_url_template?: string | null;
+}
+
 export interface HomePageData {
   banners: Banner[];
   featured_brands: Brand[];
   categories: Category[];
   featured_products: Product[];
   new_arrivals: Product[];
+  delivery_providers?: DeliveryProviderOption[];
   currency_info: {
     default_currency: 'USD';
     display_currencies: ('USD' | 'KHR')[];
@@ -369,6 +381,15 @@ export interface OrderRecord {
     formatted: FormattedPricePair;
   };
   coupon_code: string | null;
+  delivery_provider?: {
+    id: number | null;
+    code: string | null;
+    name: string | null;
+    shipping_fee?: string;
+    estimated_days?: string | null;
+    tracking_url_template?: string | null;
+  } | null;
+  tracking_number?: string | null;
   payment_method: PaymentMethodType;
   order_status: string;
   payment_status: string;
@@ -389,6 +410,15 @@ export interface OrderTrackingResponse {
   order_status: string;
   payment_status: string;
   payment_method?: PaymentMethodType;
+  delivery_provider?: {
+    id: number | null;
+    code: string | null;
+    name: string | null;
+    shipping_fee?: string;
+    estimated_days?: string | null;
+    tracking_url_template?: string | null;
+  } | null;
+  tracking_number?: string | null;
   financials?: {
     currency: string;
     subtotal: string;

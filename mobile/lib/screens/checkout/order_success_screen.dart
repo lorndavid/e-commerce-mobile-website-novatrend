@@ -82,6 +82,9 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
     }
     buf
       ..writeln(
+        'Delivery     : ${widget.order.deliveryProviderName ?? 'Standard Delivery'} (\$${widget.order.shippingFee})',
+      )
+      ..writeln(
         'Payment      : ${widget.order.paymentMethod == 'aba_payway' ? 'ABA PayWay (KHQR / ABA PAY)' : 'Cash on Delivery'}',
       )
       ..writeln(
@@ -731,7 +734,10 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen> {
                             ],
                             const SizedBox(height: 6),
                             _metaRow(
-                              l10n.deliveryShort,
+                              order.deliveryProviderName != null &&
+                                      order.deliveryProviderName!.isNotEmpty
+                                  ? '${l10n.deliveryShort} (${order.deliveryProviderName})'
+                                  : l10n.deliveryShort,
                               state.formatPrice(usdAmount: order.shippingFee),
                             ),
                             const Padding(

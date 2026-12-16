@@ -15,7 +15,9 @@ use App\Modules\Catalog\Resources\CategoryResource;
 use App\Modules\Catalog\Resources\PageResource;
 use App\Modules\Catalog\Resources\ProductResource;
 use App\Modules\Catalog\Services\CatalogQueryService;
+use App\Modules\Delivery\Models\DeliveryProvider;
 use App\Modules\Settings\Models\Setting;
+use App\Support\Money\MoneyCalculator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +34,7 @@ class PublicCatalogController extends Controller
             Brand::max('updated_at'),
             Banner::max('updated_at'),
             Page::max('updated_at'),
+            DeliveryProvider::max('updated_at'),
             Setting::max('updated_at'),
         ];
         $activeProducts = Product::where('status', 'active')->count();
@@ -75,12 +78,15 @@ class PublicCatalogController extends Controller
             ->take(14)
             ->get();
 
+        $deliveryProviders = $this->formatActiveDeliveryProviders();
+
         return ApiResponse::success([
             'banners' => BannerResource::collection($banners),
             'featured_brands' => BrandResource::collection($brands),
             'categories' => CategoryResource::collection($categories),
             'featured_products' => ProductResource::collection($featuredProducts),
             'new_arrivals' => ProductResource::collection($newArrivals),
+            'delivery_providers' => $deliveryProviders,
             'currency_info' => [
                 'default_currency' => 'USD',
                 'display_currencies' => ['USD', 'KHR'],
@@ -229,5 +235,34 @@ class PublicCatalogController extends Controller
             new PageResource($page),
             'CMS page retrieved successfully'
         );
+    }
+
+    public function deliveryProviders(): JsonResponse
+    {
+        return ApiResponse::success(
+            $this->formatActiveDeliveryProviders(),
+            'Active delivery couriers retrieved successfully'
+        );
+    }
+
+    private function formatActiveDeliveryProviders(): array
+    {
+        return DeliveryProvider::query()
+            ->where('is_active', true)
+            ->orderByRaw("CASE WHEN code = 'jnt_cambodia' THEN 0 WHEN code = 'vireak_buntham' THEN 1 ELSE 2 END")
+            ->orderBy('id')
+            ->get()
+            ->map(fn (DeliveryProvider $provider) => [
+                'id' => $provider->id,
+                'name' => $provider->name,
+                'code' => $provider->code,
+                'contact_phone' => $provider->contact_phone,
+                'shipping_fee' => MoneyCalculator::normalize((string) ($provider->shipping_fee ?? Setting::shippingFeeUsd())),
+                'estimated_days' => $provider->estimated_days ?? '1–3 business days',
+                'description' => $provider->description,
+                'tracking_url_template' => $provider->tracking_url_template,
+            ])
+            ->values()
+            ->all();
     }
 }

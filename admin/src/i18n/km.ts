@@ -34,6 +34,7 @@ export const km: AdminTranslationDict = {
     productReports: 'របាយការណ៍ផលិតផល',
     staffRoles: 'បុគ្គលិក និងសិទ្ធិប្រើប្រាស់',
     settings: 'ការកំណត់ប្រព័ន្ធ',
+    telegramBot: 'បូត Telegram',
     activityLogs: 'កំណត់ហេតុសកម្មភាព',
     signOut: 'ចាកចេញ',
   },

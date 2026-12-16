@@ -30,13 +30,25 @@ bool _matchesOrderFilter(OrderRecord o, String filter) {
 }
 
 class OrdersScreen extends StatefulWidget {
-  const OrdersScreen({super.key});
+  const OrdersScreen({super.key, this.enableLivePolling = true});
+
+  final bool enableLivePolling;
 
   @override
   State<OrdersScreen> createState() => _OrdersScreenState();
 }
 
-class _OrdersScreenState extends State<OrdersScreen> {
+bool _isActiveOrderStatus(String status) {
+  final st = status.toLowerCase();
+  return st != 'delivered' &&
+      st != 'completed' &&
+      st != 'cancelled' &&
+      st != 'canceled' &&
+      st != 'returned';
+}
+
+class _OrdersScreenState extends State<OrdersScreen>
+    with WidgetsBindingObserver {
   final _trackCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
 
@@ -52,10 +64,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
   bool _lastAuthState = false;
   int _lastOrdersRevision = -1;
   int _lastSelectedTab = 0;
+  Timer? _livePollTimer;
+  bool _silentSyncing = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final state = context.read<AppState>();
@@ -63,7 +78,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
       _lastOrdersRevision = state.ordersRevision;
       _lastSelectedTab = state.selectedTab;
       if (_lastAuthState) _loadOrders();
+      _syncLiveTimer();
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_refreshActiveOrdersSilently());
+    }
   }
 
   @override
@@ -84,8 +107,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
         setState(() => _orders = const []);
       }
     } else if (auth && (revChanged || enteredOrdersTab)) {
-      _loadOrders();
+      _loadOrders(silent: enteredOrdersTab && _orders.isNotEmpty);
+      if (enteredOrdersTab && _tracked != null) {
+        unawaited(_performTrackByNumber(_tracked!.orderNumber, silent: true));
+      }
+    } else if (enteredOrdersTab && _tracked != null) {
+      unawaited(_performTrackByNumber(_tracked!.orderNumber, silent: true));
     }
+
     final queued = state.queuedTrackOrderNumber;
     if (queued != null && queued.isNotEmpty) {
       final orderNum = state.consumeQueuedTrackOrderNumber();
@@ -95,50 +124,113 @@ class _OrdersScreenState extends State<OrdersScreen> {
         });
       }
     }
+    _syncLiveTimer();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _livePollTimer?.cancel();
     _trackCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _loadOrders() async {
-    setState(() {
-      _loadingOrders = true;
-      _ordersError = null;
-    });
-    try {
-      final res = await context.read<AppState>().repository.getMyOrders();
-      if (!mounted) return;
-      setState(() => _orders = res.orders);
-    } catch (e) {
-      if (mounted) setState(() => _ordersError = e.toString());
-    } finally {
-      if (mounted) setState(() => _loadingOrders = false);
+  void _syncLiveTimer() {
+    if (!widget.enableLivePolling || !mounted) {
+      _livePollTimer?.cancel();
+      _livePollTimer = null;
+      return;
+    }
+
+    final isTabActive = _lastSelectedTab == 3 ||
+        context.read<AppState>().selectedTab == 3;
+    final hasActiveTracked =
+        _tracked != null && _isActiveOrderStatus(_tracked!.orderStatus);
+    final hasActiveHistory =
+        _orders.any((o) => _isActiveOrderStatus(o.orderStatus));
+
+    if (isTabActive && (hasActiveTracked || hasActiveHistory)) {
+      _livePollTimer ??= Timer.periodic(
+        const Duration(seconds: 5),
+        (_) => unawaited(_refreshActiveOrdersSilently()),
+      );
+    } else {
+      _livePollTimer?.cancel();
+      _livePollTimer = null;
     }
   }
 
-  Future<void> _trackByNumber([String? preset]) async {
-    final code = (preset ?? _trackCtrl.text).trim();
-    if (code.isEmpty) return;
-    NovaMotion.hapticSelection();
-    if (preset != null) {
-      _trackCtrl.text = preset;
-      if (_scrollCtrl.hasClients && _scrollCtrl.offset > 40) {
-        _scrollCtrl.animateTo(
-          0,
-          duration: NovaMotion.medium,
-          curve: NovaMotion.easeOut,
-        );
+  Future<void> _refreshActiveOrdersSilently() async {
+    if (_silentSyncing || !mounted) return;
+    _silentSyncing = true;
+    try {
+      final state = context.read<AppState>();
+      if (_tracked != null && _isActiveOrderStatus(_tracked!.orderStatus)) {
+        await _performTrackByNumber(_tracked!.orderNumber, silent: true);
+      }
+      if (mounted &&
+          state.isAuthenticated &&
+          _orders.any((o) => _isActiveOrderStatus(o.orderStatus))) {
+        await _loadOrders(silent: true);
+      }
+    } finally {
+      _silentSyncing = false;
+      _syncLiveTimer();
+    }
+  }
+
+  Future<void> _loadOrders({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loadingOrders = true;
+        _ordersError = null;
+      });
+    }
+    try {
+      final res = await context.read<AppState>().repository.getMyOrders();
+      if (!mounted) return;
+      setState(() {
+        _orders = res.orders;
+        _ordersError = null;
+      });
+    } catch (e) {
+      if (mounted && !silent) setState(() => _ordersError = e.toString());
+    } finally {
+      if (mounted) {
+        if (!silent) setState(() => _loadingOrders = false);
+        _syncLiveTimer();
       }
     }
+  }
 
-    setState(() {
-      _trackingLoading = true;
-      _trackingError = null;
-    });
+  Future<void> _trackByNumber([String? preset]) =>
+      _performTrackByNumber(preset);
+
+  Future<void> _performTrackByNumber(
+    String? preset, {
+    bool silent = false,
+  }) async {
+    final code = (preset ?? _trackCtrl.text).trim();
+    if (code.isEmpty) return;
+    if (!silent) {
+      NovaMotion.hapticSelection();
+      if (preset != null) {
+        _trackCtrl.text = preset;
+        if (_scrollCtrl.hasClients && _scrollCtrl.offset > 40) {
+          _scrollCtrl.animateTo(
+            0,
+            duration: NovaMotion.medium,
+            curve: NovaMotion.easeOut,
+          );
+        }
+      }
+
+      setState(() {
+        _trackingLoading = true;
+        _trackingError = null;
+      });
+    }
     try {
       final state = context.read<AppState>();
       final res = await state.repository.trackOrder(code);
@@ -153,16 +245,22 @@ class _OrdersScreenState extends State<OrdersScreen> {
           placedAt: res.placedAt,
         ),
       );
-      setState(() => _tracked = res);
+      setState(() {
+        _tracked = res;
+        _trackingError = null;
+      });
     } catch (e) {
-      if (mounted) {
+      if (mounted && !silent) {
         setState(() {
           _tracked = null;
           _trackingError = cleanCatalogLabel(e.toString());
         });
       }
     } finally {
-      if (mounted) setState(() => _trackingLoading = false);
+      if (mounted) {
+        if (!silent) setState(() => _trackingLoading = false);
+        _syncLiveTimer();
+      }
     }
   }
 

@@ -21,6 +21,7 @@ class CheckoutSummaryCard extends StatelessWidget {
     required this.shippingNum,
     required this.totalNum,
     required this.paymentMethod,
+    this.deliveryCourierName,
     required this.submitting,
     required this.showCoupon,
     required this.couponController,
@@ -39,6 +40,7 @@ class CheckoutSummaryCard extends StatelessWidget {
   final double shippingNum;
   final double totalNum;
   final String paymentMethod;
+  final String? deliveryCourierName;
   final bool submitting;
   final bool showCoupon;
   final TextEditingController couponController;
@@ -169,7 +171,10 @@ class CheckoutSummaryCard extends StatelessWidget {
           ],
           const SizedBox(height: 7),
           _PriceRow(
-            label: l10n.deliveryShort,
+            label: (deliveryCourierName != null &&
+                    deliveryCourierName!.isNotEmpty)
+                ? '${l10n.deliveryShort} ($deliveryCourierName)'
+                : l10n.deliveryShort,
             value: state.formatPrice(usdAmount: shippingNum.toStringAsFixed(2)),
           ),
           const Padding(

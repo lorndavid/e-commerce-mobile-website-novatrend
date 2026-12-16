@@ -783,9 +783,12 @@ class OrderRecord {
     this.shippingFee = '0.00',
     required this.grandTotal,
     this.currency = 'USD',
-    required this.paymentMethod,
+    this.paymentMethod = 'aba_payway',
     required this.orderStatus,
     required this.paymentStatus,
+    this.deliveryProviderCode,
+    this.deliveryProviderName,
+    this.trackingNumber,
     this.placedAt,
     this.items = const [],
     this.payments = const [],
@@ -808,6 +811,9 @@ class OrderRecord {
   final String paymentMethod;
   final String orderStatus;
   final String paymentStatus;
+  final String? deliveryProviderCode;
+  final String? deliveryProviderName;
+  final String? trackingNumber;
   final String? placedAt;
   final List<OrderItemSnapshot> items;
   final List<OrderPaymentRecord> payments;
@@ -822,6 +828,17 @@ class OrderRecord {
     final financials = json['financials'] is Map<String, dynamic>
         ? json['financials'] as Map<String, dynamic>
         : const <String, dynamic>{};
+    final dp = json['delivery_provider'] is Map<String, dynamic>
+        ? json['delivery_provider'] as Map<String, dynamic>
+        : null;
+    final firstShipment = (json['shipments'] is List &&
+            (json['shipments'] as List).isNotEmpty &&
+            (json['shipments'] as List).first is Map<String, dynamic>)
+        ? (json['shipments'] as List).first as Map<String, dynamic>
+        : null;
+    final shipmentProvider = firstShipment?['provider'] is Map<String, dynamic>
+        ? firstShipment!['provider'] as Map<String, dynamic>
+        : null;
 
     return OrderRecord(
       id: _asInt(json['id']),
@@ -843,6 +860,11 @@ class OrderRecord {
       paymentMethod: json['payment_method']?.toString() ?? 'aba_payway',
       orderStatus: json['order_status']?.toString() ?? 'pending',
       paymentStatus: json['payment_status']?.toString() ?? 'unpaid',
+      deliveryProviderCode: dp?['code']?.toString(),
+      deliveryProviderName:
+          dp?['name']?.toString() ?? shipmentProvider?['name']?.toString(),
+      trackingNumber: json['tracking_number']?.toString() ??
+          firstShipment?['tracking_number']?.toString(),
       placedAt: json['placed_at']?.toString(),
       items: json['items'] is List
           ? (json['items'] as List)
@@ -889,6 +911,10 @@ class OrderTrackingResponse {
     required this.orderStatus,
     required this.paymentStatus,
     this.paymentMethod,
+    this.deliveryProviderName,
+    this.deliveryProviderCode,
+    this.shippingFee,
+    this.trackingNumber,
     this.grandTotal,
     this.currency,
     this.placedAt,
@@ -903,6 +929,10 @@ class OrderTrackingResponse {
   final String orderStatus;
   final String paymentStatus;
   final String? paymentMethod;
+  final String? deliveryProviderName;
+  final String? deliveryProviderCode;
+  final String? shippingFee;
+  final String? trackingNumber;
   final String? grandTotal;
   final String? currency;
   final String? placedAt;
@@ -916,11 +946,26 @@ class OrderTrackingResponse {
     final financials = json['financials'] is Map<String, dynamic>
         ? json['financials'] as Map<String, dynamic>
         : const <String, dynamic>{};
+    final dp = json['delivery_provider'] is Map<String, dynamic>
+        ? json['delivery_provider'] as Map<String, dynamic>
+        : null;
+    final firstShipment = (json['shipments'] is List &&
+            (json['shipments'] as List).isNotEmpty &&
+            (json['shipments'] as List).first is Map<String, dynamic>)
+        ? (json['shipments'] as List).first as Map<String, dynamic>
+        : null;
     return OrderTrackingResponse(
       orderNumber: json['order_number']?.toString() ?? '',
       orderStatus: json['order_status']?.toString() ?? 'pending',
       paymentStatus: json['payment_status']?.toString() ?? 'unpaid',
       paymentMethod: json['payment_method']?.toString(),
+      deliveryProviderName:
+          dp?['name']?.toString() ?? firstShipment?['provider_name']?.toString(),
+      deliveryProviderCode: dp?['code']?.toString(),
+      shippingFee: dp?['shipping_fee']?.toString() ??
+          financials['shipping_fee']?.toString(),
+      trackingNumber: json['tracking_number']?.toString() ??
+          firstShipment?['tracking_number']?.toString(),
       grandTotal: financials['grand_total']?.toString(),
       currency: financials['currency']?.toString(),
       placedAt: json['placed_at']?.toString(),

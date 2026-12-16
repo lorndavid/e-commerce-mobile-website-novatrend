@@ -36,6 +36,8 @@ export interface CheckoutSubmissionPayload {
     delivery_notes?: string;
   };
   payment_method: PaymentMethodType;
+  delivery_provider_id?: number;
+  delivery_provider_code?: string;
   coupon_code?: string;
   display_currency?: 'USD' | 'KHR';
   customer_notes?: string;

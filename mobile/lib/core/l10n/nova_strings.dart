@@ -239,6 +239,11 @@ class NovaStrings {
       isKhmer ? 'ផ្ទះលេខ និងផ្លូវ *' : 'Street & House Address *';
   String get deliveryNotesLabel =>
       isKhmer ? 'កំណត់ចំណាំដឹកជញ្ជូន (ជាជម្រើស)' : 'Delivery Notes (optional)';
+  String get deliveryCourierTitle =>
+      isKhmer ? 'ជ្រើសរើសក្រុមហ៊ុនដឹកជញ្ជូន' : 'Delivery Courier';
+  String get deliveryCourierSubtitle => isKhmer
+      ? 'ថ្លៃដឹកជញ្ជូនថេរ \$1.50 ទូទាំងប្រទេស'
+      : 'Flat \$1.50 Cambodia express shipping';
   String get payAbaKhqrTitle => 'ABA KHQR';
   String get payAbaKhqrSubtitle => isKhmer
       ? 'ស្កេន ឬទូទាត់តាម ABA Mobile និងកម្មវិធីធនាគារណាមួយ'

@@ -55,6 +55,10 @@ class DeliveryService
                 'updated_by' => $staff->id,
             ]);
 
+            if (! empty($shipment->tracking_number)) {
+                $order->update(['tracking_number' => $shipment->tracking_number]);
+            }
+
             if ($shippedAt && ! in_array($order->order_status, ['shipped', 'delivered'], true)) {
                 $oldOrderStatus = $order->order_status;
                 $order->update([
@@ -116,6 +120,9 @@ class DeliveryService
             }
 
             $lockedShipment->update($updates);
+            if ($trackingNumber !== null && trim($trackingNumber) !== '') {
+                $order->update(['tracking_number' => trim($trackingNumber)]);
+            }
 
             ShipmentStatusHistory::create([
                 'shipment_id' => $lockedShipment->id,

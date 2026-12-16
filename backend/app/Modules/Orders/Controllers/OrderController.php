@@ -26,7 +26,7 @@ class OrderController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $orders = Order::with(['items.product.images', 'payments', 'shipments.provider'])
+        $orders = Order::with(['items.product.images', 'payments', 'deliveryProvider', 'shipments.provider'])
             ->where('user_id', $request->user()->id)
             ->latest('id')
             ->paginate($request->integer('per_page', 15));
@@ -39,7 +39,7 @@ class OrderController extends Controller
 
     public function show(Request $request, string $orderNumber): JsonResponse
     {
-        $order = Order::with(['items.product.images', 'payments', 'shipments.provider', 'shipments.histories', 'statusHistories'])
+        $order = Order::with(['items.product.images', 'payments', 'deliveryProvider', 'shipments.provider', 'shipments.histories', 'statusHistories'])
             ->where('order_number', $orderNumber)
             ->firstOrFail();
 
@@ -69,7 +69,7 @@ class OrderController extends Controller
 
     public function tracking(Request $request, string $orderNumber): JsonResponse
     {
-        $order = Order::with(['items.product.images', 'shipments.provider', 'shipments.histories', 'statusHistories'])
+        $order = Order::with(['items.product.images', 'deliveryProvider', 'shipments.provider', 'shipments.histories', 'statusHistories'])
             ->where('order_number', $orderNumber)
             ->firstOrFail();
 
@@ -85,6 +85,15 @@ class OrderController extends Controller
             'order_status' => $order->order_status,
             'payment_status' => $order->payment_status,
             'payment_method' => $order->payment_method,
+            'delivery_provider' => ($order->delivery_provider_id || $order->delivery_provider_code || $order->delivery_provider_name) ? [
+                'id' => $order->delivery_provider_id,
+                'code' => $order->delivery_provider_code,
+                'name' => $order->delivery_provider_name,
+                'shipping_fee' => MoneyCalculator::normalize($order->shipping_fee),
+                'estimated_days' => $order->deliveryProvider?->estimated_days,
+                'tracking_url_template' => $order->deliveryProvider?->tracking_url_template,
+            ] : null,
+            'tracking_number' => $order->tracking_number ?? $order->shipments->first()?->tracking_number,
             'financials' => [
                 'currency' => $order->currency,
                 'subtotal' => MoneyCalculator::normalize($order->subtotal),

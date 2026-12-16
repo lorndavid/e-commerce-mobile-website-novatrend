@@ -42,10 +42,19 @@ export function OrderSuccessPage() {
     queryFn: () =>
       orderApi.getOrderByNumber(orderNumber, {
         email: cachedOrder?.customer?.email ?? undefined,
-        phone: cachedOrder?.customer?.phone ?? undefined,
+        phone:
+          cachedOrder?.customer?.phone ??
+          cachedOrder?.shipping_address?.recipient_phone ??
+          undefined,
       }),
     initialData: cachedOrder ?? undefined,
-    enabled: Boolean(orderNumber && (!cachedOrder || cachedOrder.payment_status !== 'paid')),
+    enabled: Boolean(orderNumber),
+    refetchInterval: (query) => {
+      const status = query.state.data?.order_status?.toLowerCase() ?? '';
+      return query.state.data && !['delivered', 'cancelled', 'returned'].includes(status)
+        ? 5_000
+        : false;
+    },
   });
 
   const order = fetchedOrder ?? cachedOrder;
@@ -103,6 +112,10 @@ export function OrderSuccessPage() {
       `Date: ${new Date(order.placed_at).toLocaleString()}`,
       `Customer: ${order.customer.name} (${order.shipping_address.recipient_phone})`,
       `Address: ${order.shipping_address.address_line_1}, ${order.shipping_address.city_province}`,
+      `Delivery Courier: ${order.delivery_provider?.name ?? order.shipments?.[0]?.provider?.name ?? 'Standard Delivery'} ($${order.financials.shipping_fee})`,
+      order.tracking_number || order.shipments?.[0]?.tracking_number
+        ? `Tracking #: ${order.tracking_number ?? order.shipments?.[0]?.tracking_number}`
+        : '',
       `Payment Method: ${order.payment_method.toUpperCase()} (${order.payment_status.toUpperCase()})`,
       payment?.provider_reference ? `Gateway Ref: ${payment.provider_reference}` : '',
       payment?.payment_instructions?.apv
@@ -209,6 +222,17 @@ export function OrderSuccessPage() {
               <span className="text-[#626B64]">Payment Method</span>
               <p className="mt-1 font-semibold uppercase text-[#171B18]">
                 {order.payment_method.replace('_', ' ')}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#E7EBE7] bg-[#F7F9F7] p-3.5 text-xs">
+              <span className="text-[#626B64]">Delivery Courier</span>
+              <p className="mt-1 font-semibold text-[#171B18]">
+                {order.delivery_provider?.name ??
+                  order.shipments?.[0]?.provider?.name ??
+                  'Standard Delivery'}
+              </p>
+              <p className="mt-0.5 text-[11px] tabular-nums text-[#626B64]">
+                Fee: ${order.financials.shipping_fee}
               </p>
             </div>
             <div className="rounded-xl border border-[#E7EBE7] bg-[#F7F9F7] p-3.5 text-xs">

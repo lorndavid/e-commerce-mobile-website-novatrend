@@ -3,6 +3,7 @@ import type {
   ApiEnvelope,
   CatalogPulse,
   CmsPageData,
+  DeliveryProviderOption,
   HomePageData,
   PaginationMeta,
   Product,
@@ -68,6 +69,13 @@ export const productApi = {
 
   async getPage(slug: string): Promise<CmsPageData> {
     const { data } = await apiClient.get<ApiEnvelope<CmsPageData>>(`/pages/${slug}`);
+    return data.data;
+  },
+
+  async getDeliveryProviders(): Promise<DeliveryProviderOption[]> {
+    const { data } = await apiClient.get<ApiEnvelope<DeliveryProviderOption[]>>(
+      '/delivery-providers'
+    );
     return data.data;
   },
 };

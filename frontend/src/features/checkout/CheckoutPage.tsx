@@ -11,6 +11,7 @@ import {
   Loader2,
   MapPin,
   AlertCircle,
+  Truck,
 } from 'lucide-react';
 import { Container } from '../../components/common/Container';
 import { PageMeta } from '../../components/common/PageMeta';
@@ -26,6 +27,7 @@ import { PayWayHostedPanel, type PayWayUiStage } from '../../components/checkout
 import { cartApi } from '../../services/cart-api';
 import { checkoutApi, type CheckoutSubmissionPayload } from '../../services/checkout-api';
 import { orderApi } from '../../services/order-api';
+import { productApi } from '../../services/product-api';
 import { extractApiErrorMessage } from '../../services/api-client';
 import { useAuthStore } from '../../stores/auth-store';
 import { usePreferencesStore } from '../../stores/preferences-store';
@@ -37,11 +39,31 @@ import { cleanCatalogLabel } from '../../utils/visuals';
 import { recordRecentDeviceOrder } from '../../utils/recentOrders';
 import { formatDisplayPrice } from '../../utils/currency';
 import type {
+  DeliveryProviderOption,
   OrderRecord,
   PaymentMethodType,
   PayWayCheckoutInstructions,
   PayWayVerificationResult,
 } from '../../types/api';
+
+const DEFAULT_DELIVERY_PROVIDERS: DeliveryProviderOption[] = [
+  {
+    id: 0,
+    code: 'jnt_cambodia',
+    name: 'J&T Express Cambodia',
+    shipping_fee: '1.50',
+    estimated_days: '1–2 business days',
+    description: 'Doorstep parcel delivery across Phnom Penh & 25 provinces.',
+  },
+  {
+    id: 0,
+    code: 'vireak_buntham',
+    name: 'Vireak Buntham Express',
+    shipping_fee: '1.50',
+    estimated_days: '1–3 business days',
+    description: 'VET express branch pickup & nationwide courier delivery.',
+  },
+];
 
 const CAMBODIA_PROVINCES = [
   'Phnom Penh',
@@ -80,6 +102,7 @@ const checkoutSchema = z
     city_province: z.string().optional(),
     address_line_1: z.string().optional(),
     delivery_notes: z.string().optional(),
+    delivery_provider_code: z.string().min(1),
     payment_method: z.enum(['aba_payway', 'cod']),
     coupon_code: z.string().optional(),
   })
@@ -225,6 +248,24 @@ export function CheckoutPage() {
     enabled: Boolean(user),
   });
 
+  const { data: apiDeliveryProviders } = useQuery({
+    queryKey: ['public-delivery-providers'],
+    queryFn: async () => {
+      if (typeof productApi.getDeliveryProviders !== 'function') {
+        return DEFAULT_DELIVERY_PROVIDERS;
+      }
+      const list = await productApi.getDeliveryProviders();
+      return list.length > 0 ? list : DEFAULT_DELIVERY_PROVIDERS;
+    },
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const deliveryProviders =
+    apiDeliveryProviders && apiDeliveryProviders.length > 0
+      ? apiDeliveryProviders
+      : DEFAULT_DELIVERY_PROVIDERS;
+
   const defaultAddressId = useMemo(() => {
     const def = savedAddresses.find((a) => a.is_default) ?? savedAddresses[0];
     return def ? String(def.id) : 'new';
@@ -246,6 +287,8 @@ export function CheckoutPage() {
       city_province: activePayWayOrder?.shipping_address.city_province ?? 'Phnom Penh',
       address_line_1: activePayWayOrder?.shipping_address.address_line_1 ?? '',
       delivery_notes: '',
+      delivery_provider_code:
+        activePayWayOrder?.delivery_provider?.code ?? 'jnt_cambodia',
       payment_method: 'aba_payway',
       coupon_code: sessionStorage.getItem('novatrend_coupon_code') || '',
     },
@@ -258,10 +301,16 @@ export function CheckoutPage() {
   }, [savedAddresses, defaultAddressId, setValue, activePayWayOrder]);
 
   const selectedAddressMode = watch('use_saved_address_id');
+  const selectedCourierCode = watch('delivery_provider_code');
   const selectedPaymentMethod = watch('payment_method');
   const watchedName = watch('customer_name');
   const watchedPhone = watch('customer_phone');
   const watchedAddress = watch('address_line_1');
+
+  const selectedCourier =
+    deliveryProviders.find((p) => p.code === selectedCourierCode) ??
+    deliveryProviders[0] ??
+    DEFAULT_DELIVERY_PROVIDERS[0];
 
   const { pluginStatus, pluginError, reloadPlugin, ensurePluginReady, invokeCheckout } =
     usePayWayPlugin(
@@ -543,6 +592,9 @@ export function CheckoutPage() {
         customer_name: values.customer_name.trim(),
         customer_email: values.customer_email?.trim() || undefined,
         customer_phone: values.customer_phone?.trim() || undefined,
+        delivery_provider_code: values.delivery_provider_code,
+        delivery_provider_id:
+          selectedCourier && selectedCourier.id > 0 ? selectedCourier.id : undefined,
         payment_method: values.payment_method as PaymentMethodType,
         coupon_code: values.coupon_code?.trim().toUpperCase() || undefined,
         display_currency: usePreferencesStore.getState().currency,
@@ -710,12 +762,15 @@ export function CheckoutPage() {
   const reviewDiscount = activePayWayOrder
     ? Number(activePayWayOrder.financials.discount_total)
     : 0;
-  const reviewShipping = activePayWayOrder
-    ? formatPrice(activePayWayOrder.financials.shipping_fee)
-    : formatPrice('2.00');
+  const activeCourierName =
+    activePayWayOrder?.delivery_provider?.name ?? selectedCourier.name;
+  const shippingFeeNum = activePayWayOrder
+    ? Number(activePayWayOrder.financials.shipping_fee)
+    : Number(selectedCourier.shipping_fee || '1.50');
+  const reviewShipping = formatPrice(shippingFeeNum.toFixed(2));
   const reviewGrandTotalNum = activePayWayOrder
     ? activePayWayOrder.financials.grand_total
-    : (Number(cart?.subtotal ?? 0) + 2).toFixed(2);
+    : (Number(cart?.subtotal ?? 0) + shippingFeeNum).toFixed(2);
   const reviewGrandTotal = formatPrice(reviewGrandTotalNum);
   const reviewKhrEstimate = formatDisplayPrice(reviewGrandTotalNum, 'KHR', exchangeRate);
 
@@ -911,6 +966,10 @@ export function CheckoutPage() {
                     {activePayWayOrder.shipping_address.recipient_phone} ·{' '}
                     {activePayWayOrder.shipping_address.address_line_1}
                   </p>
+                  <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#164A36]">
+                    <Truck className="h-3.5 w-3.5" />
+                    <span>{activeCourierName}</span>
+                  </p>
                 </section>
               ) : (
                 <section className="rounded-2xl border border-[#E7EAE7] bg-white p-4 shadow-[0_10px_28px_-24px_rgba(17,17,17,0.18)] sm:p-6">
@@ -1059,6 +1118,70 @@ export function CheckoutPage() {
                         </div>
                       </>
                     )}
+                  </div>
+
+                  {/* Courier Partner Picker ($1.50 — J&T Express Cambodia / Vireak Buntham Express) */}
+                  <div className="mt-5 border-t border-[#E7EAE7] pt-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-xs font-semibold text-[#171B18]">
+                        {t.checkout.deliveryCourierTitle}
+                      </h3>
+                      <span className="text-[11px] text-[#626B64]">
+                        {t.checkout.deliveryCourierHint}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {deliveryProviders.map((provider) => {
+                        const isSelected = selectedCourier.code === provider.code;
+                        return (
+                          <label
+                            key={provider.code}
+                            className={`flex cursor-pointer items-start justify-between gap-3 rounded-xl border p-3.5 transition-all ${
+                              isSelected
+                                ? 'border-[#164A36] bg-[#F1F6F3] ring-1 ring-[#164A36]/20'
+                                : 'border-[#E7EAE7] bg-white hover:border-[#164A36]/45'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              value={provider.code}
+                              disabled={isInlinePayWayMode || checkoutMutation.isPending}
+                              {...register('delivery_provider_code')}
+                              className="sr-only"
+                            />
+                            <div className="flex min-w-0 items-start gap-2.5">
+                              <span
+                                className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                                  isSelected
+                                    ? 'bg-[#164A36] text-white'
+                                    : 'bg-[#F7F9F7] text-[#626B64]'
+                                }`}
+                              >
+                                <Truck className="h-4 w-4" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-[13px] font-semibold leading-snug text-[#171B18]">
+                                  {provider.name}
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-[#626B64]">
+                                  {provider.estimated_days}
+                                </p>
+                              </div>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
+                                isSelected
+                                  ? 'bg-[#164A36] text-white'
+                                  : 'bg-[#F1F4F1] text-[#171B18]'
+                              }`}
+                            >
+                              {formatPrice(provider.shipping_fee)}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
                   </div>
                 </section>
               )}
@@ -1257,9 +1380,9 @@ export function CheckoutPage() {
                       </dd>
                     </div>
                   )}
-                  <div className="flex justify-between">
-                    <dt className="text-[#5F665F]">Delivery (1–3 days)</dt>
-                    <dd className="font-medium text-[#111111]">{reviewShipping}</dd>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[#5F665F]">Delivery ({activeCourierName})</dt>
+                    <dd className="shrink-0 font-medium text-[#111111]">{reviewShipping}</dd>
                   </div>
                   <div className="flex justify-between border-t border-[#E7EAE7] pt-2.5 text-sm font-semibold text-[#111111]">
                     <dt>Total</dt>

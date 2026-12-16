@@ -78,7 +78,13 @@ class AdminOrdersTab extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${ord.customerName} • ${formatOrderTimestamp(ord.placedAt)}',
+                        [
+                          ord.customerName,
+                          formatOrderTimestamp(ord.placedAt),
+                          if (ord.deliveryProviderName != null &&
+                              ord.deliveryProviderName!.isNotEmpty)
+                            '${ord.deliveryProviderName} (\$${ord.shippingFee})',
+                        ].join(' • '),
                         style: const TextStyle(
                           fontSize: 12,
                           color: NovaColors.inkSecondary,
@@ -102,45 +108,94 @@ class AdminOrdersTab extends StatelessWidget {
                                 NovaStatusPill(status: ord.orderStatus),
                               ],
                             ),
-                            PopupMenuButton<String>(
-                              onSelected: (status) =>
-                                  onUpdateOrderStatus(ord, status),
-                              itemBuilder: (_) {
-                                const allowedMap = <String, List<String>>{
-                                  'pending': ['confirmed', 'cancelled'],
-                                  'confirmed': ['processing', 'cancelled'],
-                                  'processing': ['packed', 'cancelled'],
-                                  'packed': ['shipped', 'cancelled'],
-                                  'shipped': ['delivered', 'returned'],
-                                  'delivered': ['returned'],
-                                };
-                                final choices = allowedMap[ord.orderStatus.toLowerCase()] ??
-                                    const <String>[];
-                                if (choices.isEmpty) {
-                                  return const [
-                                    PopupMenuItem(
-                                      enabled: false,
-                                      value: 'none',
-                                      child: Text('No further transitions'),
-                                    ),
-                                  ];
-                                }
-                                return [
-                                  for (final next in choices)
-                                    PopupMenuItem(
-                                      value: next,
-                                      child: Text(
-                                        'Mark ${next[0].toUpperCase()}${next.substring(1)}',
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (ord.orderStatus.toLowerCase() == 'pending') ...[
+                                  FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: NovaColors.greenPrimary,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      minimumSize: const Size(0, 32),
+                                      textStyle: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                ];
-                              },
-                              child: const Chip(
-                                label: Text(
-                                  'Update Status',
-                                  style: TextStyle(fontSize: 11.5),
+                                    onPressed: () =>
+                                        onUpdateOrderStatus(ord, 'confirmed'),
+                                    child: const Text('Confirm'),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: NovaColors.danger,
+                                      side: const BorderSide(
+                                        color: NovaColors.danger,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      minimumSize: const Size(0, 32),
+                                      textStyle: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    onPressed: () =>
+                                        onUpdateOrderStatus(ord, 'cancelled'),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                PopupMenuButton<String>(
+                                  onSelected: (status) =>
+                                      onUpdateOrderStatus(ord, status),
+                                  itemBuilder: (_) {
+                                    const allowedMap = <String, List<String>>{
+                                      'pending': ['confirmed', 'cancelled'],
+                                      'confirmed': ['processing', 'cancelled'],
+                                      'processing': ['packed', 'cancelled'],
+                                      'packed': ['shipped', 'cancelled'],
+                                      'shipped': ['delivered', 'returned'],
+                                      'delivered': ['returned'],
+                                    };
+                                    final choices =
+                                        allowedMap[ord.orderStatus.toLowerCase()] ??
+                                            const <String>[];
+                                    if (choices.isEmpty) {
+                                      return const [
+                                        PopupMenuItem(
+                                          enabled: false,
+                                          value: 'none',
+                                          child: Text('No further transitions'),
+                                        ),
+                                      ];
+                                    }
+                                    return [
+                                      for (final next in choices)
+                                        PopupMenuItem(
+                                          value: next,
+                                          child: Text(
+                                            'Mark ${next[0].toUpperCase()}${next.substring(1)}',
+                                          ),
+                                        ),
+                                    ];
+                                  },
+                                  child: const Chip(
+                                    label: Text(
+                                      'Status',
+                                      style: TextStyle(fontSize: 11.5),
+                                    ),
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
                           ],
                         ),
