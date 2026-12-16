@@ -37,22 +37,24 @@ export function Drawer({ isOpen, onClose, title, side = 'right', children }: Dra
     >
       <div className="flex-1" onClick={onClose} aria-hidden="true" />
       <div
-        className={`flex h-full w-full max-w-[360px] flex-col overflow-hidden bg-white shadow-2xl transition-transform duration-300 ${
+        className={`flex h-full w-[88vw] max-w-[360px] flex-col overflow-hidden bg-white shadow-2xl transition-transform duration-300 ${
           side === 'left' ? 'order-first border-r' : 'border-l'
-        } border-[#E7EAE7]`}
+        } border-[#E7EBE7]`}
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-[#E7EAE7] px-5 py-4">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-[#111111]">{title}</h2>
+        <div className="flex shrink-0 items-center justify-between border-b border-[#E7EBE7] px-5 py-3.5">
+          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-[#171B18]">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close drawer"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#5F665F] transition-colors hover:bg-[#F1F6F3] hover:text-[#111111]"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#626B64] transition-colors hover:bg-[#F1F6F3] hover:text-[#171B18]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain p-5">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          {children}
+        </div>
       </div>
     </div>,
     document.body

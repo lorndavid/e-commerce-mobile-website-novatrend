@@ -309,9 +309,9 @@ export function HomePage() {
     switch (cfg.key) {
       case 'hero':
         return (
-          <section key="hero" ref={heroRef} className="bg-white py-4 sm:py-6">
+          <section key="hero" ref={heroRef} className="bg-white py-3 sm:py-6">
             <Container>
-              <div className="relative h-[360px] w-full overflow-hidden rounded-[22px] border border-[#E7EBE7] bg-[#103D2D] text-white shadow-[0_20px_48px_-28px_rgba(16,61,45,0.45)] sm:h-[430px] lg:h-[500px]">
+              <div className="relative min-h-[380px] w-full overflow-hidden rounded-[20px] border border-[#E7EBE7] bg-[#103D2D] text-white shadow-[0_20px_48px_-28px_rgba(16,61,45,0.45)] sm:h-[430px] sm:rounded-[22px] lg:h-[500px]">
                 {/* Single Full-Bleed Image Spanning 100% Width (No 2-column vertical split) */}
                 {activeSlide.showTextOverlay ? (
                   <img
@@ -327,7 +327,7 @@ export function HomePage() {
                   <Link
                     to={activeSlide.primaryCtaTo}
                     aria-label={activeSlide.title || 'Explore Featured Banner'}
-                    className="block h-full w-full"
+                    className="block h-full min-h-[380px] w-full sm:min-h-0"
                   >
                     <img
                       data-hero-bg
@@ -341,9 +341,18 @@ export function HomePage() {
 
                 {activeSlide.showTextOverlay && (
                   <>
+                    {/* Mobile bottom-heavy contrast scrim + desktop directional gradient */}
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0"
+                      className="pointer-events-none absolute inset-0 sm:hidden"
+                      style={{
+                        background:
+                          'linear-gradient(180deg, rgba(11, 43, 30, 0.56) 0%, rgba(11, 43, 30, 0.72) 52%, rgba(8, 29, 20, 0.92) 100%)',
+                      }}
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 hidden sm:block"
                       style={{
                         background:
                           activeSlide.textAlignment === 'center'
@@ -353,7 +362,7 @@ export function HomePage() {
                     />
 
                     <div
-                      className={`relative z-10 flex h-full flex-col justify-between p-7 sm:p-10 lg:p-14 ${
+                      className={`relative z-10 flex min-h-[380px] flex-col justify-between p-5 pb-16 sm:h-full sm:min-h-0 sm:p-10 lg:p-14 ${
                         activeSlide.textAlignment === 'center'
                           ? 'mx-auto max-w-2xl items-center text-center'
                           : 'max-w-xl items-start text-left'
@@ -363,7 +372,7 @@ export function HomePage() {
                         {activeSlide.tag && (
                           <span
                             data-hero-stagger
-                            className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8ED6B3] backdrop-blur-xs"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8ED6B3] backdrop-blur-xs sm:px-3.5 sm:text-[10px]"
                           >
                             <Leaf className="h-3 w-3" />
                             <span>{activeSlide.tag}</span>
@@ -373,7 +382,7 @@ export function HomePage() {
                         {activeSlide.title && (
                           <h1
                             data-hero-stagger
-                            className="font-display mt-5 text-3xl font-bold leading-[1.08] tracking-[-0.025em] text-white sm:text-4xl lg:text-[46px]"
+                            className="font-display mt-3.5 text-[26px] font-bold leading-[1.12] tracking-[-0.025em] text-white sm:mt-5 sm:text-4xl lg:text-[46px]"
                           >
                             {activeSlide.title}
                           </h1>
@@ -382,29 +391,29 @@ export function HomePage() {
                         {activeSlide.subtitle && (
                           <p
                             data-hero-stagger
-                            className="mt-3.5 max-w-md text-sm leading-relaxed text-[#F1F6F3]/90"
+                            className="mt-2.5 max-w-md text-[13px] leading-relaxed text-[#F1F6F3]/92 sm:mt-3.5 sm:text-sm"
                           >
                             {activeSlide.subtitle}
                           </p>
                         )}
                       </div>
 
-                      <div className="mt-6 space-y-4">
+                      <div className="mt-5 space-y-3 sm:mt-6 sm:space-y-4">
                         {activeSlide.activeNote && (
-                          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/25 px-3.5 py-1.5 text-xs text-white/95 backdrop-blur-xs">
-                            <Sparkles className="h-3.5 w-3.5 text-[#8ED6B3]" />
+                          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/30 px-3 py-1 text-xs text-white/95 backdrop-blur-xs sm:px-3.5 sm:py-1.5">
+                            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#8ED6B3]" />
                             <span>{activeSlide.activeNote}</span>
                           </div>
                         )}
 
                         <div
-                          className={`flex flex-wrap items-center gap-3 ${
+                          className={`flex flex-wrap items-center gap-2.5 sm:gap-3 ${
                             activeSlide.textAlignment === 'center' ? 'justify-center' : ''
                           }`}
                         >
                           <Link
                             to={activeSlide.primaryCtaTo}
-                            className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 text-xs font-semibold text-[#164A36] shadow-xs transition-all hover:bg-[#F1F6F3]"
+                            className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-white px-5 text-[13px] font-semibold text-[#164A36] shadow-xs transition-all hover:bg-[#F1F6F3] sm:h-11 sm:px-6 sm:text-xs"
                           >
                             <span>{activeSlide.primaryCtaLabel}</span>
                             <ArrowRight className="h-3.5 w-3.5" />
@@ -413,7 +422,7 @@ export function HomePage() {
                           {activeSlide.secondaryCtaLabel && (
                             <Link
                               to={activeSlide.secondaryCtaTo || '/brands'}
-                              className="inline-flex h-11 items-center rounded-full border border-white/30 bg-white/10 px-6 text-xs font-semibold text-white backdrop-blur-xs transition-colors hover:border-white/60 hover:bg-white/20"
+                              className="inline-flex min-h-[40px] items-center rounded-full border border-white/35 bg-white/10 px-5 text-[13px] font-semibold text-white backdrop-blur-xs transition-colors hover:border-white/60 hover:bg-white/20 sm:h-11 sm:px-6 sm:text-xs"
                             >
                               {activeSlide.secondaryCtaLabel}
                             </Link>
@@ -425,7 +434,7 @@ export function HomePage() {
                 )}
 
                 {heroSlides.length > 1 && (
-                  <div className="absolute bottom-5 right-5 z-20 flex items-center gap-2">
+                  <div className="absolute bottom-3.5 right-4 z-20 flex items-center gap-2 sm:bottom-5 sm:right-5">
                     <div className="flex items-center gap-1.5 rounded-full bg-black/30 px-3 py-1.5 backdrop-blur-xs">
                       {heroSlides.map((slide, idx) => (
                         <button
@@ -468,9 +477,9 @@ export function HomePage() {
 
       case 'promise':
         return (
-          <section key="promise" className="border-y border-[#E7EBE7] bg-white py-4">
+          <section key="promise" className="border-y border-[#E7EBE7] bg-white py-3.5 sm:py-4">
             <Container>
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
                 {[
                   {
                     icon: ShieldCheck,
@@ -495,13 +504,18 @@ export function HomePage() {
                 ].map((item) => {
                   const Icon = item.icon;
                   return (
-                    <div key={item.title} className="flex items-start gap-2.5">
+                    <div
+                      key={item.title}
+                      className="flex items-start gap-2.5 rounded-xl bg-[#F7F9F7] p-2.5 sm:rounded-none sm:bg-transparent sm:p-0"
+                    >
                       <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F1F6F3] text-[#164A36]">
                         <Icon className="h-4 w-4" />
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-xs font-semibold text-[#171B18]">{item.title}</p>
-                        <p className="mt-0.5 text-[11px] text-[#626B64]">{item.sub}</p>
+                        <p className="mt-0.5 text-[11px] leading-snug text-[#626B64] sm:text-xs">
+                          {item.sub}
+                        </p>
                       </div>
                     </div>
                   );
@@ -584,35 +598,35 @@ export function HomePage() {
 
       case 'best_sellers':
         return (
-          <section key="best_sellers" data-reveal className="py-12 sm:py-14">
+          <section key="best_sellers" data-reveal className="py-8 sm:py-14">
             <Container>
-              <div className="mb-6 flex items-end justify-between gap-4">
+              <div className="mb-5 flex items-end justify-between gap-4 sm:mb-6">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#2F7655]">
+                  <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#2F7655] sm:text-[11px]">
                     {cfg.subtitle?.trim() || 'Curated Favorites'}
                   </p>
-                  <h2 className="font-display mt-1 text-2xl font-bold text-[#171B18] sm:text-3xl">
+                  <h2 className="font-display mt-1 text-xl font-bold text-[#171B18] sm:text-3xl">
                     {cfg.title?.trim() || t.home.bestSellersTitle}
                   </h2>
                 </div>
                 <Link
                   to="/shop?is_featured=true"
-                  className="text-xs font-semibold text-[#164A36] hover:underline"
+                  className="shrink-0 text-xs font-semibold text-[#164A36] hover:underline"
                 >
                   {t.home.viewAll} →
                 </Link>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                 {bestSellers.map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))}
               </div>
 
-              <div className="mt-7 flex justify-center">
+              <div className="mt-6 flex justify-center sm:mt-7">
                 <Link
                   to="/shop?is_featured=true"
-                  className="inline-flex h-10 items-center justify-center rounded-lg border border-[#171B18] bg-white px-7 text-xs font-semibold text-[#171B18] transition-colors hover:bg-[#171B18] hover:text-white"
+                  className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-[#171B18] bg-white px-7 text-xs font-semibold text-[#171B18] transition-colors hover:bg-[#171B18] hover:text-white sm:h-10 sm:rounded-lg"
                 >
                   Explore all
                 </Link>
@@ -624,10 +638,10 @@ export function HomePage() {
       case 'product_types':
         return (
           <div key="product_types">
-            <section data-reveal className="border-t border-[#E7EBE7] bg-white py-12 sm:py-14">
+            <section data-reveal className="border-t border-[#E7EBE7] bg-white py-8 sm:py-14">
               <Container>
-                <div className="mb-5">
-                  <h2 className="font-display text-2xl font-bold text-[#171B18] sm:text-3xl">
+                <div className="mb-4 sm:mb-5">
+                  <h2 className="font-display text-xl font-bold text-[#171B18] sm:text-3xl">
                     {cfg.title?.trim() || 'Shop by Product Type'}
                   </h2>
                 </div>
@@ -635,7 +649,7 @@ export function HomePage() {
                 <div
                   role="tablist"
                   aria-label="Shop by product type"
-                  className="scrollbar-hide mb-6 flex items-center gap-6 overflow-x-auto border-b border-[#E7EBE7]"
+                  className="scrollbar-hide mb-5 flex items-center gap-5 overflow-x-auto border-b border-[#E7EBE7] sm:mb-6 sm:gap-6"
                 >
                   {PRODUCT_TYPE_TABS.map((tab) => {
                     const active = productTypeTab === tab.id;
@@ -646,10 +660,10 @@ export function HomePage() {
                         role="tab"
                         aria-selected={active}
                         onClick={() => setProductTypeTab(tab.id)}
-                        className={`shrink-0 border-b-2 pb-2.5 text-sm font-medium transition-colors ${
+                        className={`min-h-[42px] shrink-0 border-b-2 pb-2 text-[13px] font-medium transition-colors sm:min-h-0 sm:pb-2.5 sm:text-sm ${
                           active
                             ? 'border-[#164A36] font-semibold text-[#171B18]'
-                            : 'border-transparent text-[#929A93] hover:text-[#171B18]'
+                            : 'border-transparent text-[#626B64] hover:text-[#171B18]'
                         }`}
                       >
                         {tab.label}
@@ -658,16 +672,16 @@ export function HomePage() {
                   })}
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                   {productTypeProducts.map((product) => (
                     <ProductCard key={`${productTypeTab}-${product.id}`} product={product} />
                   ))}
                 </div>
 
-                <div className="mt-7 flex justify-center">
+                <div className="mt-6 flex justify-center sm:mt-7">
                   <Link
                     to="/shop"
-                    className="inline-flex h-10 items-center justify-center rounded-lg border border-[#171B18] bg-white px-7 text-xs font-semibold text-[#171B18] transition-colors hover:bg-[#171B18] hover:text-white"
+                    className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-[#171B18] bg-white px-7 text-xs font-semibold text-[#171B18] transition-colors hover:bg-[#171B18] hover:text-white sm:h-10 sm:rounded-lg"
                   >
                     View all
                   </Link>
@@ -676,11 +690,11 @@ export function HomePage() {
             </section>
 
             {(data?.categories?.length ?? 0) > 0 && sectionOrderHas('routine_rail') && (
-              <section data-reveal className="border-t border-[#E7EBE7] bg-[#FCFDFB] py-12 sm:py-14">
+              <section data-reveal className="border-t border-[#E7EBE7] bg-[#FCFDFB] py-8 sm:py-14">
                 <Container>
-                  <div className="mb-6 flex items-end justify-between gap-4">
+                  <div className="mb-5 flex items-end justify-between gap-4 sm:mb-6">
                     <div>
-                      <h2 className="font-display text-2xl font-bold text-[#171B18] sm:text-3xl">
+                      <h2 className="font-display text-xl font-bold text-[#171B18] sm:text-3xl">
                         {t.home.categoriesTitle}
                       </h2>
                       <p className="mt-1 text-xs text-[#626B64] sm:text-sm">
@@ -689,13 +703,13 @@ export function HomePage() {
                     </div>
                     <Link
                       to="/shop"
-                      className="text-xs font-semibold text-[#164A36] hover:underline"
+                      className="shrink-0 text-xs font-semibold text-[#164A36] hover:underline"
                     >
                       {t.home.viewAll} →
                     </Link>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
                     {data!.categories.map((cat) => (
                       <Link
                         key={cat.id}
@@ -714,8 +728,8 @@ export function HomePage() {
                             {cat.name}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between px-3.5 py-2.5 text-xs text-[#626B64]">
-                          <span>{cat.products_count ?? 0} formulations</span>
+                        <div className="flex items-center justify-between px-3 py-2.5 text-xs text-[#626B64] sm:px-3.5">
+                          <span>{cat.products_count ?? 0} items</span>
                           <ArrowRight className="h-3.5 w-3.5 text-[#164A36] transition-transform group-hover:translate-x-0.5" />
                         </div>
                       </Link>
@@ -729,13 +743,13 @@ export function HomePage() {
 
       case 'ingredients':
         return (
-          <section key="ingredients" data-reveal className="border-t border-[#E7EBE7] bg-white py-12 sm:py-14">
+          <section key="ingredients" data-reveal className="border-t border-[#E7EBE7] bg-white py-8 sm:py-14">
             <Container>
-              <div className="mb-5">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#2F7655]">
+              <div className="mb-4 sm:mb-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#2F7655] sm:text-[11px]">
                   {cfg.subtitle?.trim() || 'Clinical Science'}
                 </p>
-                <h2 className="font-display mt-1 text-2xl font-bold text-[#171B18] sm:text-3xl">
+                <h2 className="font-display mt-1 text-xl font-bold text-[#171B18] sm:text-3xl">
                   {cfg.title?.trim() || 'Shop by Active Ingredient'}
                 </h2>
               </div>
@@ -743,7 +757,7 @@ export function HomePage() {
               <div
                 role="tablist"
                 aria-label="Shop by active ingredient"
-                className="scrollbar-hide mb-6 flex items-center gap-6 overflow-x-auto border-b border-[#E7EBE7]"
+                className="scrollbar-hide mb-5 flex items-center gap-5 overflow-x-auto border-b border-[#E7EBE7] sm:mb-6 sm:gap-6"
               >
                 {INGREDIENT_TABS.map((tab) => {
                   const active = ingredientTab === tab.id;
@@ -752,10 +766,10 @@ export function HomePage() {
                       key={tab.id}
                       type="button"
                       onClick={() => setIngredientTab(tab.id)}
-                      className={`shrink-0 border-b-2 pb-2.5 text-sm font-medium transition-colors ${
+                      className={`min-h-[42px] shrink-0 border-b-2 pb-2 text-[13px] font-medium transition-colors sm:min-h-0 sm:pb-2.5 sm:text-sm ${
                         active
                           ? 'border-[#164A36] font-semibold text-[#171B18]'
-                          : 'border-transparent text-[#929A93] hover:text-[#171B18]'
+                          : 'border-transparent text-[#626B64] hover:text-[#171B18]'
                       }`}
                     >
                       {tab.label}
@@ -764,7 +778,7 @@ export function HomePage() {
                 })}
               </div>
 
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                 {ingredientProducts.map((product) => (
                   <ProductCard key={`${ingredientTab}-${product.id}`} product={product} />
                 ))}
@@ -775,18 +789,18 @@ export function HomePage() {
 
       case 'skin_concerns':
         return (
-          <section key="skin_concerns" data-reveal className="border-t border-[#E7EBE7] bg-[#FCFDFB] py-12 sm:py-14">
+          <section key="skin_concerns" data-reveal className="border-t border-[#E7EBE7] bg-[#FCFDFB] py-8 sm:py-14">
             <Container>
-              <div className="mb-6 flex items-end justify-between gap-4">
+              <div className="mb-5 flex items-end justify-between gap-4 sm:mb-6">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#2F7655]">
+                  <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#2F7655] sm:text-[11px]">
                     {cfg.subtitle?.trim() || 'Targeted Solutions'}
                   </p>
-                  <h2 className="font-display mt-1 text-2xl font-bold text-[#171B18] sm:text-3xl">
+                  <h2 className="font-display mt-1 text-xl font-bold text-[#171B18] sm:text-3xl">
                     {cfg.title?.trim() || 'Shop by Skin Concern'}
                   </h2>
                 </div>
-                <Link to="/shop" className="text-xs font-semibold text-[#164A36] hover:underline">
+                <Link to="/shop" className="shrink-0 text-xs font-semibold text-[#164A36] hover:underline">
                   Full Discovery →
                 </Link>
               </div>
@@ -817,26 +831,26 @@ export function HomePage() {
 
       case 'new_arrivals':
         return (
-          <section key="new_arrivals" data-reveal className="border-t border-[#E7EBE7] bg-white py-12 sm:py-14">
+          <section key="new_arrivals" data-reveal className="border-t border-[#E7EBE7] bg-white py-8 sm:py-14">
             <Container>
-              <div className="mb-6 flex items-end justify-between gap-4">
+              <div className="mb-5 flex items-end justify-between gap-4 sm:mb-6">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#2F7655]">
+                  <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#2F7655] sm:text-[11px]">
                     {cfg.subtitle?.trim() || 'Freshly Stocked Batches'}
                   </p>
-                  <h2 className="font-display mt-1 text-2xl font-bold text-[#171B18] sm:text-3xl">
+                  <h2 className="font-display mt-1 text-xl font-bold text-[#171B18] sm:text-3xl">
                     {cfg.title?.trim() || t.home.newArrivalsTitle}
                   </h2>
                 </div>
                 <Link
                   to="/shop?sort=newest"
-                  className="text-xs font-semibold text-[#164A36] hover:underline"
+                  className="shrink-0 text-xs font-semibold text-[#164A36] hover:underline"
                 >
                   {t.home.viewAll} →
                 </Link>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                 {newArrivals.map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))}
@@ -847,12 +861,12 @@ export function HomePage() {
 
       case 'recently_viewed':
         return recentlyViewed.length > 0 ? (
-          <section key="recently_viewed" data-reveal className="border-t border-[#E7EBE7] bg-[#FCFDFB] py-12">
+          <section key="recently_viewed" data-reveal className="border-t border-[#E7EBE7] bg-[#FCFDFB] py-8 sm:py-12">
             <Container>
-              <h2 className="font-display mb-5 text-xl font-bold text-[#171B18] sm:text-2xl">
+              <h2 className="font-display mb-4 text-xl font-bold text-[#171B18] sm:mb-5 sm:text-2xl">
                 {cfg.title?.trim() || 'Recently Viewed'}
               </h2>
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                 {recentlyViewed.map((product) => (
                   <ProductCard key={`recent-${product.id}`} product={product} />
                 ))}
@@ -863,11 +877,11 @@ export function HomePage() {
 
       case 'brands':
         return (data?.featured_brands?.length ?? 0) > 0 ? (
-          <section key="brands" data-reveal className="border-t border-[#E7EBE7] bg-white py-12">
+          <section key="brands" data-reveal className="border-t border-[#E7EBE7] bg-white py-8 sm:py-12">
             <Container>
-              <div className="mb-6 flex items-end justify-between gap-4">
+              <div className="mb-5 flex items-end justify-between gap-4 sm:mb-6">
                 <div>
-                  <h2 className="font-display text-2xl font-bold text-[#171B18] sm:text-3xl">
+                  <h2 className="font-display text-xl font-bold text-[#171B18] sm:text-3xl">
                     {cfg.title?.trim() || t.home.brandsTitle}
                   </h2>
                   <p className="mt-1 text-xs text-[#626B64] sm:text-sm">
@@ -876,20 +890,20 @@ export function HomePage() {
                 </div>
                 <Link
                   to="/brands"
-                  className="text-xs font-semibold text-[#164A36] hover:underline"
+                  className="shrink-0 text-xs font-semibold text-[#164A36] hover:underline"
                 >
                   {t.home.viewAllBrands} →
                 </Link>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-6">
                 {data!.featured_brands.slice(0, 12).map((brand) => {
                   const label = cleanCatalogLabel(brand.name);
                   return (
                     <Link
                       key={brand.id}
                       to={`/brands/${brand.slug}`}
-                      className="flex flex-col items-center justify-center rounded-[14px] border border-[#E7EBE7] bg-[#F7F9F7] p-4 text-center transition-colors hover:border-[#164A36] hover:bg-white"
+                      className="flex flex-col items-center justify-center rounded-[14px] border border-[#E7EBE7] bg-[#F7F9F7] p-3.5 text-center transition-colors hover:border-[#164A36] hover:bg-white sm:p-4"
                     >
                       <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-[#E7EBE7] bg-white text-xs font-bold text-[#164A36]">
                         {brand.logo ? (
@@ -902,8 +916,8 @@ export function HomePage() {
                           label.slice(0, 2).toUpperCase()
                         )}
                       </div>
-                      <p className="mt-2 truncate text-xs font-semibold text-[#171B18]">{label}</p>
-                      <p className="mt-0.5 text-[10px] text-[#626B64]">{brand.country}</p>
+                      <p className="mt-2 max-w-full truncate text-xs font-semibold text-[#171B18]">{label}</p>
+                      <p className="mt-0.5 text-[11px] text-[#626B64] sm:text-[10px]">{brand.country}</p>
                     </Link>
                   );
                 })}

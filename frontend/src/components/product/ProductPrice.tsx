@@ -23,10 +23,10 @@ export function ProductPrice({ variant, size = 'md' }: ProductPriceProps) {
 
   const sizeClass =
     size === 'lg'
-      ? 'text-lg sm:text-xl font-semibold'
+      ? 'text-xl sm:text-xl font-bold tabular-nums'
       : size === 'sm'
-      ? 'text-xs font-semibold'
-      : 'text-sm font-semibold';
+      ? 'text-[13px] sm:text-xs font-bold tabular-nums'
+      : 'text-[15px] sm:text-sm font-bold tabular-nums';
 
   return (
     <div className="flex flex-wrap items-baseline gap-2">

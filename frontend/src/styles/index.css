@@ -22,7 +22,18 @@
     color: #171B18;
     background-color: #FCFDFB;
     scroll-behavior: smooth;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button, a, summary, select {
+    touch-action: manipulation;
   }
 
   h1, h2, h3, h4 {

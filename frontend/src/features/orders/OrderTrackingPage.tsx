@@ -151,17 +151,17 @@ export function OrderTrackingPage() {
         <Breadcrumbs items={[{ label: 'Track Order' }]} />
 
         <div className="mx-auto max-w-2xl">
-          <div className="rounded-2xl border border-[#E7EBE7] bg-white p-5 sm:p-6">
-            <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[#171B18]">
+          <div className="rounded-2xl border border-[#E7EBE7] bg-white p-4 sm:p-6">
+            <h1 className="font-display text-xl font-bold tracking-[-0.02em] text-[#171B18] sm:text-2xl">
               Track Your NovaTrend Order
             </h1>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#626B64]">
+            <p className="mt-1.5 text-[13px] leading-relaxed text-[#626B64] sm:text-xs">
               Enter your order reference number (e.g., NT-20261214-XXXXXX) to inspect your live delivery stepper and purchased items.
             </p>
 
             <form
               onSubmit={handleSubmit}
-              className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end"
+              className="mt-4 flex flex-col gap-3 sm:mt-5 sm:flex-row sm:items-end"
             >
               <div className="flex-1">
                 <FormField label="Order Number" htmlFor="track-order-input" required>
@@ -176,7 +176,7 @@ export function OrderTrackingPage() {
               </div>
               <button
                 type="submit"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#164A36] px-7 text-xs font-semibold text-white transition-colors hover:bg-[#103D2D]"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#164A36] px-7 text-sm font-semibold text-white transition-colors hover:bg-[#103D2D] sm:h-10 sm:min-h-[40px] sm:rounded-full sm:text-xs"
               >
                 <Search className="h-4 w-4" />
                 <span>Track Order</span>
@@ -185,14 +185,14 @@ export function OrderTrackingPage() {
 
             {recentOrders.length > 0 && (
               <div className="mt-4 border-t border-[#E7EBE7] pt-3.5">
-                <p className="text-[11px] font-medium text-[#626B64]">Recent on this device</p>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <p className="text-xs font-medium text-[#626B64] sm:text-[11px]">Recent on this device</p>
+                <div className="scrollbar-hide mt-2 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
                   {recentOrders.map((rec) => (
                     <button
                       key={rec.order_number}
                       type="button"
                       onClick={() => selectOrderNumber(rec.order_number)}
-                      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                      className={`inline-flex min-h-[38px] shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                         submittedOrderNumber === rec.order_number
                           ? 'border-[#164A36] bg-[#F1F6F3] text-[#164A36]'
                           : 'border-[#E7EBE7] bg-[#F7F9F7] text-[#171B18] hover:border-[#164A36]'
@@ -226,23 +226,23 @@ export function OrderTrackingPage() {
           )}
 
           {tracking && (
-            <div className="mt-6 space-y-6 rounded-2xl border border-[#E7EBE7] bg-white p-6 sm:p-8">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E7EBE7] pb-5">
-                <div>
-                  <span className="text-[11px] uppercase tracking-[0.1em] text-[#626B64]">
+            <div className="mt-5 space-y-5 rounded-2xl border border-[#E7EBE7] bg-white p-4 sm:mt-6 sm:space-y-6 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7EBE7] pb-4 sm:gap-4 sm:pb-5">
+                <div className="min-w-0">
+                  <span className="text-xs uppercase tracking-[0.08em] text-[#626B64] sm:text-[11px]">
                     Order Reference
                   </span>
                   <div className="mt-0.5 flex items-center gap-2">
-                    <h2 className="font-mono text-xl font-bold text-[#171B18]">
+                    <h2 className="break-all font-mono text-lg font-bold text-[#171B18] sm:text-xl">
                       {tracking.order_number}
                     </h2>
                     <button
                       type="button"
                       onClick={() => void handleCopyRef(tracking.order_number)}
                       aria-label="Copy order number"
-                      className="rounded-lg p-1 text-[#626B64] hover:bg-[#F7F9F7] hover:text-[#164A36]"
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#626B64] hover:bg-[#F7F9F7] hover:text-[#164A36]"
                     >
-                      <Copy className="h-3.5 w-3.5" />
+                      <Copy className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                     </button>
                   </div>
                 </div>

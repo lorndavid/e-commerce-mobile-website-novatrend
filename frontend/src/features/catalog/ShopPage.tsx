@@ -457,31 +457,35 @@ export function ShopPage() {
         {/* Clean Shop Page Header */}
         <div className="flex flex-col justify-between gap-3 border-b border-[#E7EBE7] pb-4 md:flex-row md:items-end">
           <div>
-            <h1 className="font-display text-3xl font-bold tracking-[-0.02em] text-[#171B18] sm:text-4xl">
+            <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[#171B18] sm:text-4xl">
               {t.shop.title}
             </h1>
-            <p className="mt-1 text-xs text-[#626B64] sm:text-sm">{t.shop.subtitle}</p>
+            <p className="mt-1 text-xs leading-relaxed text-[#626B64] sm:text-sm">{t.shop.subtitle}</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileFilterOpen(true)}
-              className="inline-flex h-9 items-center gap-2 rounded-full border border-[#E7EBE7] bg-white px-4 text-xs font-semibold text-[#171B18] transition-colors hover:border-[#164A36] lg:hidden"
+              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-[#E7EBE7] bg-white px-4 text-xs font-semibold text-[#171B18] transition-colors hover:border-[#164A36] lg:hidden"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#164A36]" />
-              <span>{t.shop.filters}</span>
+              <SlidersHorizontal className="h-4 w-4 text-[#164A36]" />
+              <span>
+                {t.shop.filters}
+                {activeFilterChips.length > 0 ? ` (${activeFilterChips.length})` : ''}
+              </span>
             </button>
 
             <div className="flex items-center gap-2">
-              <label htmlFor="shop-sort-select" className="text-xs font-medium text-[#626B64]">
+              <label htmlFor="shop-sort-select" className="hidden text-xs font-medium text-[#626B64] sm:inline">
                 {t.shop.sortBy}:
               </label>
               <select
                 id="shop-sort-select"
+                aria-label={t.shop.sortBy}
                 value={sort}
                 onChange={(e) => updateFilter('sort', e.target.value, true)}
-                className="h-9 rounded-xl border border-[#E7EBE7] bg-white px-3 text-xs font-medium text-[#171B18] focus:border-[#164A36] focus:outline-none"
+                className="min-h-[42px] w-full rounded-xl border border-[#E7EBE7] bg-white px-3 text-sm font-medium text-[#171B18] focus:border-[#164A36] focus:outline-none sm:h-9 sm:min-h-[36px] sm:w-auto sm:text-xs"
               >
                 <option value="newest">{t.shop.sortNewest}</option>
                 <option value="featured">{t.shop.sortFeatured}</option>
@@ -496,30 +500,30 @@ export function ShopPage() {
 
         {/* Minimalist Mobile-Matching Discovery Mosaic + Shop by Skin Type (shown when unfiltered) */}
         {!hasAnyActiveFilter && (
-          <div className="my-6 space-y-6">
+          <div className="my-5 space-y-5 sm:my-6 sm:space-y-6">
             {/* Full-Width All Products Banner + 3x2 Mosaic */}
             <div className="space-y-3">
               <button
                 type="button"
                 onClick={scrollToItems}
-                className="group relative flex h-28 w-full items-center justify-between overflow-hidden rounded-[16px] border border-[#E7EBE7] bg-[#164A36] px-6 text-left text-white sm:h-32"
+                className="group relative flex min-h-[96px] w-full items-center justify-between gap-3 overflow-hidden rounded-[16px] border border-[#E7EBE7] bg-[#164A36] px-4 py-4 text-left text-white sm:h-32 sm:px-6"
               >
-                <div>
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8ED6B3]">
+                <div className="min-w-0">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8ED6B3] sm:text-[10px]">
                     Complete Curated Archive
                   </span>
-                  <h2 className="font-display mt-1 text-2xl font-bold sm:text-3xl">
+                  <h2 className="font-display mt-0.5 text-xl font-bold sm:mt-1 sm:text-3xl">
                     All Products ({totalCount})
                   </h2>
                 </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-white group-hover:text-[#164A36]">
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-white group-hover:text-[#164A36] sm:px-4">
                   <span>Browse</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </span>
               </button>
 
               {mosaicTiles.length > 0 && (
-                <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 sm:gap-3">
                   {mosaicTiles.map((cat) => (
                     <button
                       key={cat.id}
@@ -527,7 +531,7 @@ export function ShopPage() {
                       onMouseEnter={() => prefetchShopPath(queryClient, `/shop?category=${cat.slug}`)}
                       onFocus={() => prefetchShopPath(queryClient, `/shop?category=${cat.slug}`)}
                       onClick={() => updateFilter('category', cat.slug, true)}
-                      className="group relative aspect-square overflow-hidden rounded-[14px] border border-[#E7EBE7] bg-[#F7F9F7]"
+                      className="group relative aspect-square overflow-hidden rounded-[12px] border border-[#E7EBE7] bg-[#F7F9F7] sm:rounded-[14px]"
                     >
                       <img
                         src={resolveCategoryImage(cat.slug, cat.image)}
@@ -535,8 +539,8 @@ export function ShopPage() {
                         onError={handleImageFallback}
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
-                      <span className="absolute inset-x-2 bottom-2.5 text-center text-xs font-semibold text-white">
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+                      <span className="absolute inset-x-1.5 bottom-2 text-center text-xs font-semibold leading-tight text-white sm:inset-x-2 sm:bottom-2.5">
                         {cat.name}
                       </span>
                     </button>
@@ -546,18 +550,18 @@ export function ShopPage() {
             </div>
 
             {/* Shop by Skin Type Section (Moved cleanly from Home into Shop matching Mobile UI) */}
-            <div className="rounded-[16px] border border-[#E7EBE7] bg-white p-5">
-              <div className="mb-4 flex flex-col justify-between gap-1 sm:flex-row sm:items-end">
+            <div className="rounded-[16px] border border-[#E7EBE7] bg-white p-4 sm:p-5">
+              <div className="mb-3.5 flex flex-col justify-between gap-1 sm:mb-4 sm:flex-row sm:items-end">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#2F7655]">
+                  <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#2F7655] sm:text-[11px]">
                     Personalized Matching
                   </p>
-                  <h2 className="font-display text-xl font-bold text-[#171B18]">
+                  <h2 className="font-display text-lg font-bold text-[#171B18] sm:text-xl">
                     Shop by Skin Type
                   </h2>
                 </div>
                 <span className="text-xs text-[#626B64]">
-                  Select your skin profile to filter tailored formulas
+                  Tap your skin profile to filter tailored formulas
                 </span>
               </div>
 
@@ -576,8 +580,8 @@ export function ShopPage() {
                       <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F1F6F3] text-[#164A36] transition-colors group-hover:bg-[#164A36] group-hover:text-white">
                         <Icon className="h-4 w-4" />
                       </div>
-                      <p className="mt-2.5 text-xs font-semibold text-[#171B18]">{st.label}</p>
-                      <p className="mt-0.5 text-[10px] text-[#626B64]">{st.subtitle}</p>
+                      <p className="mt-2 text-xs font-semibold text-[#171B18] sm:mt-2.5">{st.label}</p>
+                      <p className="mt-0.5 text-[11px] leading-snug text-[#626B64] sm:text-xs">{st.subtitle}</p>
                     </button>
                   );
                 })}
@@ -592,7 +596,7 @@ export function ShopPage() {
             <button
               type="button"
               onClick={() => updateFilter('category', '', true)}
-              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              className={`min-h-[38px] shrink-0 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors sm:min-h-0 sm:px-3.5 ${
                 !category
                   ? 'border-[#164A36] bg-[#164A36] text-white'
                   : 'border-[#E7EBE7] bg-white text-[#626B64] hover:border-[#164A36] hover:text-[#171B18]'
@@ -607,7 +611,7 @@ export function ShopPage() {
                 onMouseEnter={() => prefetchShopPath(queryClient, `/shop?category=${cat.slug}`)}
                 onFocus={() => prefetchShopPath(queryClient, `/shop?category=${cat.slug}`)}
                 onClick={() => updateFilter('category', cat.slug, true)}
-                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`min-h-[38px] shrink-0 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors sm:min-h-0 sm:px-3.5 ${
                   category === cat.slug
                     ? 'border-[#164A36] bg-[#164A36] text-white'
                     : 'border-[#E7EBE7] bg-white text-[#626B64] hover:border-[#164A36] hover:text-[#171B18]'

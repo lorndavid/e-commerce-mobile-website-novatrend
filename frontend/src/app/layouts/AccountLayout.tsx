@@ -162,28 +162,43 @@ export function AccountLayout() {
       <Container>
         <Breadcrumbs items={[{ label: 'My Account' }]} />
 
-        <div className="mt-3 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="mt-2 grid grid-cols-1 gap-5 sm:mt-3 sm:gap-6 lg:grid-cols-12">
           <aside className="lg:col-span-3">
             <div className="rounded-2xl border border-[#E7EBE7] bg-white p-4">
-              <div className="flex items-center gap-3 border-b border-[#E7EBE7] pb-4">
-                {user.avatar_url ? (
-                  <img
-                    src={user.avatar_url}
-                    alt={user.name}
-                    className="h-11 w-11 shrink-0 rounded-full border border-[#E7EBE7] object-cover"
-                  />
-                ) : (
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F1F6F3] text-sm font-bold text-[#164A36]">
-                    {user.name.slice(0, 1).toUpperCase()}
+              <div className="flex items-center justify-between gap-3 border-b border-[#E7EBE7] pb-3.5 lg:pb-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  {user.avatar_url ? (
+                    <img
+                      src={user.avatar_url}
+                      alt={user.name}
+                      className="h-11 w-11 shrink-0 rounded-full border border-[#E7EBE7] object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F1F6F3] text-sm font-bold text-[#164A36]">
+                      {user.name.slice(0, 1).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#171B18]">{user.name}</p>
+                    <p className="truncate text-xs text-[#626B64]">{user.email ?? user.phone}</p>
                   </div>
-                )}
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-[#171B18]">{user.name}</p>
-                  <p className="truncate text-xs text-[#626B64]">{user.email ?? user.phone}</p>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  aria-label="Sign Out"
+                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-[#E7EBE7] px-3 text-xs font-semibold text-[#B42318] transition-colors hover:border-[#B42318] lg:hidden"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Out</span>
+                </button>
               </div>
 
-              <nav aria-label="Account Navigation" className="mt-4 flex flex-col gap-1">
+              <nav
+                aria-label="Account Navigation"
+                className="scrollbar-hide mt-3 flex flex-row gap-1.5 overflow-x-auto pb-0.5 lg:mt-4 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0"
+              >
                 {links.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -192,14 +207,14 @@ export function AccountLayout() {
                       to={item.to}
                       end={item.end}
                       className={({ isActive }) =>
-                        `flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors ${
+                        `flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition-colors lg:rounded-xl lg:px-3 lg:py-2.5 ${
                           isActive
                             ? 'bg-[#164A36] text-white'
-                            : 'text-[#171B18] hover:bg-[#F7F9F7]'
+                            : 'bg-[#F7F9F7] text-[#171B18] hover:bg-[#F1F6F3] lg:bg-transparent lg:hover:bg-[#F7F9F7]'
                         }`
                       }
                     >
-                      <Icon className="h-4 w-4" />
+                      <Icon className="h-4 w-4 shrink-0" />
                       <span>{item.label}</span>
                     </NavLink>
                   );
@@ -208,7 +223,7 @@ export function AccountLayout() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="mt-2 flex items-center gap-2.5 border-t border-[#E7EBE7] px-3 pt-3 text-left text-xs font-semibold text-[#B42318] hover:underline"
+                  className="mt-2 hidden items-center gap-2.5 border-t border-[#E7EBE7] px-3 pt-3 text-left text-xs font-semibold text-[#B42318] hover:underline lg:flex"
                 >
                   <LogOut className="h-4 w-4" />
                   <span>Sign Out</span>

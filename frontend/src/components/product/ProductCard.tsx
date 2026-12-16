@@ -51,7 +51,7 @@ export function ProductCard({ product }: ProductCardProps) {
       className="group flex h-full flex-col overflow-hidden rounded-[14px] border border-[#E7EBE7] bg-white transition-all duration-200 hover:border-[#D7DED8] hover:shadow-[0_12px_28px_-16px_rgba(16,61,45,0.2)]"
     >
       {/* Minimalist Square Neutral Studio Frame + Top-Left Concern Pill + Bottom-Right Wishlist */}
-      <div className="relative aspect-square w-full overflow-hidden bg-[#F7F9F7] p-3.5">
+      <div className="relative aspect-square w-full overflow-hidden bg-[#F7F9F7] p-2.5 sm:p-3.5">
         <Link
           to={`/products/${product.slug}`}
           onMouseEnter={warmProduct}
@@ -69,13 +69,13 @@ export function ProductCard({ product }: ProductCardProps) {
         </Link>
 
         {/* Top-left subtle botanical / out-of-stock pill */}
-        <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1">
+        <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-col gap-1 sm:left-3 sm:top-3">
           {!inStock ? (
-            <span className="rounded-md bg-[#171B18]/85 px-2 py-0.5 text-[10px] font-medium text-white">
+            <span className="rounded-md bg-[#171B18]/85 px-2 py-0.5 text-[11px] font-medium text-white sm:text-[10px]">
               {t.product.outOfStock}
             </span>
           ) : concernLabel ? (
-            <span className="rounded-md bg-[#171B18] px-2 py-0.5 text-[10px] font-medium tracking-[0.01em] text-white">
+            <span className="max-w-[125px] truncate rounded-md bg-[#171B18] px-2 py-0.5 text-[11px] font-medium tracking-[0.01em] text-white sm:max-w-none sm:text-[10px]">
               {concernLabel}
             </span>
           ) : null}
@@ -85,14 +85,14 @@ export function ProductCard({ product }: ProductCardProps) {
         <WishlistButton
           productId={product.id}
           variantId={primaryVariant?.id}
-          className="absolute bottom-3 right-3 h-8 w-8 rounded-full border-[#E7EBE7] bg-white/95 shadow-2xs"
+          className="absolute bottom-2.5 right-2.5 h-9 w-9 rounded-full border-[#E7EBE7] bg-white/95 shadow-2xs sm:bottom-3 sm:right-3"
         />
       </div>
 
       {/* Calm Minimalist Typography Body */}
-      <div className="flex flex-1 flex-col justify-between p-3.5">
+      <div className="flex flex-1 flex-col justify-between p-3 sm:p-3.5">
         <div>
-          <div className="flex items-center justify-between gap-2 text-[10px] font-medium uppercase tracking-[0.08em] text-[#626B64]">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#626B64] sm:text-[10px] sm:tracking-[0.08em]">
             {product.brand ? (
               <Link
                 to={`/brands/${product.brand.slug}`}
@@ -103,10 +103,10 @@ export function ProductCard({ product }: ProductCardProps) {
             ) : (
               <span />
             )}
-            <span className="shrink-0 text-[#929A93]">{product.country_of_origin}</span>
+            <span className="hidden shrink-0 text-[#929A93] sm:inline">{product.country_of_origin}</span>
           </div>
 
-          <h3 className="font-display mt-1 line-clamp-2 min-h-[2.45rem] text-[14px] font-semibold leading-[1.25] tracking-[-0.01em] text-[#171B18]">
+          <h3 className="font-display mt-1 line-clamp-2 min-h-[2.35rem] text-[13px] font-semibold leading-[1.3] tracking-[-0.01em] text-[#171B18] sm:min-h-[2.45rem] sm:text-[14px]">
             <Link
               to={`/products/${product.slug}`}
               onMouseEnter={warmProduct}
@@ -118,18 +118,18 @@ export function ProductCard({ product }: ProductCardProps) {
           </h3>
 
           {subtitle && (
-            <p className="mt-1 line-clamp-1 text-[11px] leading-snug text-[#626B64]">
+            <p className="mt-1 line-clamp-1 text-xs leading-snug text-[#626B64] sm:text-[11px]">
               {subtitle}
             </p>
           )}
         </div>
 
         <div className="mt-3 space-y-2.5 pt-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
             {primaryVariant ? <ProductPrice variant={primaryVariant} size="md" /> : <span />}
 
             {discountPct > 0 && (
-              <span className="rounded bg-[#164A36] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
+              <span className="rounded bg-[#164A36] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white sm:text-[10px]">
                 {discountPct}% off
               </span>
             )}
@@ -139,7 +139,7 @@ export function ProductCard({ product }: ProductCardProps) {
             variantId={primaryVariant?.id}
             inStock={inStock}
             compact
-            className="w-full rounded-[8px] bg-[#164A36] tracking-[0.04em] hover:bg-[#103D2D]"
+            className="w-full"
           />
         </div>
       </div>

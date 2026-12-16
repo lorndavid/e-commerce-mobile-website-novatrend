@@ -39,12 +39,12 @@ export function VariantSelector({
               role="radio"
               aria-checked={isSelected}
               onClick={() => onSelect(variant)}
-              className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors ${
+              className={`min-h-[40px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
                 isSelected
                   ? 'border-[#164A36] bg-[#164A36] text-white'
                   : isAvailable
-                  ? 'border-[#E7EAE7] bg-white text-[#111111] hover:border-[#164A36]'
-                  : 'border-[#E7EAE7] bg-[#FAFBFA] text-[#858B85] line-through'
+                  ? 'border-[#E7EBE7] bg-white text-[#171B18] hover:border-[#164A36]'
+                  : 'border-[#E7EBE7] bg-[#F7F9F7] text-[#929A93] line-through'
               }`}
             >
               {variant.variant_name}

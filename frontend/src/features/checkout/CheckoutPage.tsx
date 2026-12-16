@@ -743,6 +743,34 @@ export function CheckoutPage() {
           completed={paywayStage === 'approved'}
         />
 
+        {!(isPayWayReturn && activePayWayOrder && items.length === 0) && (
+          <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#E7EAE7] bg-[#F7F9F7] px-4 py-3 lg:hidden">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#171B18]">
+                {activePayWayOrder ? activePayWayOrder.items.length : items.length}{' '}
+                {(activePayWayOrder ? activePayWayOrder.items.length : items.length) === 1
+                  ? 'item'
+                  : 'items'}{' '}
+                in order
+              </p>
+              <p className="mt-0.5 text-xs text-[#626B64]">
+                {selectedPaymentMethod === 'aba_payway'
+                  ? 'Online gateway selected'
+                  : 'Pay on delivery selected'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                orderSummaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }
+              className="inline-flex min-h-[38px] shrink-0 items-center rounded-full border border-[#164A36]/25 bg-white px-3.5 text-xs font-semibold text-[#164A36]"
+            >
+              Order Summary ↓
+            </button>
+          </div>
+        )}
+
         {checkoutMutation.isPending && (
           <div
             role="status"
@@ -885,7 +913,7 @@ export function CheckoutPage() {
                   </p>
                 </section>
               ) : (
-                <section className="rounded-2xl border border-[#E7EAE7] bg-white p-5 shadow-[0_10px_28px_-24px_rgba(17,17,17,0.18)] sm:p-6">
+                <section className="rounded-2xl border border-[#E7EAE7] bg-white p-4 shadow-[0_10px_28px_-24px_rgba(17,17,17,0.18)] sm:p-6">
                   <h2 className="text-xs font-semibold uppercase tracking-[0.1em] text-[#111111]">
                     {t.checkout.step1}
                   </h2>
@@ -1036,7 +1064,7 @@ export function CheckoutPage() {
               )}
 
               {/* STEP 2: PAYMENT METHOD (ABA PayWay Hosted Checkout & COD) */}
-              <section className="rounded-2xl border border-[#E7EAE7] bg-[#F8FAFC] p-5 shadow-[0_10px_28px_-24px_rgba(17,17,17,0.18)] sm:p-6">
+              <section className="rounded-2xl border border-[#E7EAE7] bg-[#F8FAFC] p-4 shadow-[0_10px_28px_-24px_rgba(17,17,17,0.18)] sm:p-6">
                 <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#64748B]">
                   {t.checkout.step2}
                 </h2>
@@ -1274,7 +1302,7 @@ export function CheckoutPage() {
                     type="submit"
                     form="novatrend-checkout-form"
                     disabled={checkoutMutation.isPending}
-                    className={`mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-full px-6 text-xs font-semibold tracking-[0.06em] text-white shadow-sm transition-colors disabled:opacity-60 ${
+                    className={`mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold tracking-[0.04em] text-white shadow-sm transition-colors disabled:opacity-60 sm:h-11 sm:text-xs ${
                       selectedPaymentMethod === 'cod'
                         ? 'bg-[#164A36] hover:bg-[#103D2D]'
                         : 'bg-[#005A7C] hover:bg-[#004466]'
