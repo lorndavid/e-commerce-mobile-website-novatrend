@@ -310,6 +310,15 @@ export interface AdminOrderRecord {
     formatted: FormattedPricePair;
   };
   coupon_code: string | null;
+  delivery_provider?: {
+    id: number | null;
+    code: string | null;
+    name: string | null;
+    shipping_fee?: string;
+    estimated_days?: string | null;
+    tracking_url_template?: string | null;
+  } | null;
+  tracking_number?: string | null;
   payment_method: 'aba_payway' | 'bakong_khqr' | 'bank_transfer' | 'cod';
   order_status: OrderStatusType;
   payment_status: PaymentStatusType;
@@ -391,6 +400,9 @@ export interface DeliveryProvider {
   contact_email: string | null;
   tracking_url_template: string | null;
   integration_status: 'manual' | 'api_ready' | 'active_api';
+  shipping_fee?: string;
+  estimated_days?: string | null;
+  description?: string | null;
   is_active: boolean;
   shipments_count?: number;
 }
@@ -698,4 +710,49 @@ export interface PayWayGatewayListResponse {
     bank_name: string | null;
     payer_account: string | null;
   }[];
+}
+
+export interface TelegramWebhookStatus {
+  ok: boolean;
+  has_webhook: boolean;
+  webhook_url: string;
+  webhook_host: string | null;
+  pending_update_count: number;
+  last_error_message: string | null;
+}
+
+export interface TelegramSettingsConfig {
+  enabled: boolean;
+  bot_token_configured: boolean;
+  bot_token_masked: string;
+  personal_chat_id: string;
+  group_id: string;
+  channel_id: string;
+  notify_on_placed: boolean;
+  notify_on_paid: boolean;
+  webhook_url: string;
+  webhook_secret_configured: boolean;
+  targets_count: number;
+  webhook_status?: TelegramWebhookStatus;
+}
+
+export interface TelegramTestTargetResult {
+  target: 'personal' | 'group' | 'channel' | string;
+  chat_id: string;
+  ok: boolean;
+  message_id: number | null;
+  error: string | null;
+}
+
+export interface TelegramPollResult {
+  fetched: number;
+  live_listener_active?: boolean;
+  webhook_active?: boolean;
+  processed: Array<{
+    handled: boolean;
+    order_number?: string;
+    new_status?: string;
+    already_in_status?: boolean;
+    reason?: string;
+  }>;
 }

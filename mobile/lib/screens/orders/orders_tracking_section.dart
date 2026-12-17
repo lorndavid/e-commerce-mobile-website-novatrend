@@ -397,11 +397,26 @@ class _TrackingResultPanel extends StatelessWidget {
                         tracking.placedAt!.isNotEmpty)
                       formatOrderTimestamp(tracking.placedAt),
                     if (tracking.paymentMethod != null) paymentLabel,
+                    if (tracking.deliveryProviderName != null &&
+                        tracking.deliveryProviderName!.isNotEmpty)
+                      '${tracking.deliveryProviderName}${tracking.shippingFee != null ? ' (\$${tracking.shippingFee})' : ''}',
                   ].join(' · '),
                   style: NovaTypography.caption(
                     color: NovaColors.inkSecondary,
                   ),
                 ),
+                if (tracking.trackingNumber != null &&
+                    tracking.trackingNumber!.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Waybill #: ${tracking.trackingNumber}',
+                    style: NovaTypography.mono(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: NovaColors.greenPrimary,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 _ClarifiedStatusGroup(
                   paymentStatus: tracking.paymentStatus,

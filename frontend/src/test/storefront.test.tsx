@@ -13,6 +13,7 @@ import { HomePage } from '../features/home/HomePage';
 import { ProductDetailsPage } from '../features/product-details/ProductDetailsPage';
 import { Header } from '../components/layout/Header';
 import { Footer } from '../components/layout/Footer';
+import { MobileBottomNav } from '../components/layout/MobileBottomNav';
 import { MainLayout } from '../app/layouts/MainLayout';
 import { AccountOrdersPage } from '../features/account/AccountPages';
 import { AboutPage } from '../features/account/InfoPages';
@@ -480,5 +481,72 @@ describe('NovaTrend Storefront Core Unit & Component Tests', () => {
     expect(await screen.findByText('Shop Destination')).toBeInTheDocument();
     expect(scrollSpy).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'auto' });
     scrollSpy.mockRestore();
+  });
+
+  it('renders MobileBottomNav with live cart badge and hides on Product Detail sticky purchase bar routes', async () => {
+    vi.spyOn(cartApi, 'getCart').mockResolvedValue({
+      id: 1,
+      user_id: null,
+      guest_token: null,
+      items_count: 3,
+      items: [],
+      subtotal: '42.00',
+      pricing: {
+        usd: '42.00',
+        khr: '172200',
+        formatted_usd: '$42.00',
+        formatted_khr: '172,200 ៛',
+        exchange_rate: '4100.0000',
+      },
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { unmount } = render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/shop']}>
+          <MobileBottomNav />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    const mobileNav = screen.getByRole('navigation', { name: 'Mobile Bottom Navigation' });
+    expect(mobileNav).toBeInTheDocument();
+    expect(within(mobileNav).getByText('Home')).toBeInTheDocument();
+    expect(within(mobileNav).getByText('Shop')).toBeInTheDocument();
+    expect(within(mobileNav).getByText('Bag')).toBeInTheDocument();
+    expect(await within(mobileNav).findByText('3')).toBeInTheDocument();
+
+    unmount();
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/products/advanced-snail-96-mucin']}>
+          <MobileBottomNav />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(screen.queryByRole('navigation', { name: 'Mobile Bottom Navigation' })).not.toBeInTheDocument();
+  });
+
+  it('renders popular skincare guide chips inside Header expandable search bar', () => {
+    vi.spyOn(cartApi, 'getCart').mockResolvedValue({
+      id: 1,
+      user_id: null,
+      guest_token: null,
+      items_count: 0,
+      items: [],
+      subtotal: '0.00',
+      pricing: {
+        usd: '0.00',
+        khr: '0',
+        formatted_usd: '$0.00',
+        formatted_khr: '0 ៛',
+        exchange_rate: '4100.0000',
+      },
+    });
+
+    renderWithProviders(<Header />);
+    fireEvent.click(screen.getByRole('button', { name: /Toggle search bar/i }));
+    expect(screen.getByText('Sunscreen SPF50+')).toBeInTheDocument();
+    expect(screen.getByText('Snail Mucin')).toBeInTheDocument();
   });
 });

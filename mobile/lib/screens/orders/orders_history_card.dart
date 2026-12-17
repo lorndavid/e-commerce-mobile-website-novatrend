@@ -217,7 +217,13 @@ class _OrderHistoryCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      '${formatOrderTimestamp(order.placedAt)} · $paymentLabel',
+                      [
+                        formatOrderTimestamp(order.placedAt),
+                        paymentLabel,
+                        if (order.deliveryProviderName != null &&
+                            order.deliveryProviderName!.isNotEmpty)
+                          order.deliveryProviderName!,
+                      ].join(' · '),
                       style: NovaTypography.caption(
                         color: NovaColors.inkSecondary,
                       ),

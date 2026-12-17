@@ -2,6 +2,7 @@
 
 namespace App\Modules\Notifications\Jobs;
 
+use App\Modules\Notifications\Services\TelegramBotService;
 use App\Modules\Orders\Models\Order;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -58,5 +59,7 @@ class SendOrderNotificationJob implements ShouldBeUnique, ShouldQueue
                 'updated_at' => now(),
             ]);
         }
+
+        app(TelegramBotService::class)->notifyOrderEvent($order, $this->eventType);
     }
 }

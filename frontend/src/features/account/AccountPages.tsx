@@ -374,6 +374,13 @@ export function AccountOrdersPage() {
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['my-orders', page],
     queryFn: () => orderApi.getMyOrders(page),
+    refetchInterval: (query) => {
+      const orders = query.state.data?.orders ?? [];
+      const hasActive = orders.some(
+        (o) => !['delivered', 'cancelled', 'returned'].includes(o.order_status.toLowerCase())
+      );
+      return hasActive ? 5_000 : false;
+    },
   });
 
   const buyAgainMutation = useMutation({
@@ -452,12 +459,12 @@ export function AccountOrdersPage() {
   ];
 
   return (
-    <div className="rounded-2xl border border-[#E7EBE7] bg-white p-5 sm:p-6">
+    <div className="rounded-2xl border border-[#E7EBE7] bg-white p-4 sm:p-6">
       <PageMeta title="Order History" />
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#171B18]">Order History</h1>
-          <p className="mt-0.5 text-xs text-[#626B64]">
+          <h1 className="font-display text-xl font-bold text-[#171B18] sm:text-2xl">Order History</h1>
+          <p className="mt-0.5 text-xs leading-relaxed text-[#626B64]">
             Review purchased skincare items, verify ABA payments, and track shipments.
           </p>
         </div>
@@ -469,7 +476,7 @@ export function AccountOrdersPage() {
       </div>
 
       {/* Underline Filter Pills matching Mobile */}
-      <div className="flex items-center gap-2 border-b border-[#E7EBE7] pb-4">
+      <div className="scrollbar-hide flex items-center gap-2 overflow-x-auto border-b border-[#E7EBE7] pb-4">
         {filterTabs.map((tab) => {
           const active = filterTab === tab.id;
           return (
@@ -477,7 +484,7 @@ export function AccountOrdersPage() {
               key={tab.id}
               type="button"
               onClick={() => setFilterTab(tab.id)}
-              className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors ${
+              className={`min-h-[38px] shrink-0 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors sm:min-h-0 ${
                 active
                   ? 'border-[#164A36] bg-[#164A36] text-white'
                   : 'border-[#E7EBE7] bg-white text-[#626B64] hover:border-[#164A36] hover:text-[#171B18]'
@@ -536,6 +543,9 @@ export function AccountOrdersPage() {
                       <p className="mt-0.5 text-[11px] text-[#626B64]">
                         {new Date(order.placed_at).toLocaleString()} ·{' '}
                         {order.payment_method === 'aba_payway' ? 'ABA KHQR' : 'Cash on Delivery'}
+                        {(order.delivery_provider?.name || order.shipments?.[0]?.provider?.name)
+                          ? ` · ${order.delivery_provider?.name ?? order.shipments?.[0]?.provider?.name}`
+                          : ''}
                         {order.shipping_address?.city_province
                           ? ` · ${order.shipping_address.city_province}`
                           : ''}

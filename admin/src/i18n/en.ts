@@ -32,6 +32,7 @@ export const en = {
     productReports: 'Product Reports',
     staffRoles: 'Staff & Roles',
     settings: 'Settings',
+    telegramBot: 'Telegram Bot',
     activityLogs: 'Activity Logs',
     signOut: 'Sign Out',
   },

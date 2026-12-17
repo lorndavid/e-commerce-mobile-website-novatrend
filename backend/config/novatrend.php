@@ -7,7 +7,7 @@ return [
     'display_currencies' => explode(',', env('DISPLAY_CURRENCIES', 'USD,KHR')),
     'supported_locales' => explode(',', env('APP_SUPPORTED_LOCALES', 'en,km')),
     'default_usd_to_khr_rate' => env('DEFAULT_USD_TO_KHR_RATE', '4100.0000'),
-    'default_shipping_fee_usd' => env('DEFAULT_SHIPPING_FEE_USD', '2.00'),
+    'default_shipping_fee_usd' => env('DEFAULT_SHIPPING_FEE_USD', '1.50'),
     'default_expiry_warning_days' => (int) env('DEFAULT_EXPIRY_WARNING_DAYS', 90),
     'payments' => [
         'aba_payway' => [

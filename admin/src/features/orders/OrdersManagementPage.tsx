@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, Printer, AlertTriangle, Truck, CreditCard, RefreshCw, CheckCircle2 } from 'lucide-react';
+import {
+  Eye,
+  Printer,
+  AlertTriangle,
+  Truck,
+  CreditCard,
+  RefreshCw,
+  CheckCircle2,
+  Check,
+  X,
+} from 'lucide-react';
 import { PageHeader } from '../../app/layouts/AdminLayout';
 import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -129,6 +139,44 @@ export function OrdersManagementPage() {
     },
   });
 
+  const quickActionMutation = useMutation({
+    mutationFn: ({
+      orderId,
+      status,
+      reason,
+    }: {
+      orderId: number;
+      status: 'confirmed' | 'cancelled';
+      reason?: string;
+    }) =>
+      orderApi.updateOrderStatus(orderId, {
+        status,
+        comment:
+          status === 'confirmed'
+            ? 'Confirmed by Admin'
+            : reason || 'Cancelled by Admin',
+        cancellation_reason:
+          status === 'cancelled' ? reason || 'Cancelled by Admin' : undefined,
+      }),
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+      if (selectedOrderId === updated.id) {
+        queryClient.setQueryData(['admin-order-detail', selectedOrderId], updated);
+      }
+      pushToast({
+        type: 'success',
+        title: `Order ${updated.order_number} marked ${updated.order_status.toUpperCase()}`,
+      });
+    },
+    onError: (err) => {
+      pushToast({
+        type: 'error',
+        title: 'Action failed',
+        description: extractApiError(err),
+      });
+    },
+  });
+
   const orders = data?.orders ?? [];
   const allowedNextStatuses = orderDetail
     ? ALLOWED_ORDER_TRANSITIONS[orderDetail.order_status] ?? []
@@ -194,6 +242,27 @@ export function OrdersManagementPage() {
       ),
     },
     {
+      key: 'delivery',
+      header: 'Delivery Courier',
+      render: (order) => {
+        const courierName =
+          order.delivery_provider?.name ??
+          order.shipments?.[0]?.provider?.name ??
+          'Standard Delivery';
+        const tracking =
+          order.tracking_number ?? order.shipments?.[0]?.tracking_number;
+        return (
+          <div>
+            <p className="font-medium text-[#111111]">{courierName}</p>
+            <p className="text-[11px] tabular-nums text-[#606760]">
+              ${order.financials.shipping_fee}
+              {tracking ? ` · #${tracking}` : ''}
+            </p>
+          </div>
+        );
+      },
+    },
+    {
       key: 'payment',
       header: 'Payment Status',
       render: (order) => (
@@ -215,14 +284,45 @@ export function OrdersManagementPage() {
       header: 'Actions',
       align: 'right',
       render: (order) => (
-        <Button
-          size="sm"
-          variant="secondary"
-          leftIcon={<Eye className="h-3.5 w-3.5 text-[#164A36]" />}
-          onClick={() => inspectOrder(order)}
-        >
-          Inspect
-        </Button>
+        <div className="flex items-center justify-end gap-1.5">
+          {canManageOrders && order.order_status === 'pending' && (
+            <>
+              <Button
+                size="sm"
+                disabled={quickActionMutation.isPending}
+                leftIcon={<Check className="h-3.5 w-3.5" />}
+                onClick={() =>
+                  quickActionMutation.mutate({ orderId: order.id, status: 'confirmed' })
+                }
+              >
+                Confirm
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={quickActionMutation.isPending}
+                leftIcon={<X className="h-3.5 w-3.5" />}
+                onClick={() =>
+                  quickActionMutation.mutate({
+                    orderId: order.id,
+                    status: 'cancelled',
+                    reason: 'Cancelled by Admin from Orders queue',
+                  })
+                }
+              >
+                Cancel
+              </Button>
+            </>
+          )}
+          <Button
+            size="sm"
+            variant="secondary"
+            leftIcon={<Eye className="h-3.5 w-3.5 text-[#164A36]" />}
+            onClick={() => inspectOrder(order)}
+          >
+            Inspect
+          </Button>
+        </div>
       ),
     },
   ];
@@ -335,14 +435,52 @@ export function OrdersManagementPage() {
               </Button>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E9E5] pt-2.5">
-              <span className="tabular-nums font-semibold text-[#111111]">
-                {formatMoney(order.financials.formatted ?? order.financials.grand_total)}
-              </span>
+              <div>
+                <span className="tabular-nums font-semibold text-[#111111]">
+                  {formatMoney(order.financials.formatted ?? order.financials.grand_total)}
+                </span>
+                <p className="text-[11px] text-[#606760]">
+                  {order.delivery_provider?.name ??
+                    order.shipments?.[0]?.provider?.name ??
+                    'Standard Delivery'}
+                </p>
+              </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <StatusBadge status={order.payment_status} label={`Pay: ${order.payment_status}`} />
                 <StatusBadge status={order.order_status} />
               </div>
             </div>
+            {canManageOrders && order.order_status === 'pending' && (
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  className="flex-1"
+                  disabled={quickActionMutation.isPending}
+                  leftIcon={<Check className="h-3.5 w-3.5" />}
+                  onClick={() =>
+                    quickActionMutation.mutate({ orderId: order.id, status: 'confirmed' })
+                  }
+                >
+                  Confirm
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  className="flex-1"
+                  disabled={quickActionMutation.isPending}
+                  leftIcon={<X className="h-3.5 w-3.5" />}
+                  onClick={() =>
+                    quickActionMutation.mutate({
+                      orderId: order.id,
+                      status: 'cancelled',
+                      reason: 'Cancelled by Admin from mobile view',
+                    })
+                  }
+                >
+                  Cancel
+                </Button>
+              </div>
+            )}
           </div>
         )}
       />
@@ -371,14 +509,48 @@ export function OrdersManagementPage() {
                   label={`Payment: ${orderDetail.payment_status}`}
                 />
               </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                leftIcon={<Printer className="h-3.5 w-3.5" />}
-                onClick={() => window.print()}
-              >
-                Print Invoice
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {canManageOrders && orderDetail.order_status === 'pending' && (
+                  <>
+                    <Button
+                      size="sm"
+                      disabled={quickActionMutation.isPending}
+                      leftIcon={<Check className="h-3.5 w-3.5" />}
+                      onClick={() =>
+                        quickActionMutation.mutate({
+                          orderId: orderDetail.id,
+                          status: 'confirmed',
+                        })
+                      }
+                    >
+                      Confirm Order
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={quickActionMutation.isPending}
+                      leftIcon={<X className="h-3.5 w-3.5" />}
+                      onClick={() =>
+                        quickActionMutation.mutate({
+                          orderId: orderDetail.id,
+                          status: 'cancelled',
+                          reason: 'Cancelled by Admin from order inspection',
+                        })
+                      }
+                    >
+                      Cancel Order
+                    </Button>
+                  </>
+                )}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  leftIcon={<Printer className="h-3.5 w-3.5" />}
+                  onClick={() => window.print()}
+                >
+                  Print Invoice
+                </Button>
+              </div>
             </div>
 
             {/* Customer & Shipping Snapshot */}
@@ -489,7 +661,9 @@ export function OrdersManagementPage() {
                 {orderDetail.shipments && orderDetail.shipments.length > 0 ? (
                   <>
                     <p className="mt-2 font-medium text-[#111111]">
-                      {orderDetail.shipments[0].provider?.name ?? 'Courier Assigned'}
+                      {orderDetail.shipments[0].provider?.name ??
+                        orderDetail.delivery_provider?.name ??
+                        'Courier Assigned'}
                     </p>
                     <p className="mt-0.5 font-mono text-[11px] text-[#606760]">
                       Tracking: {orderDetail.shipments[0].tracking_number ?? 'Pending waybill'}
@@ -506,14 +680,26 @@ export function OrdersManagementPage() {
                   </>
                 ) : (
                   <>
-                    <p className="mt-2 text-[#606760]">No courier shipment dispatched yet.</p>
+                    <p className="mt-2 font-medium text-[#111111]">
+                      {orderDetail.delivery_provider?.name ?? 'Standard Delivery'} ($
+                      {orderDetail.financials.shipping_fee})
+                    </p>
+                    <p className="mt-0.5 text-[#606760]">
+                      Customer selected courier — awaiting warehouse dispatch.
+                    </p>
                     {!['cancelled', 'returned'].includes(orderDetail.order_status) && (
                       <div className="mt-3">
                         <Button
                           size="sm"
                           variant="secondary"
                           onClick={() =>
-                            navigate(`/admin/delivery?create=1&order_id=${orderDetail.id}`)
+                            navigate(
+                              `/admin/delivery?create=1&order_id=${orderDetail.id}${
+                                orderDetail.delivery_provider?.id
+                                  ? `&provider_id=${orderDetail.delivery_provider.id}`
+                                  : ''
+                              }`
+                            )
                           }
                         >
                           Create Shipment

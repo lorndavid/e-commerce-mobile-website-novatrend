@@ -5,6 +5,7 @@ namespace App\Modules\Orders\Services;
 use App\Models\User;
 use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Customers\Models\Address;
+use App\Modules\Delivery\Models\DeliveryProvider;
 use App\Modules\Inventory\Services\InventoryService;
 use App\Modules\Notifications\Jobs\SendOrderNotificationJob;
 use App\Modules\Orders\Models\Order;
@@ -62,10 +63,11 @@ class OrderService
             );
         }
 
-        // Resolve shipping address snapshot
+        // Resolve shipping address snapshot & selected delivery courier
         $shippingAddressSnapshot = $this->resolveShippingAddress($validated, $user);
+        $deliveryProvider = $this->resolveDeliveryProvider($validated);
 
-        return DB::transaction(function () use ($request, $validated, $user, $idempotencyKey, $shippingAddressSnapshot) {
+        return DB::transaction(function () use ($request, $validated, $user, $idempotencyKey, $shippingAddressSnapshot, $deliveryProvider) {
             if ($idempotencyKey) {
                 $existingInTx = Order::with(['items.product.images', 'payments', 'shipments.provider', 'statusHistories'])
                     ->where('idempotency_key', $idempotencyKey)
@@ -162,7 +164,11 @@ class OrderService
                 $discountTotal = $couponResult['discount_amount'];
             }
 
-            $shippingFee = MoneyCalculator::normalize(Setting::shippingFeeUsd());
+            $shippingFee = MoneyCalculator::normalize(
+                $deliveryProvider?->shipping_fee !== null
+                    ? (string) $deliveryProvider->shipping_fee
+                    : Setting::shippingFeeUsd()
+            );
             $exchangeRate = MoneyCalculator::normalize(Setting::exchangeRate(), 4);
             $afterDiscount = MoneyCalculator::maxZero(MoneyCalculator::sub($subtotal, $discountTotal));
             $grandTotal = MoneyCalculator::add($afterDiscount, $shippingFee);
@@ -187,6 +193,9 @@ class OrderService
                 'grand_total_khr' => $grandTotalKhr,
                 'coupon_id' => $coupon?->id,
                 'coupon_code_snapshot' => $coupon?->code,
+                'delivery_provider_id' => $deliveryProvider?->id,
+                'delivery_provider_code' => $deliveryProvider?->code,
+                'delivery_provider_name' => $deliveryProvider?->name,
                 'payment_method' => $validated['payment_method'],
                 'order_status' => 'pending',
                 'payment_status' => $validated['payment_method'] === 'cod' ? 'pending' : 'unpaid',
@@ -242,7 +251,7 @@ class OrderService
 
             SendOrderNotificationJob::dispatch($order->id, 'order_placed')->afterCommit();
 
-            $loaded = $order->load(['items.product.images', 'shipments.provider', 'statusHistories']);
+            $loaded = $order->load(['items.product.images', 'deliveryProvider', 'shipments.provider', 'statusHistories']);
             $loaded->setRelation('payments', collect([$payment]));
 
             return $loaded;
@@ -320,7 +329,7 @@ class OrderService
 
             SendOrderNotificationJob::dispatch($lockedOrder->id, "order_{$newStatus}")->afterCommit();
 
-            return $lockedOrder->fresh(['items', 'payments', 'shipments.provider', 'statusHistories']);
+            return $lockedOrder->fresh(['items', 'payments', 'deliveryProvider', 'shipments.provider', 'statusHistories']);
         });
     }
 
@@ -354,6 +363,37 @@ class OrderService
             'country' => $addr['country'] ?? 'Cambodia',
             'delivery_notes' => $addr['delivery_notes'] ?? null,
         ];
+    }
+
+    private function resolveDeliveryProvider(array $validated): ?DeliveryProvider
+    {
+        if (! empty($validated['delivery_provider_id'])) {
+            $provider = DeliveryProvider::where('id', (int) $validated['delivery_provider_id'])
+                ->where('is_active', true)
+                ->first();
+            if (! $provider) {
+                throw new DomainException('Selected delivery courier is currently unavailable.');
+            }
+
+            return $provider;
+        }
+
+        if (! empty($validated['delivery_provider_code'])) {
+            $code = trim((string) $validated['delivery_provider_code']);
+            $provider = DeliveryProvider::where('code', $code)
+                ->where('is_active', true)
+                ->first();
+            if (! $provider) {
+                throw new DomainException("Selected delivery courier '{$code}' is currently unavailable.");
+            }
+
+            return $provider;
+        }
+
+        return DeliveryProvider::where('is_active', true)
+            ->orderByRaw("CASE WHEN code = 'jnt_cambodia' THEN 0 WHEN code = 'vireak_buntham' THEN 1 ELSE 2 END")
+            ->orderBy('id')
+            ->first();
     }
 
     private function generateUniqueOrderNumber(): string

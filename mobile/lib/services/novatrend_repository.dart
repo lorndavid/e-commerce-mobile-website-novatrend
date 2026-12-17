@@ -288,6 +288,17 @@ class NovaTrendRepository {
     await client.delete('/addresses/$addressId');
   }
 
+  Future<List<DeliveryProviderOption>> getDeliveryProviders() async {
+    final env = await client.get('/delivery-providers');
+    if (env.data is List) {
+      return (env.data as List)
+          .whereType<Map<String, dynamic>>()
+          .map(DeliveryProviderOption.fromJson)
+          .toList();
+    }
+    return const [];
+  }
+
   // Checkout & ABA PayWay Verification
   Future<OrderRecord> submitCheckout({
     required String idempotencyKey,
@@ -298,6 +309,8 @@ class NovaTrendRepository {
     int? addressId,
     Map<String, dynamic>? shippingAddress,
     required String paymentMethod,
+    int? deliveryProviderId,
+    String? deliveryProviderCode,
     String? couponCode,
     String displayCurrency = 'USD',
     String? guestCartToken,
@@ -316,6 +329,10 @@ class NovaTrendRepository {
         'address_id': ?addressId,
         'shipping_address': ?shippingAddress,
         'payment_method': paymentMethod,
+        if (deliveryProviderId != null && deliveryProviderId > 0)
+          'delivery_provider_id': deliveryProviderId,
+        if (deliveryProviderCode != null && deliveryProviderCode.trim().isNotEmpty)
+          'delivery_provider_code': deliveryProviderCode.trim(),
         if (couponCode != null && couponCode.trim().isNotEmpty)
           'coupon_code': couponCode.trim().toUpperCase(),
         'display_currency': displayCurrency,

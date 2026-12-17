@@ -146,7 +146,7 @@ export function CartPage() {
         <Breadcrumbs items={[{ label: t.cart.title }]} />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-display text-3xl font-bold tracking-[-0.02em] text-[#171B18] sm:text-4xl">
+          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[#171B18] sm:text-4xl">
             {t.cart.title}
           </h1>
 
@@ -226,7 +226,29 @@ export function CartPage() {
             />
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <>
+            {/* Mobile Quick Summary & Instant Checkout Jump Bar */}
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-[#164A36]/20 bg-[#F1F6F3] px-4 py-3 lg:hidden">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#626B64]">
+                  {cart?.items_count ?? items.length}{' '}
+                  {(cart?.items_count ?? items.length) === 1 ? 'item' : 'items'} in bag
+                </p>
+                <p className="text-base font-bold tabular-nums text-[#171B18]">
+                  {formatPrice(cart?.pricing ?? cart?.subtotal)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/checkout')}
+                className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full bg-[#164A36] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#103D2D]"
+              >
+                <span>Checkout</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-6 lg:mt-6 lg:grid-cols-12">
             {/* Cart Items List */}
             <div className="divide-y divide-[#E7EBE7] overflow-hidden rounded-2xl border border-[#E7EBE7] bg-white lg:col-span-8">
               {items.map((item) => {
@@ -245,31 +267,31 @@ export function CartPage() {
                         })}
                         alt={cleanName}
                         onError={handleImageFallback}
-                        className="h-18 w-16 shrink-0 rounded-xl border border-[#E7EBE7] bg-[#F7F9F7] object-cover"
+                        className="h-20 w-20 shrink-0 rounded-xl border border-[#E7EBE7] bg-[#F7F9F7] object-cover sm:h-18 sm:w-16"
                       />
-                      <div className="space-y-1">
+                      <div className="min-w-0 flex-1 space-y-1">
                         {product?.brand_name && (
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#626B64]">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#626B64] sm:text-[10px]">
                             {cleanCatalogLabel(product.brand_name)}
                           </p>
                         )}
                         {product ? (
                           <Link
                             to={`/products/${product.slug}`}
-                            className="text-sm font-semibold text-[#171B18] transition-colors hover:text-[#164A36]"
+                            className="block text-[15px] font-semibold leading-snug text-[#171B18] transition-colors hover:text-[#164A36] sm:text-sm"
                           >
                             {cleanName}
                           </Link>
                         ) : (
-                          <p className="text-sm font-semibold text-[#171B18]">
+                          <p className="text-[15px] font-semibold leading-snug text-[#171B18] sm:text-sm">
                             {cleanName}
                           </p>
                         )}
                         <p className="text-xs text-[#626B64]">
-                          {cleanCatalogLabel(item.variant?.variant_name)} • SKU: {item.variant?.sku}
+                          {cleanCatalogLabel(item.variant?.variant_name)} · SKU: {item.variant?.sku}
                         </p>
                         <p className="text-xs font-medium tabular-nums text-[#171B18]">
-                          Unit Price: {formatPrice(item.unit_price)}
+                          Unit: {formatPrice(item.unit_price)}
                         </p>
                         {!item.has_sufficient_stock && (
                           <p className="text-xs font-medium text-[#B42318]">
@@ -279,7 +301,7 @@ export function CartPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-4 sm:justify-end">
+                    <div className="flex items-center justify-between gap-3 border-t border-[#F1F4F1] pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
                       <QuantitySelector
                         quantity={item.quantity}
                         maxQuantity={item.available_quantity}
@@ -339,12 +361,12 @@ export function CartPage() {
                       value={couponCode}
                       onChange={(e) => setCouponCode(e.target.value)}
                       placeholder={t.cart.couponPlaceholder}
-                      className="h-10 flex-1 rounded-xl border border-[#E7EBE7] bg-[#F7F9F7] px-3 text-xs uppercase text-[#171B18] placeholder:text-[#929A93] focus:border-[#164A36] focus:bg-white focus:outline-none"
+                      className="min-h-[44px] flex-1 rounded-xl border border-[#E7EBE7] bg-[#F7F9F7] px-3.5 text-base uppercase text-[#171B18] placeholder:text-[#929A93] focus:border-[#164A36] focus:bg-white focus:outline-none sm:h-10 sm:min-h-[40px] sm:text-xs"
                     />
                     <button
                       type="button"
                       onClick={handleSaveCouponForCheckout}
-                      className="rounded-xl border border-[#164A36] bg-white px-4 text-xs font-semibold text-[#164A36] transition-colors hover:bg-[#164A36] hover:text-white"
+                      className="min-h-[44px] rounded-xl border border-[#164A36] bg-white px-4 text-xs font-semibold text-[#164A36] transition-colors hover:bg-[#164A36] hover:text-white sm:h-10 sm:min-h-[40px]"
                     >
                       {t.cart.applyCoupon}
                     </button>
@@ -362,7 +384,7 @@ export function CartPage() {
                   <div className="flex items-center justify-between">
                     <dt className="text-[#626B64]">{t.cart.estimatedShipping}</dt>
                     <dd className="text-xs font-medium text-[#171B18]">
-                      Calculated at checkout ({formatPrice('2.00')})
+                      Flat rate ({formatPrice('1.50')})
                     </dd>
                   </div>
                 </dl>
@@ -383,25 +405,26 @@ export function CartPage() {
                   {t.cart.continueShopping}
                 </Link>
 
-                <div className="mt-5 flex items-start gap-2 border-t border-[#E7EBE7] pt-4 text-[11px] leading-relaxed text-[#626B64]">
+                <div className="mt-5 flex items-start gap-2 border-t border-[#E7EBE7] pt-4 text-xs leading-relaxed text-[#626B64] sm:text-[11px]">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#164A36]" />
                   <span>{t.cart.serverRecalcNotice}</span>
                 </div>
               </div>
             </aside>
-          </div>
+            </div>
+          </>
         )}
 
         {/* Pair With Your Routine Shelf */}
         {recommendedProducts.length > 0 && (
-          <section className="mt-14 border-t border-[#E7EBE7] pt-10">
-            <div className="mb-5 flex items-center gap-2">
+          <section className="mt-10 border-t border-[#E7EBE7] pt-8 sm:mt-14 sm:pt-10">
+            <div className="mb-4 flex items-center gap-2 sm:mb-5">
               <Sparkles className="h-4 w-4 text-[#164A36]" />
               <h2 className="font-display text-xl font-bold text-[#171B18] sm:text-2xl">
                 Pair With Your Routine
               </h2>
             </div>
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               {recommendedProducts.map((product) => (
                 <ProductCard key={`bag-rec-${product.id}`} product={product} />
               ))}

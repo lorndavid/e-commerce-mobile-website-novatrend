@@ -308,6 +308,15 @@ export function AdminRouter() {
           />
 
           <Route
+            path="telegram"
+            element={
+              <RequirePermission permissions={['settings.manage']}>
+                <SettingsPage defaultSection="telegram" />
+              </RequirePermission>
+            }
+          />
+
+          <Route
             path="activity-logs"
             element={
               <RequirePermission permissions={['settings.manage']}>

@@ -23,6 +23,7 @@ export function ProductGallery({ product, selectedVariantId }: ProductGalleryPro
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
 
   useEffect(() => {
     if (!selectedVariantId || !product.images?.length) {
@@ -39,7 +40,22 @@ export function ProductGallery({ product, selectedVariantId }: ProductGalleryPro
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="group relative aspect-square max-h-[460px] w-full overflow-hidden rounded-[16px] border border-[#E7EBE7] bg-[#F7F9F7]">
+      <div
+        onTouchStart={(e) => setTouchStartX(e.touches[0]?.clientX ?? null)}
+        onTouchEnd={(e) => {
+          if (touchStartX === null || allImages.length <= 1) return;
+          const endX = e.changedTouches[0]?.clientX ?? touchStartX;
+          const deltaX = endX - touchStartX;
+          setTouchStartX(null);
+          if (Math.abs(deltaX) < 40) return;
+          setActiveIndex((prev) =>
+            deltaX < 0
+              ? (prev + 1) % allImages.length
+              : (prev - 1 + allImages.length) % allImages.length
+          );
+        }}
+        className="group relative aspect-square max-h-[460px] w-full touch-pan-y overflow-hidden rounded-[16px] border border-[#E7EBE7] bg-[#F7F9F7]"
+      >
         <img
           src={activeImage.url}
           alt={activeImage.alt}
@@ -47,11 +63,24 @@ export function ProductGallery({ product, selectedVariantId }: ProductGalleryPro
           className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
         />
 
+        {allImages.length > 1 && (
+          <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-1 backdrop-blur-xs sm:hidden">
+            {allImages.map((img, idx) => (
+              <span
+                key={img.id}
+                className={`h-1.5 rounded-full transition-all ${
+                  idx === activeIndex ? 'w-4 bg-white' : 'w-1.5 bg-white/55'
+                }`}
+              />
+            ))}
+          </div>
+        )}
+
         <button
           type="button"
           onClick={() => setZoomOpen(true)}
           aria-label="Inspect full photo"
-          className="absolute bottom-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E7EBE7] bg-white/95 text-[#171B18] shadow-2xs transition-colors hover:border-[#164A36] hover:text-[#164A36]"
+          className="absolute bottom-3 right-3 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E7EBE7] bg-white/95 text-[#171B18] shadow-2xs transition-colors hover:border-[#164A36] hover:text-[#164A36] sm:h-9 sm:w-9"
         >
           <Maximize2 className="h-4 w-4" />
         </button>
@@ -64,7 +93,7 @@ export function ProductGallery({ product, selectedVariantId }: ProductGalleryPro
                 setActiveIndex((prev) => (prev - 1 + allImages.length) % allImages.length)
               }
               aria-label="Previous photo"
-              className="absolute left-3 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[#E7EBE7] bg-white/90 text-[#171B18] transition-colors hover:border-[#164A36] hover:text-[#164A36]"
+              className="absolute left-3 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[#E7EBE7] bg-white/90 text-[#171B18] transition-colors hover:border-[#164A36] hover:text-[#164A36]"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -72,7 +101,7 @@ export function ProductGallery({ product, selectedVariantId }: ProductGalleryPro
               type="button"
               onClick={() => setActiveIndex((prev) => (prev + 1) % allImages.length)}
               aria-label="Next photo"
-              className="absolute right-3 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[#E7EBE7] bg-white/90 text-[#171B18] transition-colors hover:border-[#164A36] hover:text-[#164A36]"
+              className="absolute right-3 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[#E7EBE7] bg-white/90 text-[#171B18] transition-colors hover:border-[#164A36] hover:text-[#164A36]"
             >
               <ChevronRight className="h-4 w-4" />
             </button>

@@ -36,6 +36,9 @@ class AdminDeliveryProviderController extends Controller
             'contact_email' => ['nullable', 'email', 'max:150'],
             'tracking_url_template' => ['nullable', 'string', 'max:255'],
             'integration_status' => ['nullable', 'string', 'in:manual,api_ready,active_api'],
+            'shipping_fee' => ['nullable', 'numeric', 'min:0'],
+            'estimated_days' => ['nullable', 'string', 'max:60'],
+            'description' => ['nullable', 'string', 'max:255'],
             'is_active' => ['nullable', 'boolean'],
             'configuration_metadata' => ['nullable', 'array'],
         ]);
@@ -56,6 +59,9 @@ class AdminDeliveryProviderController extends Controller
             'contact_email' => ['nullable', 'email', 'max:150'],
             'tracking_url_template' => ['nullable', 'string', 'max:255'],
             'integration_status' => ['sometimes', 'string', 'in:manual,api_ready,active_api'],
+            'shipping_fee' => ['nullable', 'numeric', 'min:0'],
+            'estimated_days' => ['nullable', 'string', 'max:60'],
+            'description' => ['nullable', 'string', 'max:255'],
             'is_active' => ['nullable', 'boolean'],
             'configuration_metadata' => ['nullable', 'array'],
         ]);

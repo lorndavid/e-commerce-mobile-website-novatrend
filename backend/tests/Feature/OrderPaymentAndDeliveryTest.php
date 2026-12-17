@@ -57,7 +57,7 @@ class OrderPaymentAndDeliveryTest extends TestCase
             ]);
         $badCouponResp->assertStatus(422);
 
-        // 3. Valid checkout with WELCOME10 (10% off $31.00 = $3.10 discount, + $2.00 shipping = $29.90 grand total)
+        // 3. Valid checkout with WELCOME10 (10% off $31.00 = $3.10 discount, + $1.50 shipping = $29.40 grand total)
         // Even if frontend sends tampered price fields, backend recalculates from DB
         $checkoutResp = $this->withHeader('X-Cart-Token', $guestToken)
             ->withHeader('X-Idempotency-Key', 'idem-guest-checkout-001')
@@ -81,8 +81,8 @@ class OrderPaymentAndDeliveryTest extends TestCase
             ->assertJsonPath('data.is_guest', true)
             ->assertJsonPath('data.financials.subtotal', '31.00')
             ->assertJsonPath('data.financials.discount_total', '3.10')
-            ->assertJsonPath('data.financials.shipping_fee', '2.00')
-            ->assertJsonPath('data.financials.grand_total', '29.90')
+            ->assertJsonPath('data.financials.shipping_fee', '1.50')
+            ->assertJsonPath('data.financials.grand_total', '29.40')
             ->assertJsonPath('data.order_status', 'pending')
             ->assertJsonPath('data.payment_status', 'unpaid');
 
@@ -180,7 +180,7 @@ class OrderPaymentAndDeliveryTest extends TestCase
         $checkoutResp->assertStatus(201);
         $orderNumber = $checkoutResp->json('data.order_number');
         $tranId = $checkoutResp->json('data.payments.0.payment_instructions.tran_id');
-        $grandTotal = $checkoutResp->json('data.financials.grand_total'); // 21.00 + 2.00 = 23.00
+        $grandTotal = $checkoutResp->json('data.financials.grand_total'); // 21.00 + 1.50 = 22.50
         $apiKey = (string) config('services.payway.api_key');
 
         $signCallback = function (array $payload) use ($apiKey): string {

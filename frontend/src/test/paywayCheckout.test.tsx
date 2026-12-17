@@ -19,9 +19,9 @@ const sampleSession: PayWayCheckoutInstructions = {
     req_time: '20261130120000',
     merchant_id: 'ec000002',
     tran_id: 'NT261130120000ABCD',
-    amount: '33.00',
+    amount: '32.50',
     items: 'W3sibmFtZSI6IlNuYWlsIEVzc2VuY2UiLCJxdWFudGl0eSI6MiwicHJpY2UiOjE1LjV9XQ==',
-    shipping: '2.00',
+    shipping: '1.50',
     firstname: 'Sokha',
     lastname: 'Chan',
     email: 'sokha@example.com',
@@ -62,18 +62,24 @@ const sampleOrder: OrderRecord = {
     exchange_rate: '4100.0000',
     subtotal: '31.00',
     discount_total: '0.00',
-    shipping_fee: '2.00',
-    grand_total: '33.00',
-    grand_total_khr: '135300',
+    shipping_fee: '1.50',
+    grand_total: '32.50',
+    grand_total_khr: '133250',
     formatted: {
-      usd: '33.00',
-      khr: '135300',
-      formatted_usd: '$33.00',
-      formatted_khr: '135,300 ៛',
+      usd: '32.50',
+      khr: '133250',
+      formatted_usd: '$32.50',
+      formatted_khr: '133,250 ៛',
       exchange_rate: '4100.0000',
     },
   },
   coupon_code: null,
+  delivery_provider: {
+    id: 2,
+    code: 'vireak_buntham',
+    name: 'Vireak Buntham Express',
+    shipping_fee: '1.50',
+  },
   payment_method: 'aba_payway',
   order_status: 'pending',
   payment_status: 'unpaid',
@@ -289,7 +295,7 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
       state: 'approved',
       payment_status: 'paid',
       apv: '776655',
-      amount: '33.00',
+      amount: '32.50',
       currency: 'USD',
       message: 'Payment approved and verified with ABA PayWay.',
     });
@@ -297,11 +303,17 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
     renderWithRouter(<CheckoutPage />);
 
     // Cart totals render cleanly, 3-step bar mounts, and checkout() NEVER auto-fires on page load
-    await screen.findByText(/\$33\.00/);
+    await screen.findByText(/\$32\.50/);
     expect(screen.getByRole('navigation', { name: /Checkout progress/i })).toBeInTheDocument();
     expect(screen.getByText('Snail Mucin Essence')).toBeInTheDocument();
     expect(screen.queryByText(/\[Dev Seed\]/i)).not.toBeInTheDocument();
     expect(checkoutMock).not.toHaveBeenCalled();
+
+    // Both Cambodia delivery couriers render cleanly ($1.50) and customer can select Vireak Buntham Express
+    expect(screen.getByText('J&T Express Cambodia')).toBeInTheDocument();
+    const vetOption = screen.getByText('Vireak Buntham Express');
+    expect(vetOption).toBeInTheDocument();
+    await user.click(vetOption);
 
     // Only ABA PayWay & Cash on Delivery (COD) exist in 2. Payment Method; no local QR or legacy methods
     expect(screen.getByText('ABA PayWay')).toBeInTheDocument();
@@ -324,6 +336,7 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
     expect(submittedPayload.items).toEqual([
       { product_id: 5, product_variant_id: 22, quantity: 2 },
     ]);
+    expect(submittedPayload.delivery_provider_code).toBe('vireak_buntham');
     expect(submittedPayload.payment_method).toBe('aba_payway');
     expect(submittedPayload.shipping_address?.recipient_name).toBe('Sokha Chan');
     expect(submittedPayload.shipping_address?.recipient_phone).toBe('+85512345678');
@@ -390,7 +403,7 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
       state: 'pending',
       payment_status: 'pending',
       apv: null,
-      amount: '33.00',
+      amount: '32.50',
       currency: 'USD',
       message: 'Payment is still pending completion at ABA PayWay.',
     });
@@ -441,7 +454,7 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
       state: 'pending',
       payment_status: 'pending',
       apv: null,
-      amount: '33.00',
+      amount: '32.50',
       currency: 'USD',
       message: 'Payment is still pending completion at ABA PayWay.',
     });
@@ -556,7 +569,7 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
     );
 
     renderWithRouter(<CheckoutPage />);
-    await screen.findByText(/\$17\.50/);
+    await screen.findByText(/\$17\.00/);
 
     await user.type(screen.getByLabelText(/^Full Name/i), 'Sokha Chan');
     await user.type(screen.getByLabelText(/^Phone Number/i), '+85512345678');
@@ -626,7 +639,7 @@ describe('ABA PayWay Hosted Checkout Integration Tests', () => {
     vi.spyOn(checkoutApi, 'submitCheckout').mockResolvedValue(sampleOrder);
 
     renderWithRouter(<CheckoutPage />);
-    await screen.findByText(/\$33\.00/);
+    await screen.findByText(/\$32\.50/);
 
     await user.type(screen.getByLabelText(/^Full Name/i), 'Dara Sok');
     await user.type(screen.getByLabelText(/^Phone Number/i), '+85512999888');

@@ -84,7 +84,7 @@ class _ShopDiscoveryMosaic extends StatelessWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(
             horizontalPadding,
-            14,
+            4,
             horizontalPadding,
             10,
           ),

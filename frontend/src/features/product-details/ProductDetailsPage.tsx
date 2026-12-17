@@ -169,7 +169,7 @@ export function ProductDetailsPage() {
   ];
 
   return (
-    <div className="bg-[#FCFDFB] pb-20 pt-5 sm:py-8">
+    <div className="bg-[#FCFDFB] pb-24 pt-3 sm:py-8">
       <PageMeta
         title={cleanProductTitle}
         description={product.short_description ?? product.description ?? cleanProductTitle}
@@ -178,7 +178,7 @@ export function ProductDetailsPage() {
       <Container>
         <Breadcrumbs items={breadcrumbItems} />
 
-        <div className="mt-2 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
+        <div className="mt-1 grid grid-cols-1 gap-5 sm:mt-2 sm:gap-6 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-5">
             <ProductGallery product={product} selectedVariantId={activeVariant?.id} />
           </div>
@@ -189,7 +189,7 @@ export function ProductDetailsPage() {
                 {product.brand ? (
                   <Link
                     to={`/brands/${product.brand.slug}`}
-                    className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#2F7655] transition-colors hover:text-[#164A36]"
+                    className="text-xs font-semibold uppercase tracking-[0.1em] text-[#2F7655] transition-colors hover:text-[#164A36] sm:text-[11px]"
                   >
                     {cleanBrandName}
                   </Link>
@@ -201,18 +201,18 @@ export function ProductDetailsPage() {
                   type="button"
                   onClick={() => void handleShare()}
                   aria-label="Share product link"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E7EBE7] bg-white text-[#626B64] transition-colors hover:border-[#164A36] hover:text-[#164A36]"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E7EBE7] bg-white text-[#626B64] transition-colors hover:border-[#164A36] hover:text-[#164A36] sm:h-8 sm:w-8"
                 >
-                  <Share2 className="h-3.5 w-3.5" />
+                  <Share2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                 </button>
               </div>
 
-              <h1 className="font-display mt-1.5 text-2xl font-bold leading-[1.15] tracking-[-0.02em] text-[#171B18] sm:text-3xl">
+              <h1 className="font-display mt-1.5 text-[22px] font-bold leading-[1.18] tracking-[-0.02em] text-[#171B18] sm:text-3xl">
                 {cleanProductTitle}
               </h1>
 
               {(product.short_description || product.description) && (
-                <p className="mt-2 text-xs leading-relaxed text-[#626B64] sm:text-sm">
+                <p className="mt-2 text-sm leading-relaxed text-[#626B64]">
                   {product.short_description || product.description}
                 </p>
               )}
@@ -283,25 +283,25 @@ export function ProductDetailsPage() {
             </div>
 
             {/* Product Specifications */}
-            <div className="grid grid-cols-1 gap-3 rounded-[14px] border border-[#E7EBE7] bg-white p-4 text-xs sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 rounded-[14px] border border-[#E7EBE7] bg-white p-4 text-xs sm:grid-cols-3">
               <div>
-                <span className="block text-[10px] font-semibold uppercase tracking-[0.1em] text-[#929A93]">
+                <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#929A93] sm:text-[10px]">
                   {t.product.sku}
                 </span>
-                <span className="mt-1 block font-mono font-medium text-[#171B18]">
+                <span className="mt-1 block break-all font-mono font-medium text-[#171B18]">
                   {activeVariant?.sku || product.sku || '—'}
                 </span>
               </div>
               <div>
-                <span className="block text-[10px] font-semibold uppercase tracking-[0.1em] text-[#929A93]">
+                <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#929A93] sm:text-[10px]">
                   {t.product.origin}
                 </span>
                 <span className="mt-1 block font-medium text-[#171B18]">
                   {product.details?.product_origin || product.country_of_origin}
                 </span>
               </div>
-              <div>
-                <span className="block text-[10px] font-semibold uppercase tracking-[0.1em] text-[#929A93]">
+              <div className="col-span-2 sm:col-span-1">
+                <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#929A93] sm:text-[10px]">
                   {t.product.manufacturer}
                 </span>
                 <span className="mt-1 block font-medium text-[#171B18]">
@@ -454,7 +454,7 @@ export function ProductDetailsPage() {
                 </Link>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               {relatedProducts.map((item) => (
                 <ProductCard key={item.id} product={item} />
               ))}
@@ -464,17 +464,20 @@ export function ProductDetailsPage() {
       </Container>
 
       {/* Mobile Sticky Quick Purchase Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E7EBE7] bg-white px-4 py-3 sm:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E7EBE7] bg-white/95 px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md shadow-[0_-8px_24px_-12px_rgba(16,61,45,0.2)] sm:hidden">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-[#171B18]">{cleanProductTitle}</p>
+            <p className="truncate text-xs font-semibold text-[#171B18]">
+              {cleanProductTitle}
+              {activeVariant ? ` · ${cleanCatalogLabel(activeVariant.variant_name)}` : ''}
+            </p>
             {activeVariant && <ProductPrice variant={activeVariant} size="sm" />}
           </div>
           <AddToCartButton
             variantId={activeVariant?.id}
             quantity={quantity}
             inStock={inStock}
-            className="shrink-0 rounded-xl"
+            className="min-h-[44px] shrink-0 rounded-xl px-5"
           />
         </div>
       </div>

@@ -36,7 +36,7 @@ export function Footer() {
   return (
     <footer ref={footerRef} className="border-t border-[#E7EBE7] bg-[#0A261B] text-white">
       {/* Editorial Botanical Ritual Closing Banner */}
-      <div className="relative flex min-h-[480px] flex-col justify-between overflow-hidden pt-10 sm:min-h-[540px] sm:pt-14">
+      <div className="relative flex min-h-[430px] flex-col justify-between overflow-hidden pt-8 sm:min-h-[520px] sm:pt-14">
         <div className="pointer-events-none absolute -inset-x-3 top-0 -bottom-6 z-0">
           <img
             src={FOOTER_SHOWCASE_BANNER}
@@ -60,23 +60,23 @@ export function Footer() {
           className="pointer-events-none absolute inset-x-0 bottom-0 z-1 h-72 bg-gradient-to-t from-[#071B13] via-[#092419]/88 to-transparent"
         />
 
-        <Container className="relative z-10 flex flex-1 flex-col justify-between pb-6">
-          <div className="flex items-center justify-between">
+        <Container className="relative z-10 flex flex-1 flex-col justify-between pb-24 md:pb-6">
+          <div className="flex items-center justify-between gap-3">
             <NovaBrandWordmark theme="dark" />
-            <div className="flex items-center gap-2 text-[11px] text-white/80">
+            <div className="flex items-center gap-2 text-xs text-white/85">
               <span>Phnom Penh, Cambodia</span>
             </div>
           </div>
 
-          <div className="mt-20 grid grid-cols-1 items-end gap-8 sm:mt-24 lg:grid-cols-12">
+          <div className="mt-10 grid grid-cols-1 items-end gap-7 sm:mt-20 lg:grid-cols-12 lg:gap-8">
             <div className="lg:col-span-5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8ED6B3]">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8ED6B3]">
                 {closingTag}
               </p>
               <h2 className="mt-2 text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-white sm:text-3xl">
                 {closingHeadline}
               </h2>
-              <p className="mt-2.5 max-w-md text-xs leading-relaxed text-[#F1F6F3]/80">
+              <p className="mt-2.5 max-w-md text-[13px] leading-relaxed text-[#F1F6F3]/85 sm:text-xs">
                 {t.footer.Tagline}
               </p>
             </div>
@@ -84,26 +84,26 @@ export function Footer() {
             <div className="hidden lg:col-span-3 lg:block" />
 
             <div className="space-y-4 lg:col-span-4">
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 <Link
                   to="/shop"
                   state={{ scrollToTop: true }}
-                  className="group flex items-center justify-between border-b border-white/35 pb-2 text-xs font-medium tracking-wide text-white transition-colors hover:border-white"
+                  className="group flex min-h-[42px] items-center justify-between border-b border-white/35 pb-2 text-sm font-medium tracking-wide text-white transition-colors hover:border-white sm:min-h-0 sm:text-xs"
                 >
                   <span>Explore Complete Collection</span>
-                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 sm:h-3.5 sm:w-3.5" />
                 </Link>
                 <Link
                   to="/track-order"
-                  className="group flex items-center justify-between border-b border-white/20 pb-2 text-xs font-medium tracking-wide text-[#F1F6F3]/85 transition-colors hover:border-white hover:text-white"
+                  className="group flex min-h-[42px] items-center justify-between border-b border-white/20 pb-2 text-sm font-medium tracking-wide text-[#F1F6F3]/90 transition-colors hover:border-white hover:text-white sm:min-h-0 sm:text-xs"
                 >
                   <span>{t.announcement.trackOrder}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 sm:h-3.5 sm:w-3.5" />
                 </Link>
               </div>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                <span className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.12em] text-[#F1F6F3]/90">
+                <span className="whitespace-nowrap text-xs font-semibold uppercase tracking-[0.12em] text-[#F1F6F3]/90 sm:text-[11px]">
                   We Accept
                 </span>
                 <div className="flex items-center gap-2.5">
@@ -123,35 +123,35 @@ export function Footer() {
           </div>
 
           {/* Architectural Navigation & Legal Row */}
-          <div className="mt-10 border-t border-white/15 pt-5">
+          <div className="mt-8 border-t border-white/15 pt-5 sm:mt-10">
             <nav
               aria-label="Footer Quick Links"
-              className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs font-medium text-white/90"
+              className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13px] font-medium text-white/90 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6 sm:text-xs"
             >
-              <Link to="/" state={{ scrollToTop: true }} className="transition-colors hover:text-[#8ED6B3]">
+              <Link to="/" state={{ scrollToTop: true }} className="py-0.5 transition-colors hover:text-[#8ED6B3]">
                 {t.nav.home}
               </Link>
-              <Link to="/shop" state={{ scrollToTop: true }} className="transition-colors hover:text-[#8ED6B3]">
+              <Link to="/shop" state={{ scrollToTop: true }} className="py-0.5 transition-colors hover:text-[#8ED6B3]">
                 {t.nav.shop}
               </Link>
-              <Link to="/brands" state={{ scrollToTop: true }} className="transition-colors hover:text-[#8ED6B3]">
+              <Link to="/brands" state={{ scrollToTop: true }} className="py-0.5 transition-colors hover:text-[#8ED6B3]">
                 {t.nav.brands}
               </Link>
-              <Link to="/about" className="transition-colors hover:text-[#8ED6B3]">
+              <Link to="/about" className="py-0.5 transition-colors hover:text-[#8ED6B3]">
                 {t.footer.aboutUs}
               </Link>
-              <Link to="/contact" className="transition-colors hover:text-[#8ED6B3]">
+              <Link to="/contact" className="py-0.5 transition-colors hover:text-[#8ED6B3]">
                 {t.footer.contactUs}
               </Link>
-              <Link to="/policies/shipping" className="transition-colors hover:text-[#8ED6B3]">
+              <Link to="/policies/shipping" className="py-0.5 transition-colors hover:text-[#8ED6B3]">
                 {t.footer.shippingPolicy}
               </Link>
-              <Link to="/policies/returns" className="transition-colors hover:text-[#8ED6B3]">
+              <Link to="/policies/returns" className="py-0.5 transition-colors hover:text-[#8ED6B3]">
                 {t.footer.returnPolicy}
               </Link>
             </nav>
 
-            <div className="mt-5 flex flex-col items-center justify-between gap-2 border-t border-white/10 pt-4 text-[11px] text-white/65 sm:flex-row">
+            <div className="mt-5 flex flex-col items-start justify-between gap-2.5 border-t border-white/10 pt-4 text-xs text-white/75 sm:flex-row sm:items-center sm:text-[11px]">
               <p>© {new Date().getFullYear()} NovaTrend Skin. {t.footer.rights}</p>
               <div className="flex items-center gap-4">
                 <Link to="/policies/terms" className="transition-colors hover:text-white">

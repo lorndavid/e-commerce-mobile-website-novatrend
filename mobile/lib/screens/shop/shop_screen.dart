@@ -29,7 +29,6 @@ class _ShopScreenState extends State<ShopScreen> {
   final ScrollController _scrollCtrl = ScrollController();
   final GlobalKey _catalogGridKey = GlobalKey();
   Timer? _debounce;
-  bool _searchExpanded = false;
 
   List<Product> _products = const [];
   PaginationMeta _meta = const PaginationMeta();
@@ -251,7 +250,6 @@ class _ShopScreenState extends State<ShopScreen> {
     _debounce?.cancel();
     _searchCtrl.clear();
     setState(() {
-      _searchExpanded = false;
       _selectedCategory = null;
       _selectedBrand = null;
       _selectedSkinType = null;
@@ -328,7 +326,7 @@ class _ShopScreenState extends State<ShopScreen> {
         : (_meta.total > 0 ? _meta.total : visible.length);
     final filterCount = _advancedFilterCount;
 
-    final showDiscoveryMosaic = !_hasAnyFilter && !_searchExpanded;
+    final showDiscoveryMosaic = !_hasAnyFilter;
 
     return Scaffold(
       backgroundColor: NovaColors.bgMain,
@@ -337,48 +335,6 @@ class _ShopScreenState extends State<ShopScreen> {
         titleSpacing: 16,
         title: const NovaBrandWordmark(compact: true),
         actions: [
-          IconButton(
-            tooltip: l10n.searchSkincare,
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            icon: Icon(
-              _searchExpanded ? Icons.close_rounded : Icons.search_rounded,
-              size: 22,
-            ),
-            onPressed: () {
-              NovaMotion.hapticSelection();
-              setState(() {
-                _searchExpanded = !_searchExpanded;
-                if (!_searchExpanded && _searchCtrl.text.isNotEmpty) {
-                  _searchCtrl.clear();
-                  _fetchProducts(reset: true);
-                }
-              });
-              if (_searchExpanded) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) _searchFocus.requestFocus();
-                });
-              }
-            },
-          ),
-          IconButton(
-            tooltip: l10n.wishlistTitle,
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            icon: Icon(
-              state.wishlist.isNotEmpty
-                  ? Icons.favorite_rounded
-                  : Icons.favorite_border_rounded,
-              size: 21,
-              color: state.wishlist.isNotEmpty
-                  ? NovaColors.abaRed
-                  : NovaColors.inkPrimary,
-            ),
-            onPressed: () {
-              NovaMotion.hapticSelection();
-              state.setSelectedTab(4);
-            },
-          ),
           Stack(
             clipBehavior: Clip.none,
             children: [
@@ -480,16 +436,15 @@ class _ShopScreenState extends State<ShopScreen> {
 
           return Column(
             children: [
-              if (!showDiscoveryMosaic) ...[
-                Container(
-                  color: NovaColors.bgMain,
-                  child: NovaMaxWidth(
-                    maxWidth: maxW,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (_searchExpanded || _searchCtrl.text.isNotEmpty)
-                          _buildSearchField(l10n, hPad),
+              Container(
+                color: NovaColors.bgMain,
+                child: NovaMaxWidth(
+                  maxWidth: maxW,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildSearchField(l10n, hPad),
+                      if (!showDiscoveryMosaic) ...[
                         if (categories.isNotEmpty) ...[
                           _ShopCategoryStrip(
                             categories: categories,
@@ -548,11 +503,11 @@ class _ShopScreenState extends State<ShopScreen> {
                             onClearAll: _resetAllFilters,
                           ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
-                const Divider(height: 1),
-              ],
+              ),
+              if (!showDiscoveryMosaic) const Divider(height: 1),
               Expanded(
                 child: RefreshIndicator(
                   color: NovaColors.greenPrimary,
@@ -579,7 +534,7 @@ class _ShopScreenState extends State<ShopScreen> {
 
   Widget _buildSearchField(NovaStrings l10n, double horizontalPadding) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(horizontalPadding, 4, horizontalPadding, 12),
+      padding: EdgeInsets.fromLTRB(horizontalPadding, 10, horizontalPadding, 8),
       child: TextField(
         controller: _searchCtrl,
         focusNode: _searchFocus,

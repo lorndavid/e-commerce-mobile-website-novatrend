@@ -12,14 +12,14 @@ interface FormFieldProps {
 export function FormField({ label, htmlFor, error, hint, required, children }: FormFieldProps) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-xs font-medium uppercase tracking-wider text-[#111111]">
+      <label htmlFor={htmlFor} className="text-xs font-semibold text-[#171B18]">
         {label}
-        {required && <span className="ml-1 text-[#B91C1C]">*</span>}
+        {required && <span className="ml-1 text-[#B42318]">*</span>}
       </label>
       {children}
-      {hint && !error && <p className="text-xs text-[#5F665F]">{hint}</p>}
+      {hint && !error && <p className="text-xs leading-relaxed text-[#626B64]">{hint}</p>}
       {error && (
-        <p role="alert" className="text-xs font-medium text-[#B91C1C]">
+        <p role="alert" className="text-xs font-medium text-[#B42318]">
           {error}
         </p>
       )}
@@ -31,7 +31,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   ({ className = '', ...props }, ref) => (
     <input
       ref={ref}
-      className={`h-10 w-full rounded-lg border border-[#E7EAE7] bg-white px-3.5 text-sm text-[#111111] placeholder:text-[#858B85] transition-colors focus:border-[#164A36] focus:outline-none disabled:bg-[#FAFBFA] ${className}`}
+      className={`min-h-[44px] w-full rounded-xl border border-[#E7EBE7] bg-white px-3.5 text-base text-[#171B18] placeholder:text-[#929A93] transition-colors focus:border-[#164A36] focus:outline-none disabled:bg-[#F7F9F7] sm:h-10 sm:min-h-[40px] sm:text-sm ${className}`}
       {...props}
     />
   )
@@ -42,7 +42,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   ({ className = '', children, ...props }, ref) => (
     <select
       ref={ref}
-      className={`h-10 w-full rounded-lg border border-[#E7EAE7] bg-white px-3.5 text-sm text-[#111111] transition-colors focus:border-[#164A36] focus:outline-none ${className}`}
+      className={`min-h-[44px] w-full rounded-xl border border-[#E7EBE7] bg-white px-3.5 text-base text-[#171B18] transition-colors focus:border-[#164A36] focus:outline-none sm:h-10 sm:min-h-[40px] sm:text-sm ${className}`}
       {...props}
     >
       {children}
@@ -55,7 +55,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
   ({ className = '', ...props }, ref) => (
     <textarea
       ref={ref}
-      className={`w-full rounded-lg border border-[#E7EAE7] bg-white p-3.5 text-sm text-[#111111] placeholder:text-[#858B85] transition-colors focus:border-[#164A36] focus:outline-none ${className}`}
+      className={`w-full rounded-xl border border-[#E7EBE7] bg-white p-3.5 text-base text-[#171B18] placeholder:text-[#929A93] transition-colors focus:border-[#164A36] focus:outline-none sm:text-sm ${className}`}
       {...props}
     />
   )

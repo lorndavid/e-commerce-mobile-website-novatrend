@@ -25,7 +25,7 @@ class DatabaseSeeder extends Seeder
             ['key' => 'store_name', 'value' => 'NovaTrend Beauty Cambodia (Dev Seed)', 'type' => 'string', 'group' => 'general', 'description' => 'Store display name', 'is_public' => true],
             ['key' => 'default_currency', 'value' => 'USD', 'type' => 'string', 'group' => 'currency', 'description' => 'Primary accounting currency', 'is_public' => true],
             ['key' => 'usd_to_khr_rate', 'value' => '4100.0000', 'type' => 'decimal', 'group' => 'currency', 'description' => 'Configurable USD to KHR exchange rate', 'is_public' => true],
-            ['key' => 'default_shipping_fee_usd', 'value' => '2.00', 'type' => 'decimal', 'group' => 'shipping', 'description' => 'Standard delivery fee in USD', 'is_public' => true],
+            ['key' => 'default_shipping_fee_usd', 'value' => '1.50', 'type' => 'decimal', 'group' => 'shipping', 'description' => 'Standard delivery fee in USD', 'is_public' => true],
             ['key' => 'expiry_warning_days', 'value' => '90', 'type' => 'integer', 'group' => 'inventory', 'description' => 'Days before batch expiry to trigger warning', 'is_public' => false],
         ];
 
@@ -113,27 +113,33 @@ class DatabaseSeeder extends Seeder
         // 3. Expanded 21-Product / 28-Variant Multi-Skin Catalog & Stock Batches
         $this->call(CatalogSeeder::class);
 
-        // 4. Cambodian Delivery Providers (Manual Workflow Ready)
-        DeliveryProvider::firstOrCreate(
+        // 4. Cambodian Delivery Providers ($1.50 standard courier rate)
+        DeliveryProvider::updateOrCreate(
             ['code' => 'jnt_cambodia'],
             [
-                'name' => 'J&T Express Cambodia (Dev Config)',
+                'name' => 'J&T Express Cambodia',
                 'contact_phone' => '+85523901555',
-                'contact_email' => 'support@jtexpress-dev.local',
+                'contact_email' => 'support@jtexpress.com.kh',
                 'tracking_url_template' => 'https://www.jtexpress.com.kh/trajectoryQuery?waybillNo={tracking_number}',
                 'integration_status' => 'manual',
+                'shipping_fee' => '1.50',
+                'estimated_days' => '1–2 business days',
+                'description' => 'Doorstep parcel delivery across Phnom Penh & 25 provinces.',
                 'is_active' => true,
             ]
         );
 
-        DeliveryProvider::firstOrCreate(
+        DeliveryProvider::updateOrCreate(
             ['code' => 'vireak_buntham'],
             [
-                'name' => 'Vireak Buntham Express (VET) (Dev Config)',
+                'name' => 'Vireak Buntham Express',
                 'contact_phone' => '+85581911911',
-                'contact_email' => 'logistics@vet-dev.local',
+                'contact_email' => 'support@vireakbuntham.com',
                 'tracking_url_template' => null,
                 'integration_status' => 'manual',
+                'shipping_fee' => '1.50',
+                'estimated_days' => '1–3 business days',
+                'description' => 'VET express branch pickup & nationwide courier delivery.',
                 'is_active' => true,
             ]
         );

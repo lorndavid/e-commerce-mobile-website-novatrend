@@ -119,62 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          IconButton(
-            tooltip: l10n.searchSkincare,
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            icon: const Icon(Icons.search_rounded, size: 22),
-            onPressed: () {
-              NovaMotion.hapticSelection();
-              state.setSelectedTab(1);
-            },
-          ),
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              IconButton(
-                tooltip: l10n.wishlistTitle,
-                constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                icon: Icon(
-                  state.wishlist.isNotEmpty
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  size: 21,
-                  color: state.wishlist.isNotEmpty
-                      ? NovaColors.abaRed
-                      : NovaColors.inkPrimary,
-                ),
-                onPressed: () {
-                  NovaMotion.hapticSelection();
-                  if (!state.isAuthenticated) {
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        SnackBar(
-                          content: Text(l10n.signInForWishlist),
-                          duration: const Duration(seconds: 2),
-                        ),
-                      );
-                  }
-                  state.setSelectedTab(4);
-                },
-              ),
-              if (state.wishlist.isNotEmpty)
-                Positioned(
-                  right: 5,
-                  top: 7,
-                  child: Container(
-                    width: 7.5,
-                    height: 7.5,
-                    decoration: const BoxDecoration(
-                      color: NovaColors.abaRed,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          const SizedBox(width: 4),
           Stack(
             clipBehavior: Clip.none,
             children: [

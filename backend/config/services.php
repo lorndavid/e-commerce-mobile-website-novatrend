@@ -109,4 +109,15 @@ return [
         'timeout_seconds' => (int) env('GOOGLE_HTTP_TIMEOUT', 15),
     ],
 
+    'telegram' => [
+        'enabled' => filter_var(env('TELEGRAM_BOT_ENABLED', false), FILTER_VALIDATE_BOOL),
+        'bot_token' => trim((string) env('TELEGRAM_BOT_TOKEN', '')),
+        'personal_chat_id' => trim((string) env('TELEGRAM_PERSONAL_CHAT_ID', '')),
+        'group_id' => trim((string) env('TELEGRAM_GROUP_ID', '')),
+        'channel_id' => trim((string) env('TELEGRAM_CHANNEL_ID', '')),
+        'webhook_secret' => trim((string) env('TELEGRAM_WEBHOOK_SECRET', '')),
+        'api_base_url' => rtrim((string) env('TELEGRAM_API_BASE_URL', 'https://api.telegram.org'), '/'),
+        'timeout_seconds' => (int) env('TELEGRAM_HTTP_TIMEOUT', 10),
+    ],
+
 ];

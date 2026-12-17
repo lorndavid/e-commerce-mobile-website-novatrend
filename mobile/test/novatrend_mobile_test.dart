@@ -15,10 +15,14 @@ import 'package:novatrend_mobile/core/utils/formatters.dart';
 import 'package:novatrend_mobile/models/cart_order_models.dart';
 import 'package:novatrend_mobile/models/user_admin_models.dart';
 import 'package:novatrend_mobile/providers/app_state.dart';
+import 'package:novatrend_mobile/screens/account/account_screen.dart';
+import 'package:novatrend_mobile/screens/admin/admin_orders_tab.dart';
 import 'package:novatrend_mobile/screens/checkout/checkout_screen.dart';
+import 'package:novatrend_mobile/screens/checkout/checkout_shipping_section.dart';
 import 'package:novatrend_mobile/screens/checkout/khqr_checkout_sheet.dart';
 import 'package:novatrend_mobile/screens/home/home_screen.dart';
 import 'package:novatrend_mobile/screens/orders/orders_screen.dart';
+import 'package:novatrend_mobile/screens/shop/shop_screen.dart';
 import 'package:novatrend_mobile/services/payway_sdk_adapter.dart';
 import 'package:novatrend_mobile/widgets/common/nova_network_image.dart';
 
@@ -577,6 +581,71 @@ void main() {
       await tester.tap(find.text('EN'));
       await tester.pumpAndSettle();
 
+      // Home header removes Search and Favorite icons while keeping EN/ខ្មែរ & Bag
+      final homeAppBar = find.descendant(
+        of: find.byType(HomeScreen),
+        matching: find.byType(AppBar),
+      );
+      expect(
+        find.descendant(
+          of: homeAppBar,
+          matching: find.byIcon(Icons.search_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: homeAppBar,
+          matching: find.byIcon(Icons.favorite_border_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: homeAppBar,
+          matching: find.byIcon(Icons.favorite_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: homeAppBar,
+          matching: find.byIcon(Icons.shopping_bag_outlined),
+        ),
+        findsOneWidget,
+      );
+      // Product cards still keep favorite heart toggles
+      expect(find.byIcon(Icons.favorite_border_rounded), findsWidgets);
+
+      // Shop keeps inline search inside body without header Search or Favorite icons
+      await tester.tap(find.text('Shop'));
+      await tester.pumpAndSettle();
+      final shopAppBar = find.descendant(
+        of: find.byType(ShopScreen),
+        matching: find.byType(AppBar),
+      );
+      expect(
+        find.descendant(
+          of: shopAppBar,
+          matching: find.byIcon(Icons.search_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: shopAppBar,
+          matching: find.byIcon(Icons.favorite_border_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(ShopScreen),
+          matching: find.byType(TextField),
+        ),
+        findsOneWidget,
+      );
+
       // Navigate across bottom tabs
       await tester.tap(find.text('Bag'));
       await tester.pumpAndSettle();
@@ -584,6 +653,17 @@ void main() {
 
       await tester.tap(find.text('Account'));
       await tester.pumpAndSettle();
+      final accountAppBar = find.descendant(
+        of: find.byType(AccountScreen),
+        matching: find.byType(AppBar),
+      );
+      expect(
+        find.descendant(
+          of: accountAppBar,
+          matching: find.byIcon(Icons.search_rounded),
+        ),
+        findsNothing,
+      );
       expect(find.text('Sign In'), findsOneWidget);
       expect(find.text('USD'), findsOneWidget);
       expect(find.text('KHR'), findsNothing);
@@ -1620,7 +1700,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Pay with ABA KHQR'), findsOneWidget);
-      expect(find.text('\$20.00'), findsWidgets);
+      expect(find.text('\$19.50'), findsWidgets);
 
       // Verify OrdersScreen displays purchased items cleanly
       await tester.pumpWidget(
@@ -1628,7 +1708,7 @@ void main() {
           value: state,
           child: MaterialApp(
             theme: NovaTheme.light(),
-            home: const OrdersScreen(),
+            home: const OrdersScreen(enableLivePolling: false),
           ),
         ),
       );
@@ -2050,7 +2130,7 @@ void main() {
           value: state,
           child: MaterialApp(
             theme: NovaTheme.light(),
-            home: const OrdersScreen(),
+            home: const OrdersScreen(enableLivePolling: false),
           ),
         ),
       );
@@ -2208,6 +2288,105 @@ void main() {
       expect(find.text('Daily calm from Admin CMS.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'CheckoutShippingSection renders J&T & Vireak Buntham (\$1.50) and AdminOrdersTab supports Confirm/Cancel',
+      (tester) async {
+        String? pickedCourier;
+        final nameCtrl = TextEditingController();
+        final phoneCtrl = TextEditingController();
+        final emailCtrl = TextEditingController();
+        final notesCtrl = TextEditingController();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: NovaTheme.light(),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: CheckoutShippingSection(
+                  isTwoColForm: false,
+                  savedAddresses: const [],
+                  selectedAddressId: null,
+                  selectedProvince: 'Phnom Penh',
+                  showNotes: false,
+                  nameController: nameCtrl,
+                  phoneController: phoneCtrl,
+                  emailController: emailCtrl,
+                  notesController: notesCtrl,
+                  selectedCourierCode: 'jnt_cambodia',
+                  onSelectCourier: (code) => pickedCourier = code,
+                  onSelectAddress: (_) {},
+                  onSelectProvince: (_) {},
+                  onShowNotes: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('J&T Express Cambodia'), findsOneWidget);
+        expect(find.text('Vireak Buntham Express'), findsOneWidget);
+        expect(find.text('\$1.50'), findsNWidgets(2));
+
+        await tester.ensureVisible(find.text('Vireak Buntham Express'));
+        await tester.tap(find.text('Vireak Buntham Express'));
+        await tester.pump();
+        expect(pickedCourier, 'vireak_buntham');
+
+        nameCtrl.dispose();
+        phoneCtrl.dispose();
+        emailCtrl.dispose();
+        notesCtrl.dispose();
+
+        // AdminOrdersTab 1-tap Confirm & Cancel on pending orders
+        OrderRecord? actedOrder;
+        String? actedStatus;
+        final pendingOrder = OrderRecord.fromJson({
+          'id': 55,
+          'order_number': 'NT-20261216-MOB55',
+          'customer': {'name': 'Sokha Chan'},
+          'financials': {
+            'subtotal': '15.50',
+            'shipping_fee': '1.50',
+            'grand_total': '17.00',
+            'currency': 'USD',
+          },
+          'delivery_provider': {
+            'id': 2,
+            'code': 'vireak_buntham',
+            'name': 'Vireak Buntham Express',
+            'shipping_fee': '1.50',
+          },
+          'payment_method': 'cod',
+          'order_status': 'pending',
+          'payment_status': 'pending',
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: NovaTheme.light(),
+            home: Scaffold(
+              body: AdminOrdersTab(
+                orders: [pendingOrder],
+                onRefresh: () async {},
+                onUpdateOrderStatus: (ord, st) {
+                  actedOrder = ord;
+                  actedStatus = st;
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Vireak Buntham Express'), findsOneWidget);
+        await tester.tap(find.text('Confirm'));
+        await tester.pump();
+        expect(actedOrder?.orderNumber, 'NT-20261216-MOB55');
+        expect(actedStatus, 'confirmed');
+      },
+    );
   });
 }
 

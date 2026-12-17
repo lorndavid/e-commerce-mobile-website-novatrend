@@ -44,6 +44,8 @@ class CheckoutRequest extends FormRequest
             'shipping_address.delivery_notes' => ['nullable', 'string', 'max:500'],
 
             'payment_method' => ['required', 'string', 'in:aba_payway,bakong_khqr,bank_transfer,cod'],
+            'delivery_provider_id' => ['nullable', 'integer', 'exists:delivery_providers,id'],
+            'delivery_provider_code' => ['nullable', 'string', 'max:60'],
             'coupon_code' => ['nullable', 'string', 'max:60'],
             'currency' => ['nullable', 'string', 'max:10'],
             'display_currency' => ['nullable', 'string', 'in:USD,KHR'],

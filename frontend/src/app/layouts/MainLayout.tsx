@@ -4,6 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnnouncementBar } from '../../components/layout/AnnouncementBar';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
+import { MobileBottomNav } from '../../components/layout/MobileBottomNav';
 import { ToastContainer } from '../../components/feedback/ToastContainer';
 import { CatalogLiveSync } from '../../components/common/CatalogLiveSync';
 import { PageRouteSkeleton } from '../../components/feedback/LoadingSkeleton';
@@ -54,6 +55,7 @@ export function MainLayout() {
         </Suspense>
       </main>
       <Footer />
+      <MobileBottomNav />
       <ToastContainer />
     </div>
   );

@@ -47,38 +47,38 @@ export function BrandsDirectoryPage() {
       <Container>
         <Breadcrumbs items={[{ label: 'Brands' }]} />
 
-        <div className="border-b border-[#E7EAE7] pb-5">
-          <h1 className="font-display text-3xl font-bold uppercase tracking-[-0.01em] text-[#111111] sm:text-4xl">
+        <div className="border-b border-[#E7EBE7] pb-5">
+          <h1 className="font-display text-2xl font-bold tracking-[-0.015em] text-[#171B18] sm:text-4xl">
             International Brand Directory
           </h1>
-          <p className="mt-1.5 max-w-2xl text-xs text-[#5F665F] sm:text-sm">
+          <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#626B64] sm:text-sm">
             NovaTrend partners with trusted international distribution channels to stock authentic formulations from South Korea, France, Japan, and Canada directly in Phnom Penh.
           </p>
 
           {/* Search & Alphabet Filter */}
-          <div className="mt-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="mt-5 flex flex-col justify-between gap-3.5 sm:mt-6 sm:flex-row sm:items-center sm:gap-4">
             <div className="relative w-full max-w-sm">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#858B85]" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#929A93]" />
               <input
                 type="search"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search brand or country..."
                 aria-label="Search brand or country"
-                className="h-10 w-full border border-[#E7EAE7] bg-white pl-10 pr-4 text-xs text-[#111111] placeholder:text-[#858B85] focus:border-[#164A36] focus:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-[#E7EBE7] bg-white pl-10 pr-4 text-base text-[#171B18] placeholder:text-[#929A93] focus:border-[#164A36] focus:outline-none sm:h-10 sm:min-h-[40px] sm:text-sm"
               />
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
+            <div className="scrollbar-hide flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
               {letters.map((letter) => (
                 <button
                   key={letter}
                   type="button"
                   onClick={() => setSelectedLetter(letter)}
-                  className={`h-8 min-w-[2rem] border px-2.5 text-xs font-medium transition-colors ${
+                  className={`min-h-[36px] min-w-[2.25rem] shrink-0 rounded-lg border px-2.5 text-xs font-semibold transition-colors sm:h-8 sm:min-h-0 sm:min-w-[2rem] ${
                     selectedLetter === letter
                       ? 'border-[#164A36] bg-[#164A36] text-white'
-                      : 'border-[#E7EAE7] bg-white text-[#5F665F] hover:border-[#164A36] hover:text-[#111111]'
+                      : 'border-[#E7EBE7] bg-white text-[#626B64] hover:border-[#164A36] hover:text-[#171B18]'
                   }`}
                 >
                   {letter}

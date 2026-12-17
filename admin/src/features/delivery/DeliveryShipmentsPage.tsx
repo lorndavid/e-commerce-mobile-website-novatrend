@@ -54,17 +54,22 @@ export function DeliveryShipmentsPage() {
   const [trackingUrlTemplate, setTrackingUrlTemplate] = useState('');
   const [providerStatus, setProviderStatus] =
     useState<DeliveryProvider['integration_status']>('manual');
+  const [providerShippingFee, setProviderShippingFee] = useState('1.50');
+  const [providerEstimatedDays, setProviderEstimatedDays] = useState('1–3 business days');
   const [providerActive, setProviderActive] = useState(true);
 
   useEffect(() => {
     const createParam = searchParams.get('create');
     const orderParam = Number(searchParams.get('order_id') ?? '0');
+    const providerParam = Number(searchParams.get('provider_id') ?? '0');
     if (createParam === '1' || orderParam > 0) {
       if (orderParam > 0) setOrderId(orderParam);
+      if (providerParam > 0) setProviderId(providerParam);
       setCreateModalOpen(true);
       const next = new URLSearchParams(searchParams);
       next.delete('create');
       next.delete('order_id');
+      next.delete('provider_id');
       setSearchParams(next, { replace: true });
     }
   }, [searchParams, setSearchParams]);
@@ -181,6 +186,8 @@ export function DeliveryShipmentsPage() {
     setProviderEmail('');
     setTrackingUrlTemplate('');
     setProviderStatus('manual');
+    setProviderShippingFee('1.50');
+    setProviderEstimatedDays('1–3 business days');
     setProviderActive(true);
     setProviderModalOpen(true);
   };
@@ -193,6 +200,8 @@ export function DeliveryShipmentsPage() {
     setProviderEmail(p.contact_email ?? '');
     setTrackingUrlTemplate(p.tracking_url_template ?? '');
     setProviderStatus(p.integration_status);
+    setProviderShippingFee(p.shipping_fee ?? '1.50');
+    setProviderEstimatedDays(p.estimated_days ?? '1–3 business days');
     setProviderActive(p.is_active);
     setProviderModalOpen(true);
   };
@@ -206,6 +215,8 @@ export function DeliveryShipmentsPage() {
         contact_email: providerEmail.trim() || null,
         tracking_url_template: trackingUrlTemplate.trim() || null,
         integration_status: providerStatus,
+        shipping_fee: providerShippingFee.trim() || '1.50',
+        estimated_days: providerEstimatedDays.trim() || '1–3 business days',
         is_active: providerActive,
       };
       if (editingProvider) {
@@ -364,7 +375,7 @@ export function DeliveryShipmentsPage() {
             </div>
             <div className="mt-2 flex items-center justify-between gap-2">
               <p className="font-mono text-[11px] text-[#606760]">
-                Code: {p.code} • {p.contact_phone ?? 'No phone'}
+                ${p.shipping_fee ?? '1.50'} · {p.estimated_days ?? '1–3 days'} · {p.code}
               </p>
               <div className="flex items-center gap-1.5">
                 <button
@@ -728,6 +739,28 @@ export function DeliveryShipmentsPage() {
               placeholder="https://track.example.com/{tracking}"
             />
           </FormField>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField label="Flat Delivery Fee (USD)" htmlFor="dp-fee" required>
+              <TextInput
+                id="dp-fee"
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                value={providerShippingFee}
+                onChange={(e) => setProviderShippingFee(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Estimated Delivery Window" htmlFor="dp-days">
+              <TextInput
+                id="dp-days"
+                value={providerEstimatedDays}
+                onChange={(e) => setProviderEstimatedDays(e.target.value)}
+                placeholder="1–3 business days"
+              />
+            </FormField>
+          </div>
 
           <FormField label="Integration Mode" htmlFor="dp-mode">
             <SelectInput

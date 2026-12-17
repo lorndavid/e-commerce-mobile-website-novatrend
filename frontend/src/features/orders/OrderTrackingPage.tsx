@@ -110,6 +110,12 @@ export function OrderTrackingPage() {
     queryFn: () => orderApi.trackOrder(submittedOrderNumber),
     enabled: Boolean(submittedOrderNumber.trim()),
     retry: false,
+    refetchInterval: (query) => {
+      const status = query.state.data?.order_status?.toLowerCase() ?? '';
+      return query.state.data && !['delivered', 'cancelled', 'returned'].includes(status)
+        ? 4_000
+        : false;
+    },
   });
 
   const selectOrderNumber = (orderNum: string) => {
@@ -151,17 +157,17 @@ export function OrderTrackingPage() {
         <Breadcrumbs items={[{ label: 'Track Order' }]} />
 
         <div className="mx-auto max-w-2xl">
-          <div className="rounded-2xl border border-[#E7EBE7] bg-white p-5 sm:p-6">
-            <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[#171B18]">
+          <div className="rounded-2xl border border-[#E7EBE7] bg-white p-4 sm:p-6">
+            <h1 className="font-display text-xl font-bold tracking-[-0.02em] text-[#171B18] sm:text-2xl">
               Track Your NovaTrend Order
             </h1>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#626B64]">
+            <p className="mt-1.5 text-[13px] leading-relaxed text-[#626B64] sm:text-xs">
               Enter your order reference number (e.g., NT-20261214-XXXXXX) to inspect your live delivery stepper and purchased items.
             </p>
 
             <form
               onSubmit={handleSubmit}
-              className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end"
+              className="mt-4 flex flex-col gap-3 sm:mt-5 sm:flex-row sm:items-end"
             >
               <div className="flex-1">
                 <FormField label="Order Number" htmlFor="track-order-input" required>
@@ -176,7 +182,7 @@ export function OrderTrackingPage() {
               </div>
               <button
                 type="submit"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#164A36] px-7 text-xs font-semibold text-white transition-colors hover:bg-[#103D2D]"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#164A36] px-7 text-sm font-semibold text-white transition-colors hover:bg-[#103D2D] sm:h-10 sm:min-h-[40px] sm:rounded-full sm:text-xs"
               >
                 <Search className="h-4 w-4" />
                 <span>Track Order</span>
@@ -185,14 +191,14 @@ export function OrderTrackingPage() {
 
             {recentOrders.length > 0 && (
               <div className="mt-4 border-t border-[#E7EBE7] pt-3.5">
-                <p className="text-[11px] font-medium text-[#626B64]">Recent on this device</p>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <p className="text-xs font-medium text-[#626B64] sm:text-[11px]">Recent on this device</p>
+                <div className="scrollbar-hide mt-2 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
                   {recentOrders.map((rec) => (
                     <button
                       key={rec.order_number}
                       type="button"
                       onClick={() => selectOrderNumber(rec.order_number)}
-                      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                      className={`inline-flex min-h-[38px] shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                         submittedOrderNumber === rec.order_number
                           ? 'border-[#164A36] bg-[#F1F6F3] text-[#164A36]'
                           : 'border-[#E7EBE7] bg-[#F7F9F7] text-[#171B18] hover:border-[#164A36]'
@@ -226,23 +232,23 @@ export function OrderTrackingPage() {
           )}
 
           {tracking && (
-            <div className="mt-6 space-y-6 rounded-2xl border border-[#E7EBE7] bg-white p-6 sm:p-8">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E7EBE7] pb-5">
-                <div>
-                  <span className="text-[11px] uppercase tracking-[0.1em] text-[#626B64]">
+            <div className="mt-5 space-y-5 rounded-2xl border border-[#E7EBE7] bg-white p-4 sm:mt-6 sm:space-y-6 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7EBE7] pb-4 sm:gap-4 sm:pb-5">
+                <div className="min-w-0">
+                  <span className="text-xs uppercase tracking-[0.08em] text-[#626B64] sm:text-[11px]">
                     Order Reference
                   </span>
                   <div className="mt-0.5 flex items-center gap-2">
-                    <h2 className="font-mono text-xl font-bold text-[#171B18]">
+                    <h2 className="break-all font-mono text-lg font-bold text-[#171B18] sm:text-xl">
                       {tracking.order_number}
                     </h2>
                     <button
                       type="button"
                       onClick={() => void handleCopyRef(tracking.order_number)}
                       aria-label="Copy order number"
-                      className="rounded-lg p-1 text-[#626B64] hover:bg-[#F7F9F7] hover:text-[#164A36]"
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#626B64] hover:bg-[#F7F9F7] hover:text-[#164A36]"
                     >
-                      <Copy className="h-3.5 w-3.5" />
+                      <Copy className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                     </button>
                   </div>
                 </div>
@@ -357,69 +363,98 @@ export function OrderTrackingPage() {
                 </div>
               )}
 
-              {/* Courier Shipments */}
-              {tracking.shipments && tracking.shipments.length > 0 && (
-                <div className="space-y-4">
+              {/* Courier Shipments & Chosen Delivery Partner */}
+              {((tracking.shipments && tracking.shipments.length > 0) ||
+                tracking.delivery_provider) && (
+                <div className="space-y-3">
                   <h3 className="text-xs font-semibold uppercase tracking-[0.1em] text-[#171B18]">
-                    Courier Shipment Details
+                    Delivery Courier Tracking
                   </h3>
-                  {tracking.shipments.map((shipment) => (
-                    <div
-                      key={shipment.id}
-                      className="rounded-xl border border-[#E7EBE7] bg-[#F7F9F7] p-5 text-xs"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                          <Truck className="h-4 w-4 text-[#164A36]" />
-                          <span className="font-semibold text-[#171B18]">
-                            {shipment.provider_name ?? 'Cambodia Courier Partner'}
-                          </span>
-                          {shipment.tracking_number && (
-                            <span className="font-mono text-[#164A36]">
-                              • #{shipment.tracking_number}
+                  {tracking.shipments && tracking.shipments.length > 0 ? (
+                    tracking.shipments.map((shipment) => (
+                      <div
+                        key={shipment.id}
+                        className="rounded-xl border border-[#E7EBE7] bg-[#F7F9F7] p-4 text-xs sm:p-5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-2">
+                            <Truck className="h-4 w-4 text-[#164A36]" />
+                            <span className="font-semibold text-[#171B18]">
+                              {shipment.provider_name ??
+                                tracking.delivery_provider?.name ??
+                                'Cambodia Courier Partner'}
                             </span>
-                          )}
+                            {shipment.tracking_number && (
+                              <span className="font-mono text-[#164A36]">
+                                • #{shipment.tracking_number}
+                              </span>
+                            )}
+                          </div>
+                          <span className="rounded-full border border-[#E7EBE7] bg-white px-2.5 py-0.5 font-semibold capitalize">
+                            {shipment.status.replace(/_/g, ' ')}
+                          </span>
                         </div>
-                        <span className="rounded-full border border-[#E7EBE7] bg-white px-2.5 py-0.5 font-semibold capitalize">
-                          {shipment.status.replace(/_/g, ' ')}
+
+                        {shipment.tracking_url && (
+                          <a
+                            href={shipment.tracking_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-2 inline-flex items-center gap-1 font-semibold text-[#164A36] hover:underline"
+                          >
+                            <span>Open Courier Tracking Portal</span>
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+
+                        {shipment.histories && shipment.histories.length > 0 && (
+                          <ol className="mt-4 space-y-2.5 border-t border-[#E7EBE7] pt-3">
+                            {shipment.histories.map((h, idx) => (
+                              <li key={idx} className="flex items-start gap-2.5">
+                                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#164A36]" />
+                                <div>
+                                  <p className="font-medium capitalize text-[#171B18]">
+                                    {h.to_status.replace(/_/g, ' ')}
+                                    {h.location ? ` — ${h.location}` : ''}
+                                  </p>
+                                  {h.notes && <p className="text-[#626B64]">{h.notes}</p>}
+                                  {h.timestamp && (
+                                    <p className="text-[11px] text-[#929A93]">
+                                      {new Date(h.timestamp).toLocaleString()}
+                                    </p>
+                                  )}
+                                </div>
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    tracking.delivery_provider && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7EBE7] bg-[#F7F9F7] p-4 text-xs">
+                        <div className="flex items-center gap-2.5">
+                          <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#164A36] text-white">
+                            <Truck className="h-4 w-4" />
+                          </span>
+                          <div>
+                            <p className="font-semibold text-[#171B18]">
+                              {tracking.delivery_provider.name}
+                            </p>
+                            <p className="mt-0.5 text-[#626B64]">
+                              {tracking.delivery_provider.estimated_days ?? '1–3 business days'} ·
+                              Delivery fee ${tracking.delivery_provider.shipping_fee ?? '1.50'}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="rounded-full border border-[#E7EBE7] bg-white px-3 py-1 font-semibold text-[#171B18]">
+                          {tracking.tracking_number
+                            ? `Waybill #${tracking.tracking_number}`
+                            : 'Preparing Waybill'}
                         </span>
                       </div>
-
-                      {shipment.tracking_url && (
-                        <a
-                          href={shipment.tracking_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-2 inline-flex items-center gap-1 font-semibold text-[#164A36] hover:underline"
-                        >
-                          <span>Open Courier Tracking Portal</span>
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      )}
-
-                      {shipment.histories && shipment.histories.length > 0 && (
-                        <ol className="mt-4 space-y-2.5 border-t border-[#E7EBE7] pt-3">
-                          {shipment.histories.map((h, idx) => (
-                            <li key={idx} className="flex items-start gap-2.5">
-                              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#164A36]" />
-                              <div>
-                                <p className="font-medium capitalize text-[#171B18]">
-                                  {h.to_status.replace(/_/g, ' ')}
-                                  {h.location ? ` — ${h.location}` : ''}
-                                </p>
-                                {h.notes && <p className="text-[#626B64]">{h.notes}</p>}
-                                {h.timestamp && (
-                                  <p className="text-[11px] text-[#929A93]">
-                                    {new Date(h.timestamp).toLocaleString()}
-                                  </p>
-                                )}
-                              </div>
-                            </li>
-                          ))}
-                        </ol>
-                      )}
-                    </div>
-                  ))}
+                    )
+                  )}
                 </div>
               )}
 

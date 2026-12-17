@@ -116,6 +116,28 @@ services:
     networks:
       - novatrend_internal
 
+  telegram:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    container_name: novatrend_telegram
+    restart: unless-stopped
+    working_dir: /var/www/backend
+    command: php artisan telegram:listen
+    volumes:
+      - ./backend:/var/www/backend
+    environment:
+      APP_ENV: production
+      DB_HOST: mysql
+      REDIS_HOST: redis
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - novatrend_internal
+
   cloudflared:
     image: cloudflare/cloudflared:latest
     container_name: novatrend_tunnel

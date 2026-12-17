@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/l10n/nova_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/cart_order_models.dart';
+import '../../models/catalog_models.dart';
 import 'checkout_section_widgets.dart';
 
 /// All 25 Cambodian municipalities and provinces supported for delivery.
@@ -46,6 +47,10 @@ class CheckoutShippingSection extends StatelessWidget {
     required this.phoneController,
     required this.emailController,
     required this.notesController,
+    this.deliveryProviders = DeliveryProviderOption.defaults,
+    this.selectedCourierCode = 'jnt_cambodia',
+    this.formatFee,
+    this.onSelectCourier,
     required this.onSelectAddress,
     required this.onSelectProvince,
     required this.onShowNotes,
@@ -60,6 +65,10 @@ class CheckoutShippingSection extends StatelessWidget {
   final TextEditingController phoneController;
   final TextEditingController emailController;
   final TextEditingController notesController;
+  final List<DeliveryProviderOption> deliveryProviders;
+  final String selectedCourierCode;
+  final String Function(String usd)? formatFee;
+  final ValueChanged<String>? onSelectCourier;
   final ValueChanged<int?> onSelectAddress;
   final ValueChanged<String> onSelectProvince;
   final VoidCallback onShowNotes;
@@ -230,7 +239,138 @@ class CheckoutShippingSection extends StatelessWidget {
                 ),
               ),
           ],
+          if (deliveryProviders.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Divider(height: 1, color: NovaColors.border),
+            const SizedBox(height: 14),
+            Text(
+              l10n.deliveryCourierTitle,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: NovaColors.inkPrimary,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              l10n.deliveryCourierSubtitle,
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: NovaColors.inkSecondary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            for (var i = 0; i < deliveryProviders.length; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
+              _CourierOptionTile(
+                provider: deliveryProviders[i],
+                selected: selectedCourierCode == deliveryProviders[i].code,
+                priceLabel: formatFee != null
+                    ? formatFee!(deliveryProviders[i].shippingFee)
+                    : '\$${deliveryProviders[i].shippingFee}',
+                onTap: onSelectCourier != null
+                    ? () => onSelectCourier!(deliveryProviders[i].code)
+                    : null,
+              ),
+            ],
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _CourierOptionTile extends StatelessWidget {
+  const _CourierOptionTile({
+    required this.provider,
+    required this.selected,
+    required this.priceLabel,
+    this.onTap,
+  });
+
+  final DeliveryProviderOption provider;
+  final bool selected;
+  final String priceLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(NovaRadius.input),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+        decoration: BoxDecoration(
+          color: selected ? NovaColors.greenSoft : Colors.white,
+          borderRadius: BorderRadius.circular(NovaRadius.input),
+          border: Border.all(
+            color: selected ? NovaColors.greenPrimary : NovaColors.border,
+            width: selected ? 1.4 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: selected ? NovaColors.greenPrimary : NovaColors.bgSoft,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(
+                Icons.local_shipping_outlined,
+                size: 17,
+                color: selected ? Colors.white : NovaColors.inkSecondary,
+              ),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    provider.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: NovaColors.inkPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 1.5),
+                  Text(
+                    provider.estimatedDays,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: NovaColors.inkSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: selected ? NovaColors.greenPrimary : NovaColors.bgSoft,
+                borderRadius: BorderRadius.circular(NovaRadius.pill),
+              ),
+              child: Text(
+                priceLabel,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: NovaTypography.tabular,
+                  color: selected ? Colors.white : NovaColors.inkPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -385,7 +525,9 @@ class CheckoutReservedOrderCard extends StatelessWidget {
               ],
             ],
           ),
-          if (details.isNotEmpty) ...[
+          if (details.isNotEmpty ||
+              (order.deliveryProviderName != null &&
+                  order.deliveryProviderName!.isNotEmpty)) ...[
             const SizedBox(height: 6),
             Text(
               details,
@@ -394,6 +536,30 @@ class CheckoutReservedOrderCard extends StatelessWidget {
                 color: NovaColors.inkSecondary,
               ),
             ),
+            if (order.deliveryProviderName != null &&
+                order.deliveryProviderName!.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.local_shipping_outlined,
+                    size: 14,
+                    color: NovaColors.greenPrimary,
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      order.deliveryProviderName!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: NovaColors.greenPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ],
       ),

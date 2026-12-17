@@ -355,7 +355,7 @@ class _CartSummaryPanel extends StatelessWidget {
     final state = context.watch<AppState>();
     final l10n = NovaStrings.of(context);
     final subtotalNum = double.tryParse(cart.subtotal) ?? 0.0;
-    const deliveryFee = 2.0; // Preserve existing $2.00 delivery rule
+    const deliveryFee = 1.5; // Flat $1.50 Cambodia courier fee
     final estimatedNum = subtotalNum + deliveryFee;
     final estimatedTotal = estimatedNum.toStringAsFixed(2);
     final hasStockError = cart.items.any((i) => !i.hasSufficientStock);
