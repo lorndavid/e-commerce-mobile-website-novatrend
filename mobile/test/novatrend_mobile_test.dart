@@ -15,12 +15,14 @@ import 'package:novatrend_mobile/core/utils/formatters.dart';
 import 'package:novatrend_mobile/models/cart_order_models.dart';
 import 'package:novatrend_mobile/models/user_admin_models.dart';
 import 'package:novatrend_mobile/providers/app_state.dart';
+import 'package:novatrend_mobile/screens/account/account_screen.dart';
 import 'package:novatrend_mobile/screens/admin/admin_orders_tab.dart';
 import 'package:novatrend_mobile/screens/checkout/checkout_screen.dart';
 import 'package:novatrend_mobile/screens/checkout/checkout_shipping_section.dart';
 import 'package:novatrend_mobile/screens/checkout/khqr_checkout_sheet.dart';
 import 'package:novatrend_mobile/screens/home/home_screen.dart';
 import 'package:novatrend_mobile/screens/orders/orders_screen.dart';
+import 'package:novatrend_mobile/screens/shop/shop_screen.dart';
 import 'package:novatrend_mobile/services/payway_sdk_adapter.dart';
 import 'package:novatrend_mobile/widgets/common/nova_network_image.dart';
 
@@ -579,6 +581,71 @@ void main() {
       await tester.tap(find.text('EN'));
       await tester.pumpAndSettle();
 
+      // Home header removes Search and Favorite icons while keeping EN/ខ្មែរ & Bag
+      final homeAppBar = find.descendant(
+        of: find.byType(HomeScreen),
+        matching: find.byType(AppBar),
+      );
+      expect(
+        find.descendant(
+          of: homeAppBar,
+          matching: find.byIcon(Icons.search_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: homeAppBar,
+          matching: find.byIcon(Icons.favorite_border_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: homeAppBar,
+          matching: find.byIcon(Icons.favorite_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: homeAppBar,
+          matching: find.byIcon(Icons.shopping_bag_outlined),
+        ),
+        findsOneWidget,
+      );
+      // Product cards still keep favorite heart toggles
+      expect(find.byIcon(Icons.favorite_border_rounded), findsWidgets);
+
+      // Shop keeps inline search inside body without header Search or Favorite icons
+      await tester.tap(find.text('Shop'));
+      await tester.pumpAndSettle();
+      final shopAppBar = find.descendant(
+        of: find.byType(ShopScreen),
+        matching: find.byType(AppBar),
+      );
+      expect(
+        find.descendant(
+          of: shopAppBar,
+          matching: find.byIcon(Icons.search_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: shopAppBar,
+          matching: find.byIcon(Icons.favorite_border_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(ShopScreen),
+          matching: find.byType(TextField),
+        ),
+        findsOneWidget,
+      );
+
       // Navigate across bottom tabs
       await tester.tap(find.text('Bag'));
       await tester.pumpAndSettle();
@@ -586,6 +653,17 @@ void main() {
 
       await tester.tap(find.text('Account'));
       await tester.pumpAndSettle();
+      final accountAppBar = find.descendant(
+        of: find.byType(AccountScreen),
+        matching: find.byType(AppBar),
+      );
+      expect(
+        find.descendant(
+          of: accountAppBar,
+          matching: find.byIcon(Icons.search_rounded),
+        ),
+        findsNothing,
+      );
       expect(find.text('Sign In'), findsOneWidget);
       expect(find.text('USD'), findsOneWidget);
       expect(find.text('KHR'), findsNothing);

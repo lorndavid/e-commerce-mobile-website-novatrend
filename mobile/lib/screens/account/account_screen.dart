@@ -58,16 +58,6 @@ class AccountScreen extends StatelessWidget {
               ),
         actions: user == null
             ? [
-                IconButton(
-                  tooltip: l10n.searchSkincare,
-                  constraints:
-                      const BoxConstraints(minWidth: 38, minHeight: 38),
-                  icon: const Icon(Icons.search_rounded, size: 22),
-                  onPressed: () {
-                    NovaMotion.hapticSelection();
-                    state.setSelectedTab(1);
-                  },
-                ),
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
