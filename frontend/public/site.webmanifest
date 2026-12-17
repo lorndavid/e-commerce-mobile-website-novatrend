@@ -1,0 +1,24 @@
+{
+  "name": "NovaTrend Skin — Authentic Skincare Cambodia",
+  "short_name": "NovaTrend",
+  "description": "Authentic Korean & French derm skincare, serums, sunscreens, and cosmetics in Cambodia with ABA KHQR and $1.50 J&T / Vireak Buntham delivery.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FCFDFB",
+  "theme_color": "#164A36",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

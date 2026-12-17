@@ -15,6 +15,7 @@ import { useCurrency } from '../../hooks/useCurrency';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useToastStore } from '../../stores/toast-store';
 import { cleanCatalogLabel, handleImageFallback, resolveOrderItemImage } from '../../utils/visuals';
+import { buildBreadcrumbSchema } from '../../utils/seo';
 
 interface RemovedItemUndo {
   variantId: number;
@@ -140,7 +141,16 @@ export function CartPage() {
 
   return (
     <div className="bg-[#FCFDFB] py-5 sm:py-8">
-      <PageMeta title={t.cart.title} />
+      <PageMeta
+        title={t.cart.title}
+        description="Review items in your NovaTrend shopping bag and check out fast using ABA PayWay KHQR or Cash on Delivery ($1.50 J&T Express & Vireak Buntham)."
+        canonicalPath="/cart"
+        keywords="NovaTrend shopping bag, skincare cart Cambodia, ABA KHQR checkout"
+        jsonLd={buildBreadcrumbSchema([
+          { name: 'Home', path: '/' },
+          { name: t.cart.title, path: '/cart' },
+        ])}
+      />
 
       <Container>
         <Breadcrumbs items={[{ label: t.cart.title }]} />

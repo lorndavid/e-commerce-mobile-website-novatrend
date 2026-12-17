@@ -10,6 +10,7 @@ import { ErrorState } from '../../components/feedback/ErrorState';
 import { BrandsDirectorySkeleton } from '../../components/feedback/LoadingSkeleton';
 import { brandApi } from '../../services/brand-api';
 import { extractApiErrorMessage } from '../../services/api-client';
+import { buildCollectionSchema } from '../../utils/seo';
 import { cleanCatalogLabel } from '../../utils/visuals';
 import { prefetchBrandBySlug } from '../../utils/prefetch';
 
@@ -40,8 +41,20 @@ export function BrandsDirectoryPage() {
   return (
     <div className="py-5 sm:py-8">
       <PageMeta
-        title="International Beauty Brands Directory"
-        description="Explore authentic international skincare and cosmetics brands stocked in NovaTrend Cambodia's inventory."
+        title="Brands Directory — Korean & French Skincare"
+        description="Explore authentic international skincare and cosmetics brands stocked in Phnom Penh by NovaTrend Cambodia."
+        canonicalPath="/brands"
+        keywords="NovaTrend brands, COSRX, La Roche-Posay, SKIN1004, Beauty of Joseon Cambodia"
+        jsonLd={buildCollectionSchema({
+          name: 'International Beauty Brands Directory',
+          description:
+            'Explore authentic Korean, French, Japanese, and Canadian skincare brands stocked in Cambodia.',
+          path: '/brands',
+          breadcrumbs: [
+            { name: 'Home', path: '/' },
+            { name: 'Brands', path: '/brands' },
+          ],
+        })}
       />
 
       <Container>

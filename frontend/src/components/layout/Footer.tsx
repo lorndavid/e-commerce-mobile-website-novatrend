@@ -122,11 +122,38 @@ export function Footer() {
             </div>
           </div>
 
-          {/* Architectural Navigation & Legal Row */}
+          {/* Crawl-Friendly Categories & Customer Sitelinks + Legal Row */}
           <div className="mt-8 border-t border-white/15 pt-5 sm:mt-10">
             <nav
+              aria-label="Popular Categories"
+              className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-white/10 pb-4 text-xs text-white/80"
+            >
+              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8ED6B3]">
+                Categories
+              </span>
+              <Link to="/shop?category=skincare" state={{ scrollToTop: true }} className="transition-colors hover:text-white">
+                Skincare
+              </Link>
+              <Link to="/shop?category=serums-essences" state={{ scrollToTop: true }} className="transition-colors hover:text-white">
+                Serums &amp; Essences
+              </Link>
+              <Link to="/shop?category=cleansers-toners" state={{ scrollToTop: true }} className="transition-colors hover:text-white">
+                Cleansers &amp; Toners
+              </Link>
+              <Link to="/shop?category=moisturizers" state={{ scrollToTop: true }} className="transition-colors hover:text-white">
+                Moisturizers
+              </Link>
+              <Link to="/shop?category=sunscreen-spf" state={{ scrollToTop: true }} className="transition-colors hover:text-white">
+                Sunscreen &amp; SPF
+              </Link>
+              <Link to="/shop?category=makeup-cosmetics" state={{ scrollToTop: true }} className="transition-colors hover:text-white">
+                Makeup &amp; Cosmetics
+              </Link>
+            </nav>
+
+            <nav
               aria-label="Footer Quick Links"
-              className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13px] font-medium text-white/90 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6 sm:text-xs"
+              className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13px] font-medium text-white/90 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-5 sm:text-xs"
             >
               <Link to="/" state={{ scrollToTop: true }} className="py-0.5 transition-colors hover:text-[#8ED6B3]">
                 {t.nav.home}
@@ -136,6 +163,15 @@ export function Footer() {
               </Link>
               <Link to="/brands" state={{ scrollToTop: true }} className="py-0.5 transition-colors hover:text-[#8ED6B3]">
                 {t.nav.brands}
+              </Link>
+              <Link to="/login" state={{ scrollToTop: true }} className="py-0.5 transition-colors hover:text-[#8ED6B3]">
+                Login
+              </Link>
+              <Link to="/cart" state={{ scrollToTop: true }} className="py-0.5 transition-colors hover:text-[#8ED6B3]">
+                Shopping Bag
+              </Link>
+              <Link to="/track-order" state={{ scrollToTop: true }} className="py-0.5 transition-colors hover:text-[#8ED6B3]">
+                {t.announcement.trackOrder}
               </Link>
               <Link to="/about" className="py-0.5 transition-colors hover:text-[#8ED6B3]">
                 {t.footer.aboutUs}

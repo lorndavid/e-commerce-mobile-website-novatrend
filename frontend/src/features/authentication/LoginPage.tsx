@@ -11,6 +11,7 @@ import { authApi } from '../../services/auth-api';
 import { extractApiErrorMessage } from '../../services/api-client';
 import { useAuthStore } from '../../stores/auth-store';
 import { useToastStore } from '../../stores/toast-store';
+import { buildBreadcrumbSchema } from '../../utils/seo';
 
 const loginSchema = z.object({
   login: z.string().min(3, 'Please enter your email address or phone number'),
@@ -56,7 +57,16 @@ export function LoginPage() {
 
   return (
     <div className="bg-[#FAFBFA] py-8 sm:py-12">
-      <PageMeta title="Sign In" />
+      <PageMeta
+        title="Login to Your Account"
+        description="Sign in to NovaTrend with Email or Google to manage your skincare shopping bag, wishlist, saved Cambodia addresses, and live order tracking."
+        canonicalPath="/login"
+        keywords="NovaTrend login, customer sign in Cambodia, Google sign in NovaTrend"
+        jsonLd={buildBreadcrumbSchema([
+          { name: 'Home', path: '/' },
+          { name: 'Login', path: '/login' },
+        ])}
+      />
       <Container>
         <div className="mx-auto max-w-sm rounded-xl border border-[#E7EAE7] bg-white p-6 shadow-sm">
           <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111]">

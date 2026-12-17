@@ -22,6 +22,7 @@ import { useCurrency } from '../../hooks/useCurrency';
 import { useToastStore } from '../../stores/toast-store';
 import { cleanCatalogLabel, handleImageFallback, resolveOrderItemImage } from '../../utils/visuals';
 import { getRecentDeviceOrders } from '../../utils/recentOrders';
+import { buildBreadcrumbSchema } from '../../utils/seo';
 import type { OrderTrackingResponse } from '../../types/api';
 
 const DELIVERY_STAGES = [
@@ -149,8 +150,14 @@ export function OrderTrackingPage() {
   return (
     <div className="bg-[#FCFDFB] py-5 sm:py-8">
       <PageMeta
-        title="Orders & Tracking"
-        description="Track your NovaTrend Cambodia beauty order and courier shipment timeline."
+        title="Track Your Order"
+        description="Track your NovaTrend beauty order status, J&T Express or Vireak Buntham courier waybill, and ABA PayWay confirmation live."
+        canonicalPath="/track-order"
+        keywords="NovaTrend track order, J&T Express Cambodia, Vireak Buntham parcel tracking"
+        jsonLd={buildBreadcrumbSchema([
+          { name: 'Home', path: '/' },
+          { name: 'Track Order', path: '/track-order' },
+        ])}
       />
 
       <Container>

@@ -12,6 +12,7 @@ import { extractApiErrorMessage } from '../../services/api-client';
 import { useAuthStore } from '../../stores/auth-store';
 import { usePreferencesStore } from '../../stores/preferences-store';
 import { useToastStore } from '../../stores/toast-store';
+import { buildBreadcrumbSchema } from '../../utils/seo';
 
 const registerSchema = z
   .object({
@@ -79,7 +80,16 @@ export function RegisterPage() {
 
   return (
     <div className="bg-[#FAFBFA] py-8 sm:py-12">
-      <PageMeta title="Create Account" />
+      <PageMeta
+        title="Create Account"
+        description="Create a free NovaTrend account with email or Cambodia phone number for faster ABA KHQR checkout and order tracking."
+        canonicalPath="/register"
+        keywords="NovaTrend register, create NovaTrend account Cambodia"
+        jsonLd={buildBreadcrumbSchema([
+          { name: 'Home', path: '/' },
+          { name: 'Create Account', path: '/register' },
+        ])}
+      />
       <Container>
         <div className="mx-auto max-w-sm rounded-xl border border-[#E7EAE7] bg-white p-6 shadow-sm">
           <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111]">

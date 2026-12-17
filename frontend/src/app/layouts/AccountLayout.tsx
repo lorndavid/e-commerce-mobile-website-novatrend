@@ -38,7 +38,7 @@ function GuestAccountHub() {
 
   return (
     <div className="bg-[#FCFDFB] py-6 sm:py-10">
-      <PageMeta title="Account" />
+      <PageMeta title="Account" noindex canonicalPath="/my-account" />
       <Container>
         <div className="mx-auto max-w-md space-y-6">
           <div className="rounded-2xl border border-[#E7EBE7] bg-white p-6 text-center">
