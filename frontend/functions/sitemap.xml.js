@@ -57,7 +57,11 @@ export async function buildSitemapXml(fetchImpl = fetch) {
     }
   }
 
-  const productItems = Array.isArray(productsData?.items) ? productsData.items : [];
+  const productItems = Array.isArray(productsData)
+    ? productsData
+    : Array.isArray(productsData?.items)
+      ? productsData.items
+      : [];
   for (const prod of productItems) {
     if (!prod?.slug) continue;
     const rawImg = prod.primary_image || prod.images?.[0]?.url || null;
@@ -66,7 +70,8 @@ export async function buildSitemapXml(fetchImpl = fetch) {
         ? rawImg
         : `${API_ORIGIN}${rawImg.startsWith('/') ? '' : '/'}${rawImg}`
       : null;
-    const lastmod = prod.updated_at ? String(prod.updated_at).slice(0, 10) : null;
+    const rawDate = prod.updated_at || prod.created_at || null;
+    const lastmod = rawDate ? String(rawDate).slice(0, 10) : null;
     addEntry(
       `${SITE_ORIGIN}/products/${encodeURIComponent(prod.slug)}`,
       'weekly',

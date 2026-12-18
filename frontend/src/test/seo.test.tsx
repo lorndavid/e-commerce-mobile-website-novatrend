@@ -158,16 +158,14 @@ describe('NovaTrend Google SEO, Sitelinks, Structured Data & Sitemap', () => {
       return {
         ok: true,
         json: async () => ({
-          data: {
-            items: [
-              {
-                slug: 'snail-96-essence',
-                name: 'Snail 96 & Peptide Essence',
-                primary_image: '/storage/snail.jpg',
-                updated_at: '2026-12-17T10:00:00Z',
-              },
-            ],
-          },
+          data: [
+            {
+              slug: 'snail-96-essence',
+              name: 'Snail 96 & Peptide Essence',
+              images: [{ url: '/storage/snail.jpg' }],
+              created_at: '2026-12-17T10:00:00Z',
+            },
+          ],
         }),
       };
     });

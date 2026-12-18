@@ -437,7 +437,7 @@ export async function resolveRouteSeo(inputUrl, { fetchImpl = fetch } = {}) {
               name,
               description,
               image: [resolvedImage],
-              sku: firstVariant?.sku || slug,
+              sku: product?.sku || firstVariant?.sku || slug,
               brand: {
                 '@type': 'Brand',
                 name: brandName,
