@@ -49,6 +49,7 @@ import { useAdminToastStore } from '../../stores/admin-toast-store';
 import { authApi, isAuthorizedStaffUser } from '../../services/auth-api';
 import { dashboardApi } from '../../services/dashboard-api';
 import { ToastContainer } from '../../components/feedback/FeedbackComponents';
+import { cleanCatalogLabel } from '../../utils/catalog';
 
 interface NavItemConfig {
   label: string;
@@ -593,7 +594,7 @@ export function AdminLayout() {
         <div className="border-t border-[#E5E9E5] p-3">
           {!sidebarCollapsed && (
             <div className="mb-2 px-2">
-              <p className="truncate text-xs font-medium text-[#111111]">{user.name}</p>
+              <p className="truncate text-xs font-medium text-[#111111]">{cleanCatalogLabel(user.name)}</p>
               <p className="truncate text-[10px] font-medium uppercase tracking-wider text-[#2F7655]">
                 {user.roles?.join(', ') || 'Staff'}
               </p>
@@ -641,7 +642,7 @@ export function AdminLayout() {
             {renderSidebarLinks(false, () => setMobileDrawerOpen(false))}
             <div className="border-t border-[#E5E9E5] p-4">
               <div className="mb-2">
-                <p className="truncate text-xs font-medium text-[#111111]">{user.name}</p>
+                <p className="truncate text-xs font-medium text-[#111111]">{cleanCatalogLabel(user.name)}</p>
                 <p className="truncate text-[10px] uppercase tracking-wider text-[#2F7655]">
                   {user.roles?.join(', ') || 'Staff'}
                 </p>
@@ -982,16 +983,16 @@ export function AdminLayout() {
                 className="flex items-center gap-2 text-xs transition-colors hover:text-[#164A36]"
               >
                 <div className="flex h-7 w-7 items-center justify-center bg-[#F1F6F3] text-[11px] font-semibold uppercase text-[#164A36]">
-                  {user.name.slice(0, 2)}
+                  {cleanCatalogLabel(user.name).slice(0, 2)}
                 </div>
-                <span className="hidden font-medium text-[#111111] sm:inline">{user.name}</span>
+                <span className="hidden font-medium text-[#111111] sm:inline">{cleanCatalogLabel(user.name)}</span>
                 <ChevronDown className="hidden h-3.5 w-3.5 text-[#858B85] sm:inline" />
               </button>
 
               {profileOpen && (
                 <div className="absolute right-0 z-40 mt-2 w-56 border border-[#E5E9E5] bg-white p-3 shadow-md">
                   <div className="border-b border-[#E5E9E5] pb-2.5">
-                    <p className="text-xs font-medium text-[#111111]">{user.name}</p>
+                    <p className="text-xs font-medium text-[#111111]">{cleanCatalogLabel(user.name)}</p>
                     <p className="truncate text-[11px] text-[#606760]">
                       {user.email ?? user.phone}
                     </p>

@@ -102,10 +102,10 @@ describe('NovaTrend Google SEO, Sitelinks, Structured Data & Sitemap', () => {
       ok: true,
       json: async () => ({
         data: {
-          name: 'Anthelios UVMune 400 Invisible Fluid SPF50+',
-          short_description: 'Lightweight broad-spectrum French UV defense.',
+          name: 'Anthelios UVMune 400 Invisible Fluid SPF50+ [Dev Seed]',
+          short_description: '[DEVELOPMENT SEED DATA] Lightweight broad-spectrum French UV defense.',
           primary_image: 'https://cdn.example.com/anthelios.jpg',
-          brand: { name: 'La Roche-Posay' },
+          brand: { name: 'La Roche-Posay (Dev Sample)' },
           category: { name: 'Sunscreen & SPF' },
           variants: [
             {
@@ -138,6 +138,10 @@ describe('NovaTrend Google SEO, Sitelinks, Structured Data & Sitemap', () => {
     expect(spfSeo.title).toContain('Sunscreen');
     expect(spfSeo.canonical).toBe(`${SITE_ORIGIN}/shop?category=sunscreen-spf`);
     expect(productSeo.ogType).toBe('product');
+    expect(productSeo.title).toBe(
+      'Anthelios UVMune 400 Invisible Fluid SPF50+ — La Roche-Posay | NovaTrend Cambodia'
+    );
+    expect(productSeo.description).toBe('Lightweight broad-spectrum French UV defense.');
     expect((productSeo.jsonLd as { '@graph': Array<{ '@type': string }> })['@graph'][0]['@type']).toBe(
       'Product'
     );

@@ -13,6 +13,7 @@ import { ErrorState } from '../../components/feedback/ErrorState';
 import { brandApi } from '../../services/brand-api';
 import { extractApiErrorMessage } from '../../services/api-client';
 import { buildCollectionSchema } from '../../utils/seo';
+import { cleanCatalogLabel } from '../../utils/visuals';
 
 export function BrandDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
@@ -39,11 +40,12 @@ export function BrandDetailPage() {
   }
 
   const { brand, products, meta } = data;
-  const cleanName = brand.name.replace(' (Dev Sample)', '');
+  const cleanName = cleanCatalogLabel(brand.name);
+  const cleanDesc = cleanCatalogLabel(brand.description);
 
   const brandCanonicalPath = `/brands/${encodeURIComponent(brand.slug)}`;
   const brandDescription =
-    brand.description ?? `Shop authentic ${cleanName} skincare formulations in Cambodia at NovaTrend.`;
+    cleanDesc || `Shop authentic ${cleanName} skincare formulations in Cambodia at NovaTrend.`;
 
   return (
     <div className="py-5 sm:py-8">
@@ -78,9 +80,9 @@ export function BrandDetailPage() {
               <h1 className="mt-2 text-xl font-medium tracking-[-0.02em] text-[#111111] sm:text-2xl">
                 {cleanName}
               </h1>
-              {brand.description && (
+              {cleanDesc && (
                 <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#5F665F] sm:text-sm">
-                  {brand.description}
+                  {cleanDesc}
                 </p>
               )}
             </div>

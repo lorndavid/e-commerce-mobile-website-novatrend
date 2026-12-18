@@ -28,13 +28,13 @@ const CATEGORY_EDITORIAL_FALLBACKS: Record<string, string> = {
 };
 
 /**
- * Removes seed/sample tags like `[Dev Seed]` or `(Dev Sample)` for clean storefront display.
+ * Removes seed/sample tags like `[Dev Seed]`, `(Dev Sample)`, or `[DEVELOPMENT SEED DATA]` cleanly.
  */
 export function cleanCatalogLabel(label?: string | null): string {
   if (!label) return '';
   return label
-    .replace(/\s*\[(Dev Seed|Dev Sample)\]/gi, '')
-    .replace(/\s*\((Dev Seed|Dev Sample)\)/gi, '')
+    .replace(/\s*[\[(]\s*(?:dev\s*(?:seed|sample|customer)|development\s*seed(?:\s*data)?|dev)\s*[\])]\s*/gi, ' ')
+    .replace(/\s{2,}/g, ' ')
     .trim();
 }
 

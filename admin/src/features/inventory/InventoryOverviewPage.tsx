@@ -20,6 +20,7 @@ import { inventoryApi } from '../../services/inventory-api';
 import { productApi } from '../../services/product-api';
 import { extractApiError } from '../../services/api-client';
 import { formatPhnomPenhDate, daysUntilExpiry } from '../../utils/date';
+import { cleanCatalogLabel } from '../../utils/catalog';
 import type { ProductVariant } from '../../types/admin';
 
 interface EnrichedVariantRow extends ProductVariant {
@@ -261,7 +262,7 @@ export function InventoryOverviewPage() {
                     <div key={v.id} className="flex items-center justify-between gap-2 py-2.5">
                       <div className="min-w-0">
                         <p className="truncate font-medium text-[#111111]">
-                          {v.product_name} — {v.variant_name}
+                          {cleanCatalogLabel(v.product_name)} — {cleanCatalogLabel(v.variant_name)}
                         </p>
                         <p className="font-mono text-[11px] text-[#606760]">
                           SKU: {v.sku} • Threshold: {v.low_stock_threshold}

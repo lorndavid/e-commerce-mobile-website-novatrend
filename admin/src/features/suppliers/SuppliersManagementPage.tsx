@@ -16,6 +16,7 @@ import {
 import { supplierApi } from '../../services/supplier-api';
 import { extractApiError } from '../../services/api-client';
 import { useAdminToastStore } from '../../stores/admin-toast-store';
+import { cleanCatalogLabel } from '../../utils/catalog';
 import type { Supplier } from '../../types/admin';
 
 export function SuppliersManagementPage() {
@@ -60,7 +61,7 @@ export function SuppliersManagementPage() {
 
   const openEdit = (s: Supplier) => {
     setEditingSupplier(s);
-    setName(s.name);
+    setName(cleanCatalogLabel(s.name));
     setCode(s.code);
     setContactPerson(s.contact_person ?? '');
     setEmail(s.email ?? '');
@@ -137,7 +138,7 @@ export function SuppliersManagementPage() {
     {
       key: 'name',
       header: 'Supplier Name',
-      render: (s) => <span className="font-medium text-[#111111]">{s.name}</span>,
+      render: (s) => <span className="font-medium text-[#111111]">{cleanCatalogLabel(s.name)}</span>,
     },
     {
       key: 'country',

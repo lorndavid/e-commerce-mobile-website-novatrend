@@ -4,6 +4,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { formatAdminMoney } from '../utils/currency';
 import { daysUntilExpiry } from '../utils/date';
+import { cleanCatalogLabel } from '../utils/catalog';
 import { isAuthorizedStaffUser } from '../services/auth-api';
 import { ALLOWED_ORDER_TRANSITIONS } from '../services/order-api';
 import { dashboardApi } from '../services/dashboard-api';
@@ -373,5 +374,22 @@ describe('NovaTrend Admin Console Verification Suite', () => {
     fireEvent.click(syncButtons[0]);
 
     await waitFor(() => expect(dashSyncSpy).toHaveBeenCalledWith(88));
+  });
+
+  it('strips all Dev Seed, Dev Sample, and DEVELOPMENT SEED DATA markers cleanly', () => {
+    expect(cleanCatalogLabel('Nu Zero Cushion SPF24 PA++ [Dev Seed]')).toBe(
+      'Nu Zero Cushion SPF24 PA++'
+    );
+    expect(cleanCatalogLabel('COSRX (Dev Sample)')).toBe('COSRX');
+    expect(cleanCatalogLabel('[DEV SEED] Korean dermatological skincare brand.')).toBe(
+      'Korean dermatological skincare brand.'
+    );
+    expect(cleanCatalogLabel('[DEVELOPMENT SEED DATA] Deep barrier cream.')).toBe(
+      'Deep barrier cream.'
+    );
+    expect(cleanCatalogLabel('NovaTrend Super Admin (Dev)')).toBe('NovaTrend Super Admin');
+    expect(cleanCatalogLabel('NovaTrend Beauty Cambodia (Dev Seed)')).toBe(
+      'NovaTrend Beauty Cambodia'
+    );
   });
 });

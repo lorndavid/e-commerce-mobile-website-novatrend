@@ -43,6 +43,7 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { useAdminToastStore } from '../../stores/admin-toast-store';
 import { useAdminUiStore } from '../../stores/admin-ui-store';
 import { useDashboardEntrance } from '../../hooks/useAdminMotion';
+import { cleanCatalogLabel } from '../../utils/catalog';
 import { daysUntilExpiry, formatPhnomPenhDate, formatPhnomPenhDateTime } from '../../utils/date';
 
 type Granularity = 'daily' | 'weekly' | 'monthly';
@@ -423,10 +424,10 @@ export function DashboardOverviewPage() {
                         </div>
                         <div className="min-w-0">
                           <p className="truncate font-medium text-[#111111]">
-                            {item.product_name_snapshot}
+                            {cleanCatalogLabel(item.product_name_snapshot)}
                           </p>
                           <p className="truncate text-[11px] text-[#606760]">
-                            {item.variant_name_snapshot} • {item.total_units_sold} sold
+                            {cleanCatalogLabel(item.variant_name_snapshot)} • {item.total_units_sold} sold
                           </p>
                         </div>
                       </div>
@@ -687,9 +688,9 @@ export function DashboardOverviewPage() {
                           className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
                         >
                           <div className="min-w-0">
-                            <p className="truncate font-medium text-[#111111]">{v.product_name}</p>
+                            <p className="truncate font-medium text-[#111111]">{cleanCatalogLabel(v.product_name)}</p>
                             <p className="truncate text-[11px] text-[#606760]">
-                              {v.variant_name} • {v.sku}
+                              {cleanCatalogLabel(v.variant_name)} • {v.sku}
                             </p>
                           </div>
                           <StatusBadge
