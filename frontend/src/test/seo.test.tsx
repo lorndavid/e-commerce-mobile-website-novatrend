@@ -188,6 +188,7 @@ describe('NovaTrend Google SEO, Sitelinks, Structured Data & Sitemap', () => {
 
     expect(indexHtml).toContain('SearchAction');
     expect(indexHtml).toContain('SiteNavigationElement');
+    expect(indexHtml).toContain('H1zECfRFiMOI9yi69NFU2P-1GX6Tlz6TfDoJQL5eyWc');
     expect(indexHtml).toContain('/favicon-48.png');
     expect(indexHtml).toContain('/favicon.svg');
     expect(indexHtml).toContain('https://novatrend.lorndavid.online/login');
