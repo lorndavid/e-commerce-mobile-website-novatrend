@@ -9,9 +9,9 @@ import {
 
 export async function buildSitemapXml(fetchImpl = fetch) {
   const [categoriesData, brandsData, productsData] = await Promise.all([
-    fetchApiJson('/api/v1/categories', fetchImpl, 1400),
-    fetchApiJson('/api/v1/brands', fetchImpl, 1400),
-    fetchApiJson('/api/v1/products?per_page=100', fetchImpl, 1600),
+    fetchApiJson('/api/v1/categories', fetchImpl, 6000),
+    fetchApiJson('/api/v1/brands', fetchImpl, 6000),
+    fetchApiJson('/api/v1/products?per_page=100', fetchImpl, 6000),
   ]);
 
   const urls = new Map();
