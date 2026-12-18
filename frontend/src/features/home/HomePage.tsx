@@ -938,8 +938,10 @@ export function HomePage() {
   return (
     <div ref={pageRef} className="bg-[#FCFDFB] text-[#171B18]">
       <PageMeta
-        title="NovaTrend Skin — Authentic Botanical & Clinical Skincare Cambodia"
-        description={t.home.heroSubtitle}
+        rawTitle
+        title="NovaTrend — Authentic Korean & French Skincare in Cambodia"
+        description="Shop authentic K-Beauty, French derm skincare, serums, cleansers, sunscreens, and cosmetics at NovaTrend Cambodia. Pay with ABA KHQR or Cash on Delivery with $1.50 J&T Express & Vireak Buntham delivery."
+        canonicalPath="/"
       />
 
       {isLoading ? (

@@ -679,7 +679,7 @@ export function CheckoutPage() {
   if (!cartLoading && items.length === 0 && !activePayWayOrder && !returnOrderNumber) {
     return (
       <div className="py-12">
-        <PageMeta title={t.checkout.title} />
+        <PageMeta title={t.checkout.title} noindex canonicalPath="/checkout" />
         <Container>
           <EmptyState
             title={t.cart.emptyTitle}
@@ -776,7 +776,7 @@ export function CheckoutPage() {
 
   return (
     <div className="bg-white py-5 sm:py-8">
-      <PageMeta title={t.checkout.title} />
+      <PageMeta title={t.checkout.title} noindex canonicalPath="/checkout" />
 
       <Container>
         <Breadcrumbs

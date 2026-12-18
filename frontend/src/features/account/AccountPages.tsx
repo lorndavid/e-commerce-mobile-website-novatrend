@@ -79,7 +79,7 @@ export function AccountOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <PageMeta title="My Account" />
+      <PageMeta title="My Account" noindex canonicalPath="/my-account" />
 
       <div className="rounded-2xl border border-[#E7EBE7] bg-white p-6">
         <h1 className="font-display text-2xl font-bold text-[#171B18]">
@@ -201,7 +201,7 @@ export function AccountProfilePage() {
 
   return (
     <div className="rounded-2xl border border-[#E7EBE7] bg-white p-6">
-      <PageMeta title="Profile & Preferences" />
+      <PageMeta title="Profile & Preferences" noindex canonicalPath="/my-account/profile" />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-display text-xl font-bold text-[#171B18]">
           Profile &amp; Shopping Preferences
@@ -460,7 +460,7 @@ export function AccountOrdersPage() {
 
   return (
     <div className="rounded-2xl border border-[#E7EBE7] bg-white p-4 sm:p-6">
-      <PageMeta title="Order History" />
+      <PageMeta title="Order History" noindex canonicalPath="/my-account/orders" />
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
         <div>
           <h1 className="font-display text-xl font-bold text-[#171B18] sm:text-2xl">Order History</h1>
@@ -703,7 +703,7 @@ export function AccountOrderDetailPage() {
 
   return (
     <div className="space-y-6 rounded-2xl border border-[#E7EBE7] bg-white p-6">
-      <PageMeta title={`Order ${order.order_number}`} />
+      <PageMeta title={`Order ${order.order_number}`} noindex />
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E7EBE7] pb-4">
         <div>
@@ -948,7 +948,7 @@ export function AccountAddressesPage() {
 
   return (
     <div className="rounded-2xl border border-[#E7EBE7] bg-white p-6">
-      <PageMeta title="Delivery Addresses" />
+      <PageMeta title="Delivery Addresses" noindex canonicalPath="/my-account/addresses" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-[#171B18]">

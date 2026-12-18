@@ -36,7 +36,7 @@ export function ForgotPasswordPage() {
 
   return (
     <div className="bg-[#FAFBFA] py-8 sm:py-12">
-      <PageMeta title="Forgot Password" />
+      <PageMeta title="Forgot Password" noindex canonicalPath="/forgot-password" />
       <Container>
         <div className="mx-auto max-w-sm rounded-xl border border-[#E7EAE7] bg-white p-6 shadow-sm">
           <h1 className="text-xl font-medium tracking-[-0.02em] text-[#111111]">

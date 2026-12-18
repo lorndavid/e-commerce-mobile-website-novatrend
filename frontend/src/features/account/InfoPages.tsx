@@ -9,6 +9,7 @@ import { CmsPageSkeleton } from '../../components/feedback/LoadingSkeleton';
 import { useTranslation } from '../../hooks/useTranslation';
 import { productApi } from '../../services/product-api';
 import { useToastStore } from '../../stores/toast-store';
+import { buildBreadcrumbSchema } from '../../utils/seo';
 
 export function AboutPage() {
   const { language } = useTranslation();
@@ -45,6 +46,11 @@ export function AboutPage() {
           cmsPage?.meta_description?.trim() ||
           "NovaTrend is Cambodia's dedicated B2C beauty and skincare retailer with climate-controlled, FEFO batch-managed inventory."
         }
+        canonicalPath="/about"
+        jsonLd={buildBreadcrumbSchema([
+          { name: 'Home', path: '/' },
+          { name: 'About NovaTrend', path: '/about' },
+        ])}
       />
       <Container>
         <Breadcrumbs items={[{ label: 'About NovaTrend' }]} />
@@ -115,7 +121,15 @@ export function ContactPage() {
 
   return (
     <div className="bg-white py-6 sm:py-9">
-      <PageMeta title="Contact Customer Care" />
+      <PageMeta
+        title="Contact Customer Care"
+        description="Contact NovaTrend Beauty Cambodia in Phnom Penh for skincare consultations, order assistance, and courier updates."
+        canonicalPath="/contact"
+        jsonLd={buildBreadcrumbSchema([
+          { name: 'Home', path: '/' },
+          { name: 'Contact Us', path: '/contact' },
+        ])}
+      />
       <Container>
         <Breadcrumbs items={[{ label: 'Contact Us' }]} />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -250,7 +264,15 @@ export function PolicyPage({ type }: PolicyPageProps) {
 
   return (
     <div className="bg-white py-6 sm:py-9">
-      <PageMeta title={resolvedTitle} description={cmsPage?.meta_description ?? undefined} />
+      <PageMeta
+        title={resolvedTitle}
+        description={cmsPage?.meta_description ?? `Read ${resolvedTitle} at NovaTrend Cambodia.`}
+        canonicalPath={`/policies/${type}`}
+        jsonLd={buildBreadcrumbSchema([
+          { name: 'Home', path: '/' },
+          { name: resolvedTitle, path: `/policies/${type}` },
+        ])}
+      />
       <Container>
         <Breadcrumbs items={[{ label: resolvedTitle }]} />
         <div className="mx-auto max-w-2xl space-y-4 border border-[#E7EAE7] bg-white p-6 sm:p-8">

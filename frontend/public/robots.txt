@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+Allow: /shop
+Allow: /brands
+Allow: /products/
+Allow: /login
+Allow: /register
+Allow: /cart
+Allow: /track-order
+Allow: /about
+Allow: /contact
+Allow: /policies/
+Disallow: /checkout
+Disallow: /my-account
+Disallow: /order-success
+Disallow: /forgot-password
+Disallow: /api/
+
+Sitemap: https://novatrend.lorndavid.online/sitemap.xml

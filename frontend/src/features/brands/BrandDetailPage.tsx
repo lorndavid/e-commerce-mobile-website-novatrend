@@ -12,6 +12,7 @@ import { EmptyState } from '../../components/feedback/EmptyState';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { brandApi } from '../../services/brand-api';
 import { extractApiErrorMessage } from '../../services/api-client';
+import { buildCollectionSchema } from '../../utils/seo';
 
 export function BrandDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
@@ -40,9 +41,28 @@ export function BrandDetailPage() {
   const { brand, products, meta } = data;
   const cleanName = brand.name.replace(' (Dev Sample)', '');
 
+  const brandCanonicalPath = `/brands/${encodeURIComponent(brand.slug)}`;
+  const brandDescription =
+    brand.description ?? `Shop authentic ${cleanName} skincare formulations in Cambodia at NovaTrend.`;
+
   return (
     <div className="py-5 sm:py-8">
-      <PageMeta title={cleanName} description={brand.description ?? `Shop ${cleanName} in Cambodia`} />
+      <PageMeta
+        title={`${cleanName} Official Collection`}
+        description={brandDescription}
+        canonicalPath={brandCanonicalPath}
+        keywords={`${cleanName}, ${cleanName} Cambodia, NovaTrend, authentic skincare`}
+        jsonLd={buildCollectionSchema({
+          name: `${cleanName} Collection`,
+          description: brandDescription,
+          path: brandCanonicalPath,
+          breadcrumbs: [
+            { name: 'Home', path: '/' },
+            { name: 'Brands', path: '/brands' },
+            { name: cleanName, path: brandCanonicalPath },
+          ],
+        })}
+      />
 
       <Container>
         <Breadcrumbs items={[{ label: 'Brands', href: '/brands' }, { label: cleanName }]} />

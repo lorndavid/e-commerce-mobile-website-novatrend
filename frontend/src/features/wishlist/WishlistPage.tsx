@@ -36,7 +36,7 @@ export function WishlistPage() {
   if (!user) {
     return (
       <div className="py-10">
-        <PageMeta title={t.nav.wishlist} />
+        <PageMeta title={t.nav.wishlist} noindex canonicalPath="/wishlist" />
         <Container>
           <Breadcrumbs items={[{ label: t.nav.wishlist }]} />
           <EmptyState
@@ -60,7 +60,7 @@ export function WishlistPage() {
 
   return (
     <div className="bg-[#FCFDFB] py-5 sm:py-8">
-      <PageMeta title={t.nav.wishlist} />
+      <PageMeta title={t.nav.wishlist} noindex canonicalPath="/wishlist" />
       <Container>
         <Breadcrumbs items={[{ label: t.nav.wishlist }]} />
         <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[#171B18] sm:text-4xl">

@@ -25,8 +25,9 @@ import { productApi } from '../../services/product-api';
 import { extractApiErrorMessage } from '../../services/api-client';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useToastStore } from '../../stores/toast-store';
-import { cleanCatalogLabel } from '../../utils/visuals';
+import { cleanCatalogLabel, resolveProductImage } from '../../utils/visuals';
 import { recordRecentlyViewedProduct } from '../../utils/recentlyViewed';
+import { buildProductSchema } from '../../utils/seo';
 import type { ProductVariant } from '../../types/api';
 
 type AccordionKey = 'description' | 'benefits' | 'ingredients' | 'howToUse' | 'precautions' | 'delivery';
@@ -168,11 +169,41 @@ export function ProductDetailsPage() {
     },
   ];
 
+  const cleanProductDesc =
+    cleanCatalogLabel(product.short_description ?? product.description) ||
+    `Buy authentic ${cleanProductTitle}${cleanBrandName ? ` by ${cleanBrandName}` : ''} in Cambodia at NovaTrend. Pay via ABA KHQR or COD with $1.50 delivery.`;
+  const productImageUrl = resolveProductImage(product, activeVariant?.id);
+  const effectivePriceUsd = saleNum > 0 ? saleNum : sellingNum > 0 ? sellingNum : null;
+  const productCanonicalPath = `/products/${encodeURIComponent(product.slug)}`;
+
   return (
     <div className="bg-[#FCFDFB] pb-24 pt-3 sm:py-8">
       <PageMeta
-        title={cleanProductTitle}
-        description={product.short_description ?? product.description ?? cleanProductTitle}
+        title={cleanBrandName ? `${cleanProductTitle} — ${cleanBrandName}` : cleanProductTitle}
+        description={cleanProductDesc}
+        canonicalPath={productCanonicalPath}
+        image={productImageUrl}
+        ogType="product"
+        keywords={`${cleanProductTitle}, ${cleanBrandName}, ${cleanCatalogLabel(product.category?.name) || 'Skincare'}, NovaTrend Cambodia`}
+        jsonLd={buildProductSchema({
+          name: cleanProductTitle,
+          description: cleanProductDesc,
+          imageUrl: productImageUrl,
+          sku: activeVariant?.sku || product.slug,
+          brandName: cleanBrandName || 'NovaTrend',
+          categoryName: cleanCatalogLabel(product.category?.name),
+          url: productCanonicalPath,
+          priceUsd: effectivePriceUsd,
+          inStock,
+          breadcrumbs: [
+            { name: 'Home', path: '/' },
+            { name: t.shop.title, path: '/shop' },
+            ...(product.category
+              ? [{ name: cleanCatalogLabel(product.category.name), path: `/shop?category=${product.category.slug}` }]
+              : []),
+            { name: cleanProductTitle, path: productCanonicalPath },
+          ],
+        })}
       />
 
       <Container>

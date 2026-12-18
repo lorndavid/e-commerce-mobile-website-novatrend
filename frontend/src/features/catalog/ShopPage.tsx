@@ -30,6 +30,7 @@ import { extractApiErrorMessage } from '../../services/api-client';
 import { useTranslation } from '../../hooks/useTranslation';
 import { cleanCatalogLabel, handleImageFallback, resolveCategoryImage } from '../../utils/visuals';
 import { buildShopProductsQueryKey, prefetchShopPath } from '../../utils/prefetch';
+import { buildCollectionSchema } from '../../utils/seo';
 
 const SKIN_TYPES = [
   { value: 'oily', label: 'Oily', subtitle: 'Oil-control & light gel', icon: Wind },
@@ -447,9 +448,50 @@ export function ShopPage() {
     return <ShopPageSkeleton />;
   }
 
+  const activeCategoryName = category
+    ? cleanCatalogLabel(flatCategories.find((c) => c.slug === category)?.name) ||
+      category.replace(/-/g, ' ')
+    : '';
+  const activeBrandName = brand
+    ? cleanCatalogLabel(brands.find((b) => b.slug === brand)?.name) || brand.replace(/-/g, ' ')
+    : '';
+  const shopSeoTitle = activeCategoryName
+    ? `${activeCategoryName} — Skincare Collection`
+    : activeBrandName
+      ? `${activeBrandName} Collection`
+      : skin_type
+        ? `${skin_type.replace(/-/g, ' ')} Skin Collection`
+        : 'Shop All Skincare & Cosmetics';
+  const shopSeoDesc = activeCategoryName
+    ? `Browse authentic ${activeCategoryName} in Cambodia at NovaTrend. Batch-verified freshness with $1.50 J&T Express & Vireak Buntham delivery.`
+    : activeBrandName
+      ? `Shop authentic ${activeBrandName} skincare stocked in Phnom Penh at NovaTrend Cambodia.`
+      : t.shop.subtitle;
+  const shopCanonicalPath = category
+    ? `/shop?category=${encodeURIComponent(category)}`
+    : brand
+      ? `/shop?brand=${encodeURIComponent(brand)}`
+      : skin_type
+        ? `/shop?skin_type=${encodeURIComponent(skin_type)}`
+        : '/shop';
+
   return (
     <div className="bg-[#FCFDFB] py-5 sm:py-7">
-      <PageMeta title={t.shop.title} description={t.shop.subtitle} />
+      <PageMeta
+        title={shopSeoTitle}
+        description={shopSeoDesc}
+        canonicalPath={shopCanonicalPath}
+        keywords={`${activeCategoryName || activeBrandName || 'Skincare'}, NovaTrend shop, Korean skincare Cambodia, French skincare, ABA KHQR`}
+        jsonLd={buildCollectionSchema({
+          name: shopSeoTitle,
+          description: shopSeoDesc,
+          path: shopCanonicalPath,
+          breadcrumbs: [
+            { name: 'Home', path: '/' },
+            { name: activeCategoryName || activeBrandName || t.shop.title, path: shopCanonicalPath },
+          ],
+        })}
+      />
 
       <Container>
         <Breadcrumbs items={[{ label: t.shop.title }]} />

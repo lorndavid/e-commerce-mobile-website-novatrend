@@ -163,7 +163,7 @@ export function OrderSuccessPage() {
 
   return (
     <div className="bg-[#FCFDFB] py-6 sm:py-9">
-      <PageMeta title={`Order Confirmed ${order.order_number}`} />
+      <PageMeta title={`Order Confirmed ${order.order_number}`} noindex />
 
       <Container>
         <div className="mx-auto max-w-3xl rounded-2xl border border-[#E7EBE7] bg-white p-6 sm:p-10">
