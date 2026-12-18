@@ -241,8 +241,8 @@ export const SITEMAP_STATIC_ROUTES = [
 
 export function stripSeedLabel(text) {
   return String(text || '')
-    .replace(/\s*\(Dev Seed\)/gi, '')
-    .replace(/\s*\(Dev Sample\)/gi, '')
+    .replace(/\s*[\[(]\s*(?:dev\s*(?:seed|sample|customer)|development\s*seed(?:\s*data)?|dev)\s*[\])]\s*/gi, ' ')
+    .replace(/\s{2,}/g, ' ')
     .trim();
 }
 

@@ -136,7 +136,7 @@ export function AdminLoginPage() {
         {import.meta.env.DEV && (
           <div className="mt-6 border-t border-[#E5E9E5] pt-4">
             <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#858B85]">
-              Development Seed Staff Profiles (Click to Fill)
+              Quick Staff Profiles (Click to Fill)
             </p>
             <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
               {[

@@ -300,8 +300,9 @@ class TelegramBotService
         $lines[] = '';
         $lines[] = '<b>Items:</b>';
         foreach ($order->items as $item) {
-            $productName = preg_replace('/\s*\[Dev Seed\]/i', '', (string) $item->product_name_snapshot);
-            $variantName = preg_replace('/\s*\[Dev Seed\]/i', '', (string) $item->variant_name_snapshot);
+            $pattern = '/\s*[\[(]\s*(?:dev\s*(?:seed|sample|customer)|development\s*seed(?:\s*data)?|dev)\s*[\])]\s*/i';
+            $productName = trim((string) preg_replace($pattern, ' ', (string) $item->product_name_snapshot));
+            $variantName = trim((string) preg_replace($pattern, ' ', (string) $item->variant_name_snapshot));
             $lines[] = sprintf(
                 '• %s (%s) × %d — <b>$%s</b>',
                 $this->esc($productName),

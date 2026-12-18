@@ -32,6 +32,7 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { useAdminToastStore } from '../../stores/admin-toast-store';
 import { useAdminUiStore } from '../../stores/admin-ui-store';
 import { formatPhnomPenhDateTime } from '../../utils/date';
+import { cleanCatalogLabel } from '../../utils/catalog';
 import type { AdminOrderRecord, OrderStatusType } from '../../types/admin';
 
 export function OrdersManagementPage() {
@@ -721,10 +722,10 @@ export function OrdersManagementPage() {
                   <div key={item.id} className="flex items-center justify-between p-3.5">
                     <div>
                       <p className="font-medium text-[#111111]">
-                        {item.product_name.replace(/\s*\[Dev Seed\]/gi, '')}
+                        {cleanCatalogLabel(item.product_name)}
                       </p>
                       <p className="text-[#606760]">
-                        {item.variant_name.replace(/\s*\[Dev Seed\]/gi, '')} • SKU:{' '}
+                        {cleanCatalogLabel(item.variant_name)} • SKU:{' '}
                         <span className="font-mono">{item.sku}</span>
                       </p>
                       <p className="tabular-nums text-[#606760]">

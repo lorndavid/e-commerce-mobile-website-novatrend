@@ -16,6 +16,7 @@ import {
 import { brandApi } from '../../services/brand-api';
 import { extractApiError } from '../../services/api-client';
 import { useAdminToastStore } from '../../stores/admin-toast-store';
+import { cleanCatalogLabel } from '../../utils/catalog';
 import type { Brand } from '../../types/admin';
 
 export function BrandsManagementPage() {
@@ -61,10 +62,10 @@ export function BrandsManagementPage() {
 
   const openEdit = (brand: Brand) => {
     setEditingBrand(brand);
-    setName(brand.name);
+    setName(cleanCatalogLabel(brand.name));
     setCountry(brand.country);
     setOfficialWebsite(brand.official_website ?? '');
-    setDescription(brand.description ?? '');
+    setDescription(cleanCatalogLabel(brand.description));
     setLogoUrl(brand.logo ?? '');
     setLogoFile(null);
     setLogoPreviewUrl(brand.logo ?? '');
@@ -135,13 +136,13 @@ export function BrandsManagementPage() {
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden border border-[#E5E9E5] bg-[#F1F6F3] text-xs font-semibold uppercase text-[#164A36]">
             {brand.logo ? (
-              <img src={brand.logo} alt={brand.name} className="h-full w-full object-contain" />
+              <img src={brand.logo} alt={cleanCatalogLabel(brand.name)} className="h-full w-full object-contain" />
             ) : (
-              brand.name.slice(0, 2)
+              cleanCatalogLabel(brand.name).slice(0, 2)
             )}
           </div>
           <div>
-            <p className="font-medium text-[#111111]">{brand.name}</p>
+            <p className="font-medium text-[#111111]">{cleanCatalogLabel(brand.name)}</p>
             <p className="font-mono text-[11px] text-[#858B85]">{brand.slug}</p>
           </div>
         </div>
@@ -258,10 +259,10 @@ export function BrandsManagementPage() {
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#E5E9E5] bg-[#F1F6F3] font-semibold text-[#164A36]">
-                  {brand.name.slice(0, 2)}
+                  {cleanCatalogLabel(brand.name).slice(0, 2)}
                 </div>
                 <div>
-                  <p className="font-medium text-[#111111]">{brand.name}</p>
+                  <p className="font-medium text-[#111111]">{cleanCatalogLabel(brand.name)}</p>
                   <p className="text-[11px] text-[#606760]">{brand.country}</p>
                 </div>
               </div>

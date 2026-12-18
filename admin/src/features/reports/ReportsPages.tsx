@@ -21,6 +21,7 @@ import { reportsApi } from '../../services/reports-api';
 import { extractApiError } from '../../services/api-client';
 import { useAdminCurrency } from '../../hooks/useAdminCurrency';
 import { daysUntilExpiry, formatPhnomPenhDate } from '../../utils/date';
+import { cleanCatalogLabel } from '../../utils/catalog';
 
 function downloadCsv(filename: string, headers: string[], rows: (string | number)[][]) {
   const escape = (val: string | number) => {
@@ -388,8 +389,8 @@ export function ProductReportPage() {
       rows.map((r, idx) => [
         idx + 1,
         r.sku_snapshot,
-        r.product_name_snapshot,
-        r.variant_name_snapshot,
+        cleanCatalogLabel(r.product_name_snapshot),
+        cleanCatalogLabel(r.variant_name_snapshot),
         r.total_units_sold,
         r.total_revenue_usd,
       ])
@@ -443,9 +444,9 @@ export function ProductReportPage() {
                     </td>
                     <td className="px-4 py-3 font-mono text-[#606760]">{r.sku_snapshot}</td>
                     <td className="px-4 py-3 font-medium text-[#111111]">
-                      {r.product_name_snapshot}
+                      {cleanCatalogLabel(r.product_name_snapshot)}
                     </td>
-                    <td className="px-4 py-3 text-[#606760]">{r.variant_name_snapshot}</td>
+                    <td className="px-4 py-3 text-[#606760]">{cleanCatalogLabel(r.variant_name_snapshot)}</td>
                     <td className="tabular-nums px-4 py-3 font-medium text-[#111111]">
                       {r.total_units_sold}
                     </td>

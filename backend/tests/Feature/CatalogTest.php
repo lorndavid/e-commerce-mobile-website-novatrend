@@ -121,4 +121,30 @@ class CatalogTest extends TestCase
         $this->assertStringContainsString('no-store', (string) $pulseResp->headers->get('Cache-Control'));
         $this->assertSame('no-store', $pulseResp->headers->get('CDN-Cache-Control'));
     }
+
+    public function test_catalog_and_settings_have_clean_production_labels_without_dev_seed_tags(): void
+    {
+        foreach (Brand::all() as $brand) {
+            $this->assertDoesNotMatchRegularExpression('/dev\s*(seed|sample)/i', $brand->name);
+            $this->assertDoesNotMatchRegularExpression('/dev\s*(seed|sample)/i', (string) $brand->description);
+        }
+
+        foreach (Product::all() as $product) {
+            $this->assertDoesNotMatchRegularExpression('/dev\s*(seed|sample)|development\s*seed/i', $product->name);
+            $this->assertDoesNotMatchRegularExpression('/dev\s*(seed|sample)|development\s*seed/i', (string) $product->description);
+        }
+
+        $legacyBrand = Brand::firstOrFail();
+        $legacyBrand->update(['name' => 'Test Brand (Dev Sample)', 'description' => '[DEV SEED] Description']);
+        $legacyProduct = Product::firstOrFail();
+        $legacyProduct->update(['name' => 'Test Essence [Dev Seed]', 'description' => '[DEVELOPMENT SEED DATA] Clean']);
+
+        $migration = require database_path('migrations/2026_12_18_000001_clean_dev_seed_labels.php');
+        $migration->up();
+
+        $this->assertSame('Test Brand', $legacyBrand->fresh()->name);
+        $this->assertSame('Description', $legacyBrand->fresh()->description);
+        $this->assertSame('Test Essence', $legacyProduct->fresh()->name);
+        $this->assertSame('Clean', $legacyProduct->fresh()->description);
+    }
 }

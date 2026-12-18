@@ -28,7 +28,7 @@ export function BrandsDirectoryPage() {
   const letters = ['ALL', ...Array.from(new Set(brands.map((b) => b.name.charAt(0).toUpperCase()))).sort()];
 
   const filteredBrands = brands.filter((brand) => {
-    const cleanName = brand.name.replace(' (Dev Sample)', '');
+    const cleanName = cleanCatalogLabel(brand.name);
     const matchesSearch =
       !searchTerm.trim() ||
       cleanName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -140,7 +140,7 @@ export function BrandsDirectoryPage() {
 
                     {brand.description && (
                       <p className="mt-1.5 text-xs leading-relaxed text-[#5F665F]">
-                        {brand.description}
+                        {cleanCatalogLabel(brand.description)}
                       </p>
                     )}
                   </div>

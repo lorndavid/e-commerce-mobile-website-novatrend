@@ -22,7 +22,7 @@ class DatabaseSeeder extends Seeder
 
         // 1. Configurable Currency & System Settings (non-destructive if already customized)
         $settings = [
-            ['key' => 'store_name', 'value' => 'NovaTrend Beauty Cambodia (Dev Seed)', 'type' => 'string', 'group' => 'general', 'description' => 'Store display name', 'is_public' => true],
+            ['key' => 'store_name', 'value' => 'NovaTrend Beauty Cambodia', 'type' => 'string', 'group' => 'general', 'description' => 'Store display name', 'is_public' => true],
             ['key' => 'default_currency', 'value' => 'USD', 'type' => 'string', 'group' => 'currency', 'description' => 'Primary accounting currency', 'is_public' => true],
             ['key' => 'usd_to_khr_rate', 'value' => '4100.0000', 'type' => 'decimal', 'group' => 'currency', 'description' => 'Configurable USD to KHR exchange rate', 'is_public' => true],
             ['key' => 'default_shipping_fee_usd', 'value' => '1.50', 'type' => 'decimal', 'group' => 'shipping', 'description' => 'Standard delivery fee in USD', 'is_public' => true],
@@ -37,7 +37,7 @@ class DatabaseSeeder extends Seeder
         $superAdmin = User::firstOrCreate(
             ['email' => 'admin@novatrend.local'],
             [
-                'name' => 'NovaTrend Super Admin (Dev)',
+                'name' => 'NovaTrend Super Admin',
                 'phone' => '+85512000001',
                 'password' => 'DevPassword123!',
                 'user_type' => 'staff',
@@ -49,7 +49,7 @@ class DatabaseSeeder extends Seeder
         $manager = User::firstOrCreate(
             ['email' => 'manager@novatrend.local'],
             [
-                'name' => 'NovaTrend Store Manager (Dev)',
+                'name' => 'NovaTrend Store Manager',
                 'phone' => '+85512000002',
                 'password' => 'DevPassword123!',
                 'user_type' => 'staff',
@@ -61,7 +61,7 @@ class DatabaseSeeder extends Seeder
         $orderStaff = User::firstOrCreate(
             ['email' => 'orders@novatrend.local'],
             [
-                'name' => 'NovaTrend Order Staff (Dev)',
+                'name' => 'NovaTrend Order Staff',
                 'phone' => '+85512000003',
                 'password' => 'DevPassword123!',
                 'user_type' => 'staff',
@@ -73,7 +73,7 @@ class DatabaseSeeder extends Seeder
         $inventoryStaff = User::firstOrCreate(
             ['email' => 'inventory@novatrend.local'],
             [
-                'name' => 'NovaTrend Inventory Staff (Dev)',
+                'name' => 'NovaTrend Inventory Staff',
                 'phone' => '+85512000004',
                 'password' => 'DevPassword123!',
                 'user_type' => 'staff',
@@ -85,7 +85,7 @@ class DatabaseSeeder extends Seeder
         $customer = User::firstOrCreate(
             ['email' => 'customer@novatrend.local'],
             [
-                'name' => 'Sophea Chan (Dev Customer)',
+                'name' => 'Sophea Chan',
                 'phone' => '+85512888999',
                 'password' => 'DevPassword123!',
                 'user_type' => 'customer',

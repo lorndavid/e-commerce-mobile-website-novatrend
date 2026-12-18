@@ -22,6 +22,7 @@ import { settingsApi } from '../../services/settings-api';
 import { extractApiError } from '../../services/api-client';
 import { useAdminToastStore } from '../../stores/admin-toast-store';
 import { formatPhnomPenhDateTime } from '../../utils/date';
+import { cleanCatalogLabel } from '../../utils/catalog';
 import type { ActivityLogRecord, TelegramTestTargetResult } from '../../types/admin';
 
 export function SettingsPage({
@@ -69,7 +70,7 @@ export function SettingsPage({
     if (settings.length > 0) {
       const findVal = (key: string, fallback: string) =>
         settings.find((s) => s.key === key)?.value ?? fallback;
-      setStoreName(findVal('store_name', 'NovaTrend Beauty Cambodia'));
+      setStoreName(cleanCatalogLabel(findVal('store_name', 'NovaTrend Beauty Cambodia')) || 'NovaTrend Beauty Cambodia');
       setUsdToKhrRate(findVal('usd_to_khr_rate', '4100.0000'));
       setShippingFeeUsd(findVal('default_shipping_fee_usd', '1.50'));
       setExpiryWarningDays(findVal('expiry_warning_days', '90'));

@@ -24,6 +24,7 @@ import { extractApiError } from '../../services/api-client';
 import { useAdminCurrency } from '../../hooks/useAdminCurrency';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useAdminToastStore } from '../../stores/admin-toast-store';
+import { cleanCatalogLabel } from '../../utils/catalog';
 import type { Category, Product } from '../../types/admin';
 
 interface EditableVariantRow {
@@ -240,7 +241,7 @@ export function ProductsManagementPage() {
   const openEditModal = (product: Product) => {
     setEditingProduct(product);
     setActiveTab('basics');
-    setName(product.name);
+    setName(cleanCatalogLabel(product.name));
     setSlug(product.slug);
     setProductSku(product.sku ?? '');
     setBrandId(product.brand?.id ?? brands[0]?.id ?? 1);
@@ -249,8 +250,8 @@ export function ProductsManagementPage() {
     setManufacturer(product.manufacturer ?? '');
     setStatus(product.status);
     setIsFeatured(product.is_featured);
-    setShortDescription(product.short_description ?? '');
-    setDescription(product.description ?? '');
+    setShortDescription(cleanCatalogLabel(product.short_description));
+    setDescription(cleanCatalogLabel(product.description));
     setSkinTypesText((product.details?.skin_types ?? []).join(', '));
     setSkinConcernsText((product.details?.skin_concerns ?? []).join(', '));
     setBenefitsText((product.details?.benefits ?? []).join(', '));
@@ -443,13 +444,13 @@ export function ProductsManagementPage() {
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden border border-[#E5E9E5] bg-[#F7F8F7]">
               {primaryImage ? (
-                <img src={primaryImage} alt={product.name} className="h-full w-full object-cover" />
+                <img src={primaryImage} alt={cleanCatalogLabel(product.name)} className="h-full w-full object-cover" />
               ) : (
                 <Package className="h-4 w-4 text-[#858B85]" />
               )}
             </div>
             <div className="min-w-0">
-              <p className="font-medium text-[#111111]">{product.name}</p>
+              <p className="font-medium text-[#111111]">{cleanCatalogLabel(product.name)}</p>
               <p className="text-[11px] text-[#606760]">
                 {product.country_of_origin}
                 {product.is_featured ? ' • Featured' : ''}
@@ -462,7 +463,7 @@ export function ProductsManagementPage() {
     {
       key: 'brand',
       header: 'Brand',
-      render: (product) => product.brand?.name ?? '—',
+      render: (product) => cleanCatalogLabel(product.brand?.name) || '—',
     },
     {
       key: 'category',
@@ -640,15 +641,15 @@ export function ProductsManagementPage() {
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden border border-[#E5E9E5] bg-[#F7F8F7]">
                     {primaryImage ? (
-                      <img src={primaryImage} alt={product.name} className="h-full w-full object-cover" />
+                      <img src={primaryImage} alt={cleanCatalogLabel(product.name)} className="h-full w-full object-cover" />
                     ) : (
                       <Package className="h-4 w-4 text-[#858B85]" />
                     )}
                   </div>
                   <div>
-                    <p className="font-medium text-[#111111]">{product.name}</p>
+                    <p className="font-medium text-[#111111]">{cleanCatalogLabel(product.name)}</p>
                     <p className="text-[11px] text-[#606760]">
-                      {product.brand?.name ?? '—'} • {product.category?.name ?? '—'}
+                      {cleanCatalogLabel(product.brand?.name) || '—'} • {cleanCatalogLabel(product.category?.name) || '—'}
                     </p>
                   </div>
                 </div>
