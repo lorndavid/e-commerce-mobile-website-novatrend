@@ -273,13 +273,14 @@ export function buildBreadcrumbJsonLd(items) {
   };
 }
 
-export async function fetchApiJson(pathname, fetchImpl = fetch, timeoutMs = 950) {
+export async function fetchApiJson(pathname, fetchImpl = fetch, timeoutMs = 3500) {
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
     const res = await fetchImpl(`${API_ORIGIN}${pathname}`, {
       headers: { Accept: 'application/json' },
       signal: ctrl?.signal,
+      cf: { cacheTtl: 300, cacheEverything: true },
     });
     if (!res.ok) return null;
     const payload = await res.json();
